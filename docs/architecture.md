@@ -65,8 +65,9 @@ artwork share one browser listener for the operating-system reduced-motion
 preference. They still resolve local Animate UI overrides before applying it.
 
 Shared `IntentLink` keeps native Next.js links and a fixed `prefetch={false}`
-while mouse or pen intent and keyboard focus call `router.prefetch` for other
-same-origin routes. Sustained touch preparation starts after 80 ms, so a short tap
+while mouse or pen intent and keyboard focus call
+`router.prefetch(href, { kind: 'shell' })` for other same-origin routes.
+Sustained touch preparation starts after 80 ms, so a short tap
 can navigate without a parallel prefetch. Training links prepare on touch-down
 because setup precedes navigation. Native router caches reuse prepared work.
 Activation stays immediate if preparation is still pending, when Next.js can
@@ -82,8 +83,10 @@ Viewport admission alone does not load another page. Caller event handlers,
 refs, modified clicks and route transition types remain native. Current
 path/search and fragment-only navigation do not prepare another route.
 
-The current complete static routes have no loading-only prefetch boundary. Native
-preparation includes the route tree, leaf page and build-time initial content.
+The complete static routes have no deferred server render stages. The shell
+mode fetches their entire build-time output by segment, including the leaf page
+and its initial content. Next.js can reuse the shared layout and metadata segments
+across destinations.
 Direct-entry setup's cancel action and the model-error return action warm the same
 image explanation route through native router prefetch. Their activation uses the
 existing backward transition type. Next.js can restore cached history entries synchronously,
@@ -148,8 +151,8 @@ of three nearest neighbors once and derives the highlighted points, votes and
 output from the same examples. Its Euclidean plot is a simplified teaching schema;
 the live classifier uses the installed library's normalized feature similarity.
 The illustration never invokes the actual model or processes user images.
-The shared header renders its triggers in static HTML and loads one module for
-navigation and appearance. See [header menu loading](design-system.md#header-menu-loading)
+The shared header renders its triggers in static HTML and loads each menu on
+intent or opening. See [header menu loading](design-system.md#header-menu-loading)
 for preparation, loading feedback and focus handoff. The mobile panel takes its
 initial width from the toolbar anchor.
 Enabled rows prepare their destinations on navigation intent. The appearance

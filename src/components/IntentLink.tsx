@@ -16,7 +16,7 @@ import { LinkNavigationContent, type LinkIcon } from './LinkNavigationIndicator'
 import { canPrepareNavigation, prepareRoute } from './prepare-route';
 import { useTrainingEntry, type TrainingEntryOptions } from './training/TrainingEntryContext';
 
-type IntentLinkProps = ComponentProps<typeof Link> & {
+type IntentLinkProps = Omit<ComponentProps<typeof Link>, 'prefetch'> & {
   prepareOnIntent?: boolean;
   onTrainingEntry?: (link: HTMLAnchorElement) => TrainingEntryOptions;
   navigationIcon?: LinkIcon;
