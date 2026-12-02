@@ -78,5 +78,10 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "skills": {
+      "tar": "^8.1.0"
+    }
   }
 }

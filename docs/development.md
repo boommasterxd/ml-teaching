@@ -18,6 +18,9 @@ dependency changes for compatibility before applying audit fixes. No application
 secrets or environment file are required. Standard Next.js `PORT` and CLI
 hostname/port options are sufficient.
 
+The local `skills` CLI uses a scoped npm override for `tar` 8 while its declared
+range excludes the patched major version.
+
 `npm run dev` starts native Next.js development. `src/proxy.dev.ts` supplies a fresh
 cryptographic nonce and CSP Report-Only header for development document requests.
 The policy also authorizes the exact trusted theme bootstrap, transition styles and
