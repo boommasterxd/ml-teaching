@@ -6,7 +6,7 @@ Use Node.js 26.x, the current approved LTS major, with npm 11 or npm 12 and the
 committed lockfile. TypeScript 6.0 satisfies the installed lint toolchain's upper peer bound
 of 6.1. The lockfile selects ESLint 10.15.0 because
 [ESLint 9 is end of life](https://eslint.org/version-support/).
-[Next.js 16.4.6 tests its lint configuration with ESLint 10.11.0](https://github.com/vercel/next.js/blob/v16.4.6/test/production/eslint-config-next/eslint-config-next.test.ts).
+[Next.js 16.5.0 tests its lint configuration with ESLint 10.11.0](https://github.com/vercel/next.js/blob/v16.5.0/test/production/eslint-config-next/eslint-config-next.test.ts).
 npm 12 installs the locked tree with peer warnings for `eslint-plugin-import`,
 `eslint-plugin-jsx-a11y` and `eslint-plugin-react`, whose declared ranges end at
 ESLint 9. These peer gaps remain a compatibility risk. Keep the blocking lint
