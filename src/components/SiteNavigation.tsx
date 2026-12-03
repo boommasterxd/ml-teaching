@@ -1,19 +1,11 @@
 'use client';
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type RefCallback,
-} from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore, type RefCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { isMediumViewport, subscribeToMediumViewport } from '@/lib/media-queries';
 import { currentHeaderItem, headerMenus, home, type HeaderMenuOpening } from './header-menu-model';
 import IntentLink from './IntentLink';
-import { canPrepareNavigation } from './prepare-route';
-import { loadSiteMenus, prepareSiteMenus } from './site-menu-loader';
+import { loadHeaderMenu, prepareHeaderMenu } from './site-menu-loader';
 import { useMenuModule, usePendingMenuDismissal } from './use-menu-module';
 import { Alert, AlertDescription } from './ui/alert';
 import { Button } from './ui/button';
@@ -104,6 +96,7 @@ function StaticHeaderMenu({
                 onPointerEnter={(event) => {
                   if (event.pointerType === 'mouse')
                     activate?.(label, 'hover', event.currentTarget);
+                  else if (event.pointerType === 'pen') prepare?.();
                 }}
                 onClick={(event) => activate?.(label, 'press', event.currentTarget)}
                 onKeyDown={(event) => {
@@ -156,7 +149,7 @@ function HeaderMenuViewport({
   desktop: boolean;
   pathname: string;
   focusRef: RefCallback<HTMLDivElement>;
-  runtime: ReturnType<typeof useMenuModule<Awaited<ReturnType<typeof loadSiteMenus>>>>;
+  runtime: ReturnType<typeof useMenuModule<Awaited<ReturnType<typeof loadHeaderMenu>>>>;
 }) {
   const [opening, setOpening] = useState<HeaderMenuOpening | null>(null);
   const [previousPath, setPreviousPath] = useState(pathname);
@@ -184,7 +177,7 @@ function HeaderMenuViewport({
           focusRef={focusRef}
           opening={opening}
           failed={failed}
-          prepare={prepareSiteMenus}
+          prepare={prepareHeaderMenu}
           activate={(label, reason, button) => {
             prepare();
             triggerRef.current = button;
@@ -211,18 +204,7 @@ export default function SiteNavigation() {
   const pathname = usePathname() ?? '';
   const desktop = useSyncExternalStore(subscribeToMediumViewport, isMediumViewport, staticViewport);
   const focusRef = useHeaderFocus();
-  const runtime = useMenuModule(loadSiteMenus);
-  useEffect(() => {
-    const touch = window.matchMedia('(any-pointer: coarse)');
-
-    function prepareForTouch() {
-      if (touch.matches && canPrepareNavigation()) prepareSiteMenus();
-    }
-
-    prepareForTouch();
-    touch.addEventListener('change', prepareForTouch);
-    return () => touch.removeEventListener('change', prepareForTouch);
-  }, []);
+  const runtime = useMenuModule(loadHeaderMenu);
 
   return desktop === null ? (
     <>

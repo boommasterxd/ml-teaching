@@ -3,6 +3,8 @@ import digitsDesktop from '@/assets/hero/error-glass-404.webp';
 import digitsMobile from '@/assets/hero/error-glass-404-mobile.webp';
 import ringDesktop from '@/assets/hero/hero-glass.webp';
 import ringMobile from '@/assets/hero/hero-glass-mobile.webp';
+import robotDesktop from '@/assets/hero/robot-glass.webp';
+import robotMobile from '@/assets/hero/robot-glass-mobile.webp';
 
 import { reducedMotionMedia } from '@/lib/media-queries';
 import {
@@ -21,6 +23,10 @@ const ringPoster = {
 const digitsPoster = {
   mobile: { src: digitsMobile, width: 720, height: 360 },
   desktop: { src: digitsDesktop, width: 1200, height: 600 },
+};
+const robotPoster = {
+  mobile: { src: robotMobile, width: 615, height: 500 },
+  desktop: { src: robotDesktop, width: 954, height: 900 },
 };
 
 function optimizedPoster(image: PosterSource, sizes: string) {
@@ -58,6 +64,11 @@ export const heroPosterImages = /* @__PURE__ */ optimizedVariants(ringPoster, {
   desktop: 'min(46vw, 36.71rem)',
 });
 
+export const robotPosterImages = /* @__PURE__ */ optimizedVariants(robotPoster, {
+  mobile: 'min(calc(100vw - max(2.5rem, 10vw)), 47svh, 34rem)',
+  desktop: 'min(46vw, 36.71rem)',
+});
+
 // Match the padding, grid columns and maximum artwork widths in public-error.css.
 export const errorRingPosterImages = /* @__PURE__ */ optimizedVariants(ringPoster, {
   mobile: 'min(calc(100vw - max(2.5rem, 10vw)), 35rem)',
@@ -72,6 +83,14 @@ export const errorDigitsPosterImages = /* @__PURE__ */ optimizedVariants(digitsP
 export function preloadHeroPoster(variant: keyof ContourSources) {
   preloadContourPoster(
     heroPosterImages,
+    variant,
+    `${contourMedia[variant]} and ${reducedMotionMedia}`,
+  );
+}
+
+export function preloadRobotPoster(variant: keyof ContourSources) {
+  preloadContourPoster(
+    robotPosterImages,
     variant,
     `${contourMedia[variant]} and ${reducedMotionMedia}`,
   );

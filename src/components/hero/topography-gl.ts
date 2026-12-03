@@ -1,6 +1,6 @@
 import { FIELD_FRAGMENT, GLASS_FRAGMENT, SCREEN_VERTEX, VERTEX } from './topography-shaders';
 
-export type GlassShape = 'ring' | 'digits';
+export type GlassShape = 'ring' | 'digits' | 'robot';
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
@@ -43,7 +43,9 @@ export function queueGlassPrograms(gl: WebGLRenderingContext, shape: GlassShape)
   const field =
     shape === 'digits'
       ? queueProgram(gl, SCREEN_VERTEX, limits + '#define GLASS_DIGITS\n' + FIELD_FRAGMENT)
-      : queueProgram(gl, limits + VERTEX, limits + FIELD_FRAGMENT);
+      : shape === 'robot'
+        ? queueProgram(gl, SCREEN_VERTEX, limits + '#define GLASS_ROBOT\n' + FIELD_FRAGMENT)
+        : queueProgram(gl, limits + VERTEX, limits + FIELD_FRAGMENT);
   if (!field) return null;
   const glass = queueProgram(gl, SCREEN_VERTEX, GLASS_FRAGMENT);
   if (!glass) {

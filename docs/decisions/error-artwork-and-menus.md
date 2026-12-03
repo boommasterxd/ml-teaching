@@ -12,9 +12,10 @@ for the current startup, fallback and resume rules.
 ## Deferred menus
 
 The header serves its navigation controls and appearance switch in the initial
-HTML and shares one module for the full popups. This keeps first paint and focus
-independent of popup startup. See [header menu loading](../design-system.md#header-menu-loading)
-for preparation and pending opening behavior.
+HTML. Each popup loads on intent or opening, with shared dependencies reused by
+the browser. This keeps first paint and focus independent of popup startup. See
+[header menu loading](../design-system.md#header-menu-loading) for preparation
+and pending opening behavior.
 
 The mobile legal menu prepares its own content on intent and opens on explicit
 activation. The shared pending dismissal supports Escape and outside activation.

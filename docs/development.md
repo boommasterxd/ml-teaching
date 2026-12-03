@@ -6,7 +6,7 @@ Use Node.js 26.x, the current approved LTS major, with npm 11 or npm 12 and the
 committed lockfile. TypeScript 6.0 satisfies the installed lint toolchain's upper peer bound
 of 6.1. The lockfile selects ESLint 10.15.0 because
 [ESLint 9 is end of life](https://eslint.org/version-support/).
-[Next.js 16.4.6 tests its lint configuration with ESLint 10.11.0](https://github.com/vercel/next.js/blob/v16.4.6/test/production/eslint-config-next/eslint-config-next.test.ts).
+[Next.js 16.5.0 tests its lint configuration with ESLint 10.11.0](https://github.com/vercel/next.js/blob/v16.5.0/test/production/eslint-config-next/eslint-config-next.test.ts).
 npm 12 installs the locked tree with peer warnings for `eslint-plugin-import`,
 `eslint-plugin-jsx-a11y` and `eslint-plugin-react`, whose declared ranges end at
 ESLint 9. These peer gaps remain a compatibility risk. Keep the blocking lint
@@ -17,6 +17,9 @@ findings, and `npm run audit` also checks development dependencies. Review
 dependency changes for compatibility before applying audit fixes. No application
 secrets or environment file are required. Standard Next.js `PORT` and CLI
 hostname/port options are sufficient.
+
+The local `skills` CLI uses a scoped npm override for `tar` 8 while its declared
+range excludes the patched major version.
 
 `npm run dev` starts native Next.js development. `src/proxy.dev.ts` supplies a fresh
 cryptographic nonce and CSP Report-Only header for development document requests.

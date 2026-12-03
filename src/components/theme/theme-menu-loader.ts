@@ -1,6 +1,3 @@
-import { loadSiteMenus } from '../site-menu-loader';
+import { createRetryableLoader } from '@/lib/create-retryable-loader';
 
-export async function loadThemeMenu() {
-  const { ThemeMenu } = await loadSiteMenus();
-  return { ThemeMenu };
-}
+export const loadThemeMenu = createRetryableLoader(() => import('./ThemeMenu'));

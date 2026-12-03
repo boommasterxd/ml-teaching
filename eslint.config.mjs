@@ -94,7 +94,7 @@ export default defineConfig([
     rules: { 'max-lines-per-function': 'off' },
   },
   {
-    files: ['src/components/network/ExamplePhoto.tsx'],
+    files: ['src/components/StaticOptimizedImage.tsx'],
     // Native getImageProps retains optimization while CSS replaces Image's CSP-blocked initial style.
     rules: { '@next/next/no-img-element': 'off' },
   },

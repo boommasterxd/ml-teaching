@@ -1,8 +1,9 @@
 # Continuous integration
 
-The `CI` workflow validates pull requests targeting `main` against GitHub's simulated
-merge commit. It uses the supported Node.js `26.x` major with `check-latest: true` and
-installs the lockfile with `npm ci --no-audit`.
+The `CI` workflow validates pull requests targeting `main` or `bachelor-thesis`
+against GitHub's simulated merge commit. Both branches use the same required
+checks: `CI`, `gitleaks` and `Validate PR Title`. CI uses the supported Node.js
+`26.x` major with `check-latest: true` and installs the lockfile with `npm ci --no-audit`.
 
 ## Check selection
 
@@ -54,8 +55,8 @@ result expected from the substantive job. Invalid or stale plans, test failures,
 cancellations and unexpected skips fail.
 The workflow, planner and final validation run from the simulated PR merge checkout.
 After an edit limited to the title or description, CI and Gitleaks can each reuse
-a successful result from the same repository, pull request and workflow for the
-exact base, head and simulated merge revisions. The required job must contain
+a successful result from the same repository, pull request, workflow and target
+branch for the exact base, head and simulated merge revisions. The required job must contain
 a successful verification step less than seven days old for those revisions, and
 the workflow must still report the same successful attempt. A metadata run that
 completed the regular checks can supply that proof. A reuse step does not extend

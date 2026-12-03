@@ -1,8 +1,8 @@
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 
-export const loadSiteMenus = createRetryableLoader(() => import('./site-menu-runtime'));
+export const loadHeaderMenu = createRetryableLoader(() => import('./HeaderMenu'));
 
-export function prepareSiteMenus() {
+export function prepareHeaderMenu() {
   // Deliberate activation owns loading feedback and can retry a failed preparation.
-  void loadSiteMenus().catch(() => undefined);
+  void loadHeaderMenu().catch(() => undefined);
 }

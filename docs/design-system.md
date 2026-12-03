@@ -337,7 +337,7 @@ visible status with a spinner appears below the trigger. The portal owns focus
 and exit once the menu content mounts. Keyboard activation focuses the first
 highlighted item once the deferred content is ready if the trigger still has focus;
 the prediction class menu uses the same behavior.
-The appearance menu and the main navigation use the shared header menu module.
+The [header menus](#header-menu-loading) load their own modules on intent.
 `PageContent` composes Card, CardHeader and CardContent around one semantic article
 and one h1. The reading column has a bounded width. Documents use the neutral
 Card. Privacy-policy paragraphs and lists are left-aligned with automatic German
@@ -429,10 +429,9 @@ poster selection share the same 48rem source in `src/lib/media-queries.ts`.
 The shared navigation control uses a Base
 UI button for the initial trigger. It shares its label, chevron and styles with
 the trigger inside the interactive menu. Once the browser resolves the viewport,
-it keeps just the matching trigger list. Navigation and appearance share one
-retryable module. `SiteNavigation` prepares it automatically after hydration on
-devices with a coarse pointer, unless the browser reports Save-Data. Pointer and
-focus intent can still prepare it, and opening either menu still loads it.
+it keeps just the matching trigger list. Pointer and focus intent prepare the
+selected menu's retryable module. Opening either menu also loads its module on
+demand. Shared dependencies are reused by the browser.
 The navigation hands off the active trigger, pending opening and keyboard focus
 when the module arrives. Crossing the breakpoint closes the old panel.
 Base UI owns keyboard navigation and the trigger-to-panel relationship.
