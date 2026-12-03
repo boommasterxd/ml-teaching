@@ -2,7 +2,7 @@ name: Commit Style Check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, bachelor-thesis]
     types: [opened, edited, synchronize, reopened]
 
 permissions:

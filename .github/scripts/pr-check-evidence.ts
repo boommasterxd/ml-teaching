@@ -12,6 +12,7 @@ const lookupLimits = {
   gitleaks: { checks: 5, requests: 9, duration: 90_000 },
 } as const;
 const workflows = { ci: 'CI', gitleaks: 'gitleaks' } as const;
+const checkBaseBranches = new Set(['main', 'bachelor-thesis']);
 const activeStatuses = new Set(['queued', 'requested', 'pending', 'in_progress']);
 type Workflow = keyof typeof workflows;
 type ReadEvidence = (path: string) => Promise<unknown>;
@@ -49,6 +50,7 @@ interface EvidenceRequest {
   workflow: Workflow;
   repository: string;
   pullRequest: number;
+  baseBranch: string;
   revisions: CiRevisions;
   runId: number;
   runNumber: number;
@@ -96,8 +98,9 @@ export async function hasCheckEvidence(
   wait: (milliseconds: number) => Promise<void> = delay,
   reportFallback?: (reason: string) => void,
 ) {
-  const { workflow, revisions, pullRequest, runId, runNumber } = request;
+  const { workflow, revisions, pullRequest, baseBranch, runId, runNumber } = request;
   if (
+    !checkBaseBranches.has(baseBranch) ||
     !Object.values(revisions).every((value) => sha.test(value)) ||
     ![pullRequest, runId, runNumber].every(isPositiveInteger)
   ) {
@@ -149,14 +152,14 @@ function matchesWorkflow(run: Run, request: EvidenceRequest) {
 }
 
 function matchesPullRequest(run: Run, request: EvidenceRequest) {
-  const { pullRequest, revisions } = request;
+  const { pullRequest, baseBranch, revisions } = request;
   return (
     matchesWorkflow(run, request) &&
     Array.isArray(run.pull_requests) &&
     run.pull_requests.some(
       ({ number, base, head }) =>
         number === pullRequest &&
-        base.ref === 'main' &&
+        base.ref === baseBranch &&
         base.sha === revisions.base &&
         head.sha === revisions.head,
     )
@@ -380,6 +383,7 @@ export async function reusableCheck(workflow: Workflow, revisions: CiRevisions) 
       workflow,
       repository,
       pullRequest: event.number,
+      baseBranch: process.env.GITHUB_BASE_REF ?? '',
       revisions,
       runId: Number(process.env.GITHUB_RUN_ID),
       runNumber: Number(process.env.GITHUB_RUN_NUMBER),
