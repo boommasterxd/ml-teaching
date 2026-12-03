@@ -14,6 +14,7 @@ const request = {
   workflow: 'ci',
   repository,
   pullRequest,
+  baseBranch: 'main',
   revisions,
   runId: 3,
   runNumber: 3,
@@ -21,7 +22,7 @@ const request = {
 const codeTitle = `Check PR ${pullRequest} revisions ${identity}`;
 const verified = `Verified PR revisions ${identity}`;
 
-function run(number: number, conclusion: string | null = 'success') {
+function run(number: number, conclusion: string | null = 'success', baseBranch = 'main') {
   return {
     id: number,
     run_number: number,
@@ -37,7 +38,7 @@ function run(number: number, conclusion: string | null = 'success') {
     pull_requests: [
       {
         number: pullRequest,
-        base: { ref: 'main', sha: revisions.base },
+        base: { ref: baseBranch, sha: revisions.base },
         head: { sha: revisions.head },
       },
     ],
@@ -95,6 +96,21 @@ it('only accepts a reused CI plan on the first attempt of a text-only PR edit', 
   expect(() =>
     validateResults(plan, revisions, results, canReuseCheckEvidence(changedBase, firstAttempt)),
   ).toThrow(/text-only/);
+});
+
+it('only reuses evidence from the current target branch', async () => {
+  const thesisRequest = { ...request, baseBranch: 'bachelor-thesis' };
+  const completed = run(2, 'success', thesisRequest.baseBranch);
+  const get = vi
+    .fn<(path: string) => Promise<unknown>>()
+    .mockResolvedValueOnce({ workflow_runs: [run(2)] })
+    .mockResolvedValueOnce({ workflow_runs: [completed] })
+    .mockResolvedValueOnce(jobs(verified))
+    .mockResolvedValueOnce(completed)
+    .mockResolvedValueOnce({ workflow_runs: [completed] });
+
+  await expect(hasCheckEvidence(thesisRequest, get)).resolves.toBe(false);
+  await expect(hasCheckEvidence(thesisRequest, get)).resolves.toBe(true);
 });
 
 it('only reuses Gitleaks evidence from the required scanner job', async () => {

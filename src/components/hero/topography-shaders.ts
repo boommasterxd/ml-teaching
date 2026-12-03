@@ -1,5 +1,6 @@
 // Adapted from the official Animate UI Topography registry. See docs/third-party-notices.md.
 import { DIGIT_GEOMETRY, DIGIT_SCENE } from './glass-digit-geometry';
+import { ROBOT_GEOMETRY, ROBOT_SCENE } from './glass-robot-geometry';
 import {
   DROPLET_GEOMETRY,
   LENS,
@@ -31,6 +32,8 @@ uniform float rippleWidth;
 
 #ifdef GLASS_DIGITS
 ${DIGIT_GEOMETRY}
+#elif defined(GLASS_ROBOT)
+${ROBOT_GEOMETRY}
 #else
 ${SCENE_VARYINGS}
 ${LENS}
@@ -189,6 +192,8 @@ vec3 glass(vec3 n, vec3 back, float thickness, vec2 pulse) {
 
 #ifdef GLASS_DIGITS
 ${DIGIT_SCENE}
+#elif defined(GLASS_ROBOT)
+${ROBOT_SCENE}
 #else
 vec3 dropletLight(vec3 normal, float beat, float inputForce) {
   vec3 key = normalize(vec3(-0.54 + 0.29 * sin(beat), 0.45 + 0.24 * cos(beat), 0.76));

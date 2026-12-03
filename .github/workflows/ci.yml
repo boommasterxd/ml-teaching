@@ -7,7 +7,7 @@ run-name: >-
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, bachelor-thesis]
     types: [opened, synchronize, reopened, edited]
 
 permissions:

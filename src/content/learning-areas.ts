@@ -1,11 +1,11 @@
 import { learningPaths } from '@/lib/learning-paths';
 
 export const comingSoonLabel = 'Coming Soon';
-export const rewardPracticeComingSoon = true;
+export const rewardPracticeComingSoon = false;
 export const rewardIntroduction = {
   href: learningPaths.qLearning,
   label: 'Q-Learning verstehen',
-  comingSoon: true,
+  comingSoon: false,
 } as const;
 
 /** The learning choices pair a home experiment with a next action in the lab. */

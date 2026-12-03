@@ -5,8 +5,8 @@ import { pageMetadata } from '@/lib/site';
 export const dynamic = 'error';
 export const metadata = {
   ...pageMetadata(
-    'Q-Learning verstehen',
-    'Die Einführung zu Q-Learning für das Lernlabor von ML Teaching ist geplant.',
+    'Lernen durch Belohnung',
+    'Der Roboter steht vor einer Mauer. Lerne, wie er mit Q-Learning aus Punkten lernt, welche Schritte sich auf dem Weg zum Ziel lohnen.',
     learningPaths.qLearning,
   ),
   robots: { index: false, follow: true },

@@ -16,10 +16,15 @@ export function prepareRoute(
   if (!canPrepareNavigation()) return;
   // The CSP build requires complete static routes, so this stage gets the whole prerender.
   router.prefetch(href, { kind: 'shell' });
-  if (pathname === '/' && window.matchMedia(reducedMotionMedia).matches) {
+  if (
+    (pathname === '/' || pathname === learningPaths.qLearning) &&
+    window.matchMedia(reducedMotionMedia).matches
+  ) {
     const variant = window.matchMedia(belowMediumViewport).matches ? 'mobile' : 'desktop';
     void import('./hero/poster-assets')
-      .then(({ preloadHeroPoster }) => preloadHeroPoster(variant))
+      .then(({ preloadHeroPoster, preloadRobotPoster }) =>
+        pathname === '/' ? preloadHeroPoster(variant) : preloadRobotPoster(variant),
+      )
       .catch(() => {});
   }
   if (pathname === learningPaths.images)
