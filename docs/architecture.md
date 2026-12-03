@@ -40,10 +40,16 @@ quizzes; `/lernen/bilderkennung/ausprobieren` owns the existing browser training
 workspace. See [Browser ML flow](#browser-ml-flow) for training entry, consent
 and resource cleanup.
 `src/lib/learning-paths.ts` centralizes these destinations for navigation.
-`/lernen/q-learning` shows the German title “Q-Learning verstehen”, an availability
-notice for the upcoming introduction and a link back to the learning hub.
-`/lernen/q-learning/ausprobieren` shows the availability notice and a link
-back to the hub while the exercise is pending. Both pending routes carry
+`/lernen/q-learning` is a static introduction titled “Lernen durch Belohnung”.
+It introduces reinforcement learning, uses the robot's decision at a wall to
+explain Q-values and contrasts that method with PPO-based training from human
+feedback in InstructGPT. It links back to the learning hub. Its hero reuses the homepage's
+shader-first WebGL glass pipeline (`shape="robot"`), starting at lower resolution in
+a worker and loading its shader-rendered static WebP poster only as fallback or for
+reduced motion, with pointer and impulse interaction and pause controls.
+`/lernen/q-learning/ausprobieren` hosts the interactive reward-learning exercise
+and a link back to the hub. The homepage, learning hub and header navigation
+link actively to both Q-learning routes. Both Q-learning routes carry
 `noindex, follow` and are omitted from the sitemap and the links in `llms.txt`.
 
 The root Server Component renders the shared header, main content and footer.
