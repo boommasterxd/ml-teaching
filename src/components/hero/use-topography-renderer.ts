@@ -162,7 +162,7 @@ function playField(
     unobserve();
     canvas.removeEventListener('webglcontextlost', unavailable);
     renderer.dispose();
-    onRendered(false);
+    if (painted) onRendered(false);
   };
   const unavailable = (event?: Event) => {
     event?.preventDefault();
@@ -199,50 +199,58 @@ export function useTopographyRenderer(
   useEffect(() => {
     const target = surface.current;
     if (!target) return;
-    const canvas = document.createElement('canvas');
-    canvasRef.current = canvas;
-    target.append(canvas);
+    let canvas = document.createElement('canvas');
     let active = true;
     let stop: (() => void) | undefined;
-    const removeCanvas = () => {
-      canvasRef.current = null;
-      canvas.remove();
+    let renderedByWorker = false;
+    const attachCanvas = () => {
+      canvasRef.current = canvas;
+      target.append(canvas);
     };
-    const start = (renderer: TopographyRenderer, localRaster: HTMLCanvasElement | null) => {
-      stop = playField(
-        canvas,
-        localRaster,
-        renderer,
-        values,
-        { onUnavailable, onRendered },
-        homeStartup,
-      );
+    const start = (
+      renderer: TopographyRenderer,
+      localRaster: HTMLCanvasElement | null,
+      callbacks = { onUnavailable, onRendered },
+    ) => {
+      stop = playField(canvas, localRaster, renderer, values, callbacks, homeStartup);
     };
     const fallbackUnavailable = () => {
-      if (!active) return;
-      removeCanvas();
-      onUnavailable();
+      if (active) onUnavailable();
     };
-    const worker = createTopographyWorker(canvas, shape, () => {
+    const fallBackToLocal = () => {
       if (!active) return;
       stop?.();
-      onUnavailable();
-    });
+      if (renderedByWorker) return onUnavailable();
+
+      // A canvas transferred to a worker cannot acquire a local drawing context.
+      canvas.remove();
+      canvas = document.createElement('canvas');
+      attachCanvas();
+      void import('./topography-renderer')
+        .then(({ createTopographyRenderer }) => {
+          if (!active) return;
+          const renderer = createTopographyRenderer(canvas, shape);
+          if (renderer) start(renderer, canvas);
+          else fallbackUnavailable();
+        })
+        .catch(fallbackUnavailable);
+    };
+    const worker = createTopographyWorker(canvas, shape, fallBackToLocal);
     if (worker) {
-      start(worker, null);
-    } else {
-      // Keep shader code out of the document when the worker owns rendering.
-      void import('./topography-renderer').then(({ createTopographyRenderer }) => {
-        if (!active) return;
-        const renderer = createTopographyRenderer(canvas, shape);
-        if (renderer) start(renderer, canvas);
-        else fallbackUnavailable();
-      }, fallbackUnavailable);
-    }
+      attachCanvas();
+      start(worker, null, {
+        onUnavailable: fallBackToLocal,
+        onRendered: (ready) => {
+          renderedByWorker ||= ready;
+          onRendered(ready);
+        },
+      });
+    } else fallBackToLocal();
     return () => {
       active = false;
       stop?.();
-      removeCanvas();
+      canvasRef.current = null;
+      canvas.remove();
     };
   }, [surface, values, onUnavailable, onRendered, shape, homeStartup]);
   return canvasRef;
