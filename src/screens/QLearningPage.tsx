@@ -51,6 +51,11 @@ function ReinforcementLearningIntro() {
             Das hilft bei KI-Aufgaben, bei denen Menschen ein Ziel vorgeben können, aber nicht für
             jede Situation den besten nächsten Schritt kennen.
           </Text>
+          <Text>
+            Wie das funktioniert, zeigt ein einfaches Beispiel: Ein Roboter soll auf einem Spielfeld
+            ans Ziel kommen. Für seine Schritte bekommt er Punkte. Daran lässt sich zeigen, warum
+            sich manchmal ein Umweg lohnt.
+          </Text>
         </div>
       </ScrollReveal>
     </section>
@@ -104,9 +109,9 @@ function RoboDecision() {
       <ScrollReveal kind="reading" asChild className="landing-section-heading">
         <div>
           <Heading id="reward-learning-decision" className="home-chapter-title">
-            Was soll der Roboter tun?
+            Beispiel: Wenn sich ein Umweg lohnt
           </Heading>
-          <Text>Der Roboter will zum Ziel. Doch rechts versperrt ihm eine Mauer den Weg.</Text>
+          <Text>Auf dem Spielfeld versperrt eine Mauer rechts den direkten Weg zum Ziel.</Text>
         </div>
       </ScrollReveal>
       <ExampleCards examples={decisions} />
@@ -191,21 +196,25 @@ function QLearningMethod() {
           <CardHeader className="home-purpose-intro gap-0 px-0">
             <Text className="home-chapter-label">Das Verfahren</Text>
             <CardTitle id="reward-learning-method" className="home-chapter-title">
-              Wie hilft Q-Learning?
+              Was ist Q-Learning?
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 px-0">
             <Text>
-              Q-Learning ist eine konkrete Methode für Reinforcement Learning. Für jede Kombination
-              aus Feld und Richtung merkt sich der Roboter eine Zahl, den Q-Wert. Damit schätzt er,
-              wie sehr sich ein Zug auf Dauer lohnt. Dabei zählen auch Punkte aus späteren Zügen.
+              Q-Learning ist eine Methode des Reinforcement Learning. Ein Agent, also ein System,
+              das Entscheidungen trifft, schätzt für jede Aktion in einer bestimmten Situation, wie
+              sehr sie sich auf Dauer lohnt. Diese Schätzung heißt <strong>Q-Wert</strong>. Sie
+              berücksichtigt sowohl die sofortige Belohnung als auch die Belohnungen, die der Agent
+              bei späteren Entscheidungen erwartet.
             </Text>
             <Text>
-              Nach einem Zug passt der Roboter den Q-Wert für diesen Zug an. Dafür nutzt er die
-              sofortigen Punkte und die beste geschätzte Fortsetzung vom neuen Feld aus. Vor der
-              Mauer kann „nach oben“ so einen höheren Q-Wert bekommen als „nach rechts“, weil der
-              Umweg später zum Ziel führt. Der höhere Wert zeigt ihm, welcher Zug sich nach seiner
-              bisherigen Erfahrung eher lohnt.
+              Nach jeder Aktion passt der Agent den Q-Wert anhand der erhaltenen Belohnung und
+              seiner bisherigen Schätzung für die beste nächste Aktion an. Durch wiederholtes
+              Ausprobieren lernt er, welche Aktionen sich in welcher Situation lohnen.
+            </Text>
+            <Text>
+              Beim Roboter kann ein Schritt in den Umweg einen hohen Q-Wert haben, weil er später
+              zum Ziel führt und dort Punkte bringt.
             </Text>
           </CardContent>
         </Card>
@@ -236,9 +245,9 @@ function LanguageModelExample() {
             Wie lernen Sprachmodelle aus Rückmeldungen?
           </Heading>
           <Text>
-            Auch große Sprachmodelle (LLMs) können mit Reinforcement Learning weitertrainiert
-            werden. Auf die Bitte „Erklär mir einen Regenbogen in einem Satz“ könnte ein Modell zum
-            Beispiel so antworten.
+            Auch Sprachmodelle können mit Reinforcement Learning weitertrainiert werden. Stell dir
+            vor, du bittest ein Modell: „Erklär mir einen Regenbogen in einem Satz.“ Welche dieser
+            beiden Antworten erfüllt die Bitte besser?
           </Text>
         </div>
       </ScrollReveal>
@@ -284,6 +293,35 @@ function LanguageModelExample() {
   );
 }
 
+function QLearningPractice() {
+  return (
+    <section className="home-chapter landing-container" aria-labelledby="reward-learning-practice">
+      <ScrollReveal kind="reading" asChild className="landing-section-heading mb-0">
+        <div>
+          <Heading id="reward-learning-practice" className="home-chapter-title">
+            Q-Learning selbst ausprobieren
+          </Heading>
+          <Text>
+            In der Simulation kannst du beobachten, wie sich Entscheidungen durch Belohnungen
+            verändern.
+          </Text>
+          <AnimatedLink
+            href={learningPaths.qLearningPractice}
+            size="lg"
+            className="mobile-action"
+            navigationIcon={{
+              content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
+              position: 'end',
+            }}
+          >
+            Zur Q-Learning-Simulation
+          </AnimatedLink>
+        </div>
+      </ScrollReveal>
+    </section>
+  );
+}
+
 export default function QLearningPage() {
   return (
     <div className="landing-page">
@@ -293,6 +331,7 @@ export default function QLearningPage() {
       <RoboTerms />
       <QLearningMethod />
       <LanguageModelExample />
+      <QLearningPractice />
     </div>
   );
 }
