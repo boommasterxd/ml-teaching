@@ -11,10 +11,11 @@ export function createTopographyWorker(
     return null;
 
   let worker: Worker | undefined;
-  let surface: OffscreenCanvas;
   try {
     worker = new Worker(new URL('./topography-renderer.worker.ts', import.meta.url));
-    surface = canvas.transferControlToOffscreen();
+    const surface = canvas.transferControlToOffscreen();
+    const start: RenderRequest = { type: 'start', canvas: surface, shape };
+    worker.postMessage(start, [surface]);
   } catch {
     worker?.terminate();
     return null;
@@ -40,6 +41,7 @@ export function createTopographyWorker(
     event.preventDefault();
     fail();
   };
+  bridge.onmessageerror = fail;
   bridge.onmessage = ({ data }: MessageEvent<RenderResponse>) => {
     if (data.type === 'ready') {
       ready = data;
@@ -54,9 +56,6 @@ export function createTopographyWorker(
       sendFrame(frame);
     }
   };
-  const start: RenderRequest = { type: 'start', canvas: surface, shape };
-  bridge.postMessage(start, [surface]);
-
   return {
     get busy() {
       return inFlight;
@@ -78,6 +77,7 @@ export function createTopographyWorker(
     dispose() {
       bridge.onmessage = null;
       bridge.onerror = null;
+      bridge.onmessageerror = null;
       bridge.terminate();
     },
   };
