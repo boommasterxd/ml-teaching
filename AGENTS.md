@@ -188,3 +188,11 @@ Keep maintained technical Markdown under `docs/` with English kebab-case names,
 except standard root documents. Describe current behavior and limitations.
 Record lasting architecture decisions in `docs/decisions/`. Update the
 [documentation index](docs/README.md) and verify affected commands and links.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
