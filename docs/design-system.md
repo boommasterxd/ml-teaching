@@ -80,9 +80,12 @@ The reward board remains visible during the shared preview cycle.
 The hero's fragment link focuses the combined experiments section and uses smooth
 browser scrolling on activation. Reduced motion uses the native fragment jump.
 The opportunities, limitations and entry questions follow the previews.
-The shared `rewardPracticeComingSoon` flag in `src/content/learning-areas.ts`
-also controls the practice route. Direct visits show the notice and a link back
-to the learning hub while the exercise is pending.
+The Q-learning workspace uses the learning hub's width, heading and cards.
+The tasks card spans the workspace above the playfield, program and Q-learning
+table. Below `lg`, those panels appear in that order. At `lg` and above, the
+program takes three fifths of the grid, with the playfield and table stacked
+in the remaining column. The cards describe what is available while the
+exercise is pending.
 Below `sm`, public learning CTAs use the shared `mobile-action` full-width rule.
 The learning hub links share available space and wrap at their card's content
 width. Stacked links fill narrow cards. Their 20rem maximum width also applies
@@ -95,9 +98,6 @@ Outline Buttons use a thin border and a subtle neutral shadow. Shared controls u
 a solid keyboard focus outline, with the system Highlight color in forced colors.
 Quiz cards inset the outline to keep it visible within clipped surfaces; thumbnails
 add a contrasting edge against image content.
-The `mobile-action-pair` rule gives related example actions equal-width columns
-across the available space, with wrapping labels and 44px minimum touch height.
-The prepared Q-learning exercise places its reset action across both columns.
 Each comparison topic groups its heading, opportunity and accessible caution.
 From `lg`, the three topics share grid rows so wrapped text keeps the columns
 aligned. On narrower screens each topic stacks at its natural height.
