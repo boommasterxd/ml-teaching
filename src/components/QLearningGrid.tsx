@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -104,8 +103,13 @@ function Legend() {
   );
 }
 
-export default function QLearningGrid() {
-  const [round, setRound] = useState(initialRound);
+export default function QLearningGrid({
+  round,
+  onChange,
+}: {
+  round: typeof initialRound;
+  onChange: (round: typeof initialRound) => void;
+}) {
   const { row, column, steps, points, outcome } = round;
   return (
     <div className="mx-auto grid max-w-sm gap-4">
@@ -114,7 +118,7 @@ export default function QLearningGrid() {
           {feedback[outcome]} · Zeile {row + 1}, Spalte {column + 1}
         </Text>
         <Text variant="muted">
-          {steps} {steps === 1 ? 'Schritt' : 'Schritte'} · {points}{' '}
+          {steps} {steps === 1 ? 'Schritt' : 'Schritte'} · {String(points).replace('-', '−')}{' '}
           {Math.abs(points) === 1 ? 'Punkt' : 'Punkte'}
         </Text>
       </div>
@@ -135,12 +139,12 @@ export default function QLearningGrid() {
             aria-label={label}
             disabled={outcome === 'goal'}
             focusableWhenDisabled
-            onClick={() => setRound((current) => move(current, direction))}
+            onClick={() => onChange(move(round, direction))}
           >
             <Icon aria-hidden="true" />
           </Button>
         ))}
-        <Button variant="outline" className="h-11" onClick={() => setRound(initialRound)}>
+        <Button variant="outline" className="h-11" onClick={() => onChange(initialRound)}>
           Neustart
         </Button>
       </div>

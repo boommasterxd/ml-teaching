@@ -42,6 +42,7 @@
     "@tensorflow/tfjs-backend-webgl": "^4.22.0",
     "@tensorflow/tfjs-converter": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
+    "blockly": "13.5.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "image-dimensions": "^2.6.0",

@@ -50,7 +50,18 @@ a worker and loading its shader-rendered static WebP poster only as fallback or 
 reduced motion, with pointer and impulse interaction and pause controls.
 `/lernen/q-learning/ausprobieren` renders the static Q-learning workspace with
 tasks, program, playfield and Q-learning table panels, plus links to the
-introduction and learning hub. Only the playfield owns local round state.
+introduction and learning hub. The playfield and program share local round state.
+The client loads Blockly core and German messages as the editor approaches
+the viewport or receives focus or pointer intent. Blockly 13
+provides common styles through a detached shadow root and renderer styles
+through a custom Zelos constant provider. Both use constructed stylesheets
+in the document to preserve the strict CSP. Local media and its Apache 2.0
+license live under `public/blockly/`.
+A step reads the movement block connected to the fixed start block. A
+same-origin worker executes one direction command with the current round,
+run ID and block ID. No generated code is evaluated. Only a matching reply
+updates the board and highlight. Completion, failure, timeout, edits, manual
+movement, reset and unmount terminate pending work.
 `src/lib/q-learning-grid.ts` supplies the map and pure movement rules. Each
 attempt counts once, including blocked moves. Reaching the goal freezes the
 round until reset.

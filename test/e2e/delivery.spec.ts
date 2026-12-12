@@ -55,3 +55,29 @@ test('native error documents keep strict CSP and /404 forbids storage', async ({
     expect(await response.text()).toContain(title);
   }
 });
+
+test('Blockly runs one local worker step under the production policy', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (/content security policy/i.test(message.text())) violations.push(message.text());
+  });
+  await page.goto(learningPaths.qLearningPractice);
+  await expect(page.getByText('Start · Zeile 2, Spalte 2')).toBeVisible();
+  const step = page.getByRole('button', { name: 'Einzelschritt' });
+  const worker = page.waitForEvent('worker');
+  await step.click();
+  expect(new URL((await worker).url()).origin).toBe(new URL(page.url()).origin);
+  await expect(page.getByText('Freies Feld · Zeile 1, Spalte 2')).toBeVisible();
+  await expect(page.getByText('1 Schritt · −1 Punkt')).toBeVisible();
+  await expect(page.locator('.robot_move.blocklyHighlighted')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Richtungsblock entfernen' }).press('Enter');
+  await step.press('Enter');
+  await expect(page.locator('.robot_start.blocklyHighlighted')).toBeVisible();
+  await expect(page.getByText('1 Schritt · −1 Punkt')).toBeVisible();
+  await page.getByRole('button', { name: 'unten', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'rechts', exact: true }).press('Enter');
+  await step.press('Enter');
+  await expect(page.getByText('Freies Feld · Zeile 1, Spalte 3')).toBeVisible();
+  expect(violations).toEqual([]);
+});
