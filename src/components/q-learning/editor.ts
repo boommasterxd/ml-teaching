@@ -1,7 +1,9 @@
 import * as Blockly from 'blockly/core';
 import * as german from 'blockly/msg/de';
-import { directions, isDirection, type MoveCommand } from '@/lib/q-learning-command';
-import type { Direction } from '@/lib/q-learning-grid';
+import { maxBlocks } from '@/lib/q-learning-command';
+import { startType } from './blocks';
+import { compile } from './compile';
+import { categories, palette, type Piece, type Category } from './catalog';
 import { installStyles, media, renderer } from './blockly-styles';
 
 const messages: Record<string, string> = {};
@@ -9,28 +11,22 @@ for (const [key, value] of Object.entries(german)) {
   if (typeof value === 'string') messages[key] = value;
 }
 Blockly.setLocale(messages);
-const startType = 'robot_start';
-const moveType = 'robot_move';
-Blockly.common.defineBlocksWithJsonArray([
-  { type: startType, message0: 'Wenn du startest', nextStatement: moveType, colour: '#354569' },
-  {
-    type: moveType,
-    message0: 'Gehe nach %1',
-    args0: [
-      {
-        type: 'field_dropdown',
-        name: 'DIRECTION',
-        options: Object.entries(directions).map(([value, label]) => [label, value]),
-      },
-    ],
-    previousStatement: moveType,
-    colour: '#00675e',
-  },
-]);
-
-function createWorkspace(host: HTMLElement) {
+function createWorkspace(host: HTMLElement, close: () => void) {
+  const horizontalLayout = host.clientWidth < 450;
+  const Drawer: new (options: Blockly.Options) => Blockly.IFlyout = horizontalLayout
+    ? Blockly.HorizontalFlyout
+    : Blockly.VerticalFlyout;
+  class BlockDrawer extends Drawer {
+    override setVisible(visible: boolean) {
+      if (!visible && this.isVisible()) close();
+      super.setVisible(visible);
+    }
+  }
   return Blockly.inject(host, {
     renderer,
+    toolbox: { kind: 'flyoutToolbox', contents: [] },
+    horizontalLayout,
+    plugins: { flyoutsVerticalToolbox: BlockDrawer, flyoutsHorizontalToolbox: BlockDrawer },
     media,
     css: false,
     sounds: false,
@@ -38,53 +34,229 @@ function createWorkspace(host: HTMLElement) {
     comments: false,
     disable: false,
     collapse: false,
-    horizontalLayout: true,
-    move: { scrollbars: false, drag: false, wheel: false },
-    maxInstances: { [startType]: 1, [moveType]: 1 },
-    toolbox: {
-      kind: 'categoryToolbox',
-      contents: [
-        { kind: 'category', name: 'Bewegung', contents: [{ kind: 'block', type: moveType }] },
-      ],
+    move: { scrollbars: true, drag: true, wheel: true },
+    zoom: {
+      startScale: Math.min(0.84, Math.max(0.6, (host.clientWidth - 32) / 305)),
+      minScale: 0.5,
+      maxScale: 1.25,
+      scaleSpeed: 1.15,
     },
+    maxBlocks: maxBlocks + 1,
+    maxInstances: { [startType]: 1 },
   });
 }
 
-function program(workspace: Blockly.WorkspaceSvg) {
-  const start = Blockly.serialization.blocks.append(
+type Insertion = { piece: Piece; target: string };
+export type Edit =
+  | Insertion
+  | { field: string; blockId: string; value: string }
+  | 'undo'
+  | 'redo'
+  | 'in'
+  | 'out'
+  | 'home'
+  | { remove: string };
+
+function createStart(workspace: Blockly.WorkspaceSvg) {
+  return Blockly.serialization.blocks.append(
     {
       type: startType,
-      x: 24,
-      y: 32,
+      x: workspace.horizontalLayout ? 18 : 330,
+      y: workspace.horizontalLayout ? 130 : 20,
       movable: false,
       deletable: false,
-      next: { block: { type: moveType } },
     },
     workspace,
   );
-  function read(): MoveCommand | null {
-    const block = start.getNextBlock();
-    const direction: unknown = block?.getFieldValue('DIRECTION');
-    if (block?.type !== moveType || !block.isEnabled() || !isDirection(direction)) return null;
-    return { type: 'move', direction, blockId: block.id };
-  }
-  function edit(direction: Direction | null) {
-    const existing = workspace.getBlocksByType(moveType, false)[0];
-    workspace.getToolbox()?.clearSelection();
-    if (!direction) {
-      existing?.dispose(false);
-      return;
-    }
-    const block = existing ?? Blockly.serialization.blocks.append({ type: moveType }, workspace);
-    block.setFieldValue(direction, 'DIRECTION');
-    if (!start.getNextBlock() && block.previousConnection) {
-      start.nextConnection?.connect(block.previousConnection);
-    }
-  }
-  return { read, edit, startId: start.id };
 }
 
-export function mountEditor(host: HTMLElement, changed: () => void) {
+function firstSlot(block: Blockly.Block): Blockly.Connection | null {
+  for (const { connection } of block.inputList) {
+    if (!connection || connection.type !== Blockly.ConnectionType.INPUT_VALUE) continue;
+    const value = connection.targetBlock();
+    if (!value) return connection;
+    const nested = firstSlot(value);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+const fieldNames: Record<string, string> = {
+  choose: 'Zufall',
+  chance: 'Zufall',
+  discount: 'Zukunft',
+  rate: 'Lernrate',
+  times: 'Wiederholungen',
+  number: 'Zahl',
+  set: 'Variable',
+  variable: 'Variable',
+};
+
+function slots(start: Blockly.Block) {
+  const blocks = start.getDescendants(true);
+  const targets = [{ key: 'root', label: 'Hauptprogramm', connection: start.nextConnection! }];
+  const fields: { blockId: string; field: string; label: string; value: string }[] = [];
+  let open: Blockly.Connection | null = null;
+  for (const [index, block] of blocks.entries()) {
+    if (!open && !block.outputConnection) open = firstSlot(block);
+    const type = block.type.slice(6);
+    for (const input of ['DO', 'ELSE']) {
+      const connection = block.getInput(input)?.connection;
+      if (!connection) continue;
+      const label = type === 'if' ? (input === 'DO' ? 'Dann' : 'Sonst') : 'Schleife';
+      targets.push({ key: block.id + input, label: `${label} · Block ${index}`, connection });
+    }
+    for (const field of ['PERCENT', 'NUM', 'NAME']) {
+      if (block.getField(field))
+        fields.push({
+          blockId: block.id,
+          field,
+          label: `${fieldNames[type]} · Block ${index}`,
+          value: String(block.getFieldValue(field)),
+        });
+    }
+  }
+  return { targets, open, fields };
+}
+
+function end(connection: Blockly.Connection) {
+  let tail = connection;
+  while (tail.targetBlock()?.nextConnection) tail = tail.targetBlock()!.nextConnection!;
+  return tail;
+}
+
+function blockState(piece: Piece) {
+  return {
+    type: 'robot_' + piece.type,
+    fields: piece.field ? { [piece.field]: piece.value } : undefined,
+  };
+}
+
+function insert(
+  workspace: Blockly.WorkspaceSvg,
+  start: Blockly.Block,
+  { piece, target }: Insertion,
+) {
+  const { targets, open } = slots(start);
+  const socket = targets.find((item) => item.key === target)?.connection ?? start.nextConnection!;
+  const tail = end(socket);
+  const { output } = piece;
+  const wrap = output && !open;
+  if (workspace.remainingCapacity() < (wrap ? 2 : 1)) return;
+  if (open && (!output || (open.getCheck() && !open.getCheck()?.includes(output)))) return;
+  const state = blockState(piece);
+  const block = Blockly.serialization.blocks.append(
+    wrap ? { type: 'robot_read', inputs: { VALUE: { block: state } } } : state,
+    workspace,
+    { recordUndo: true },
+  );
+  if (open && block.outputConnection) open.connect(block.outputConnection);
+  else if (block.previousConnection) tail.connect(block.previousConnection);
+  return block.id;
+}
+
+function program(workspace: Blockly.WorkspaceSvg) {
+  const start = createStart(workspace);
+  workspace.clearUndo();
+  function snapshot() {
+    const { open, targets, fields } = slots(start);
+    return {
+      ...compile(start),
+      fields,
+      count: maxBlocks - workspace.remainingCapacity(),
+      pending: open ? (open.getCheck()?.[0] ?? 'Any') : null,
+      targets: targets.map(({ key, label, connection }) => ({
+        key,
+        label,
+        empty: !connection.isConnected(),
+      })),
+    };
+  }
+  function edit(action: Edit) {
+    if (typeof action === 'string' || !('piece' in action)) workspace.hideChaff();
+    if (action === 'home') {
+      workspace.scroll(0, 0);
+      return start.id;
+    }
+    if (action === 'in' || action === 'out') {
+      workspace.zoomCenter(action === 'in' ? 1 : -1);
+      return;
+    }
+    if (action === 'undo' || action === 'redo') {
+      workspace.undo(action === 'redo');
+      return;
+    }
+    if ('field' in action) {
+      workspace.getBlockById(action.blockId)?.setFieldValue(action.value, action.field);
+      return action.blockId;
+    }
+    if ('remove' in action) {
+      const socket = slots(start).targets.find((item) => item.key === action.remove)?.connection;
+      if (socket?.isConnected()) end(socket).getSourceBlock().dispose(false);
+      return;
+    }
+    Blockly.Events.setGroup(true);
+    try {
+      return insert(workspace, start, action);
+    } finally {
+      Blockly.Events.setGroup(false);
+    }
+  }
+  return {
+    snapshot,
+    edit,
+    get startId() {
+      return start.id;
+    },
+  };
+}
+
+function showBlocks(drawer: Blockly.IFlyout, category: Category, insert: (piece: Piece) => void) {
+  const pieces = palette.filter((piece) => piece.category === category);
+  drawer.show(pieces.map((piece) => ({ kind: 'block', gap: 12, ...blockState(piece) })));
+  drawer.scrollToStart();
+  const canvas = drawer.getWorkspace().getCanvas();
+  canvas.setAttribute('aria-label', categories[category].label);
+  // Blockly also draws connection markers in the list. Only workspace sockets are interactive.
+  canvas.querySelectorAll('.blocklyHighlightedConnectionPath').forEach((path) => {
+    path.setAttribute('aria-hidden', 'true');
+  });
+  const blocks = drawer
+    .getContents()
+    .map((item) => item.getElement())
+    .filter((item) => item instanceof Blockly.BlockSvg);
+  for (const [index, block] of blocks.entries()) {
+    const root = block.getSvgRoot();
+    const option = root.querySelector<SVGElement>('[role="option"]');
+    if (!option) continue;
+    const label = () => {
+      option.removeAttribute('aria-owns');
+      option.setAttribute('aria-label', block.toString());
+    };
+    label();
+    option.tabIndex = 0;
+    option.onfocus = () => {
+      queueMicrotask(label);
+      drawer.getWorkspace().scrollBoundsIntoView(block.getBoundingRectangle(), 8);
+    };
+    option.onkeydown = (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      insert(pieces[index]);
+    };
+    root.onpointerup = (event) => {
+      const workspace = drawer.targetWorkspace!;
+      const gesture = workspace.getGesture();
+      if (!gesture || gesture.isDragging() || event.button !== 0) return;
+      workspace.cancelCurrentGesture();
+      label();
+      insert(pieces[index]);
+    };
+  }
+}
+
+export function mountEditor(host: HTMLElement, changed: () => void, close: () => void) {
   const removeStyles = installStyles();
   let workspace: Blockly.WorkspaceSvg | undefined;
   const observer = new ResizeObserver(() => {
@@ -93,26 +265,66 @@ export function mountEditor(host: HTMLElement, changed: () => void) {
   function dispose() {
     observer.disconnect();
     workspace?.dispose();
+    workspace = undefined;
     removeStyles();
     host.replaceChildren();
   }
   try {
-    const editor = createWorkspace(host);
+    const editor = createWorkspace(host, close);
+    const drawer = editor.getFlyout()!;
+    drawer.autoClose = true;
+    drawer.hide();
+    editor.scroll(0, 0);
     workspace = editor;
     const blocks = program(editor);
-    let previous = blocks.read();
-    editor.addChangeListener((event) => {
-      if (event.isUiEvent) return;
-      const next = blocks.read();
-      if (previous?.blockId === next?.blockId && previous?.direction === next?.direction) return;
+    let target = 'root';
+    function reveal(id: string) {
+      const block = editor.getBlockById(id);
+      if (block) editor.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren(), 12);
+    }
+    const { snapshot } = blocks;
+    let previous = JSON.stringify(snapshot());
+    function sync() {
+      const next = JSON.stringify(snapshot());
+      if (previous === next) return;
       previous = next;
       changed();
+    }
+    editor.addChangeListener((event) => {
+      if (!event.isUiEvent) sync();
     });
     observer.observe(host);
+
     return {
-      ...blocks,
+      get startId() {
+        return blocks.startId;
+      },
+      snapshot,
+      sync,
+      selectTarget(key: string) {
+        target = key;
+      },
+      showCategory(category?: Category) {
+        if (!category) return drawer.hide();
+        showBlocks(drawer, category, (piece) => this.edit({ piece, target }));
+      },
+      lock(locked: boolean) {
+        editor.hideChaff();
+        editor.setIsReadOnly(locked);
+      },
+      edit(action: Edit) {
+        const id = blocks.edit(action);
+        sync();
+        if (id)
+          void Blockly.renderManagement.finishQueuedRenders().then(() => {
+            if (host.isConnected && workspace) reveal(id);
+          });
+      },
       dispose,
-      highlight: (id: string | null) => editor.highlightBlock(id),
+      highlight(id: string | null) {
+        editor.highlightBlock(id);
+        if (id) reveal(id);
+      },
     };
   } catch (error) {
     dispose();

@@ -63,21 +63,107 @@ test('Blockly runs one local worker step under the production policy', async ({ 
   });
   await page.goto(learningPaths.qLearningPractice);
   await expect(page.getByText('Start · Zeile 2, Spalte 2')).toBeVisible();
+  const editor = page.getByRole('group', { name: 'Blockeditor' });
+  const start = editor.locator('.robot_start');
+  await expect(
+    editor.getByText('Verbinde mindestens einen Block mit dem Startblock'),
+  ).toBeVisible();
+  await expect(editor.locator('.blocklyDraggable')).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Bewegung' }).click();
+  const moves = editor.locator('.blocklyFlyout .robot_move');
+  await expect(moves).toHaveCount(4);
+  await editor.locator('.robot-canvas').scrollIntoViewIfNeeded();
+  const source = await moves.first().boundingBox();
+  const target = await start.boundingBox();
+  if (!source || !target) throw Error('Missing movement block or start block');
+  await page.mouse.move(source.x + 24, source.y + 18);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 24, target.y + target.height + 11, { steps: 20 });
+  await page.mouse.up();
+  await expect(start.locator('.robot_move')).toBeVisible();
   const step = page.getByRole('button', { name: 'Einzelschritt' });
   const worker = page.waitForEvent('worker');
   await step.click();
   expect(new URL((await worker).url()).origin).toBe(new URL(page.url()).origin);
   await expect(page.getByText('Freies Feld · Zeile 1, Spalte 2')).toBeVisible();
-  await expect(page.getByText('1 Schritt · −1 Punkt')).toBeVisible();
+  await expect(page.locator('#spielfeld').getByText('1 Schritt · Gesamt: −1 Punkt')).toBeVisible();
   await expect(page.locator('.robot_move.blocklyHighlighted')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Richtungsblock entfernen' }).press('Enter');
+  await page.getByRole('button', { name: 'Letzten Block entfernen' }).press('Enter');
+  await expect(page.getByText('Verbinde mindestens einen Block mit dem Startblock')).toBeVisible();
   await step.press('Enter');
   await expect(page.locator('.robot_start.blocklyHighlighted')).toBeVisible();
-  await expect(page.getByText('1 Schritt · −1 Punkt')).toBeVisible();
-  await page.getByRole('button', { name: 'unten', exact: true }).press('Enter');
-  await page.getByRole('button', { name: 'rechts', exact: true }).press('Enter');
+  await expect(page.locator('#spielfeld').getByText('1 Schritt · Gesamt: −1 Punkt')).toBeVisible();
+
+  await editor.getByRole('button', { name: 'Bewegung' }).press('Enter');
+  await editor.getByRole('option', { name: 'Gehe nach rechts' }).press('Enter');
   await step.press('Enter');
   await expect(page.getByText('Freies Feld · Zeile 1, Spalte 3')).toBeVisible();
   expect(violations).toEqual([]);
+});
+
+test('connected moves resume at the next block and stop at the goal', async ({ page }) => {
+  await page.goto(learningPaths.qLearningPractice);
+  const editor = page.getByRole('group', { name: 'Blockeditor' });
+  await editor.scrollIntoViewIfNeeded();
+  const button = (name: string) => editor.getByRole('button', { name, exact: true });
+  const board = page.locator('#spielfeld');
+  await button('Bewegung').click();
+  await editor
+    .getByRole('option', { name: 'Gehe nach oben' })
+    .click({ position: { x: 18, y: 12 } });
+  for (const direction of ['rechts', 'rechts', 'rechts', 'unten', 'links']) {
+    await editor.getByRole('option', { name: 'Gehe nach ' + direction }).press('Enter');
+  }
+  await button('Einzelschritt').press('Enter');
+  await expect(board).toContainText('1 Schritt · Gesamt: −1 Punkt');
+  await button('Einzelschritt').press('Enter');
+  await expect(board).toContainText('2 Schritte · Gesamt: −2 Punkte');
+  await button('Fortsetzen').click();
+  await expect(editor.getByText('Ziel erreicht', { exact: true })).toBeVisible();
+  await expect(board).toContainText('5 Schritte · Gesamt: 6 Punkte');
+  await expect(board).toContainText('Nach unten · +10 Punkte');
+  await button('Neuer Versuch').click();
+  await expect(board).toContainText('0 Schritte · Gesamt: 0 Punkte');
+  await expect(editor.locator('.robot_start .robot_move')).toHaveCount(6);
+});
+
+test('a learner can assemble the update, keep it across attempts and change the learning rate', async ({
+  page,
+}) => {
+  await page.goto(learningPaths.qLearningPractice);
+  const editor = page.getByRole('group', { name: 'Blockeditor' });
+  await editor.scrollIntoViewIfNeeded();
+  const click = (name: string) => editor.getByRole('button', { name, exact: true }).click();
+  await click('Bewegung');
+  await editor
+    .getByRole('option', { name: 'Gehe nach oben' })
+    .click({ position: { x: 18, y: 12 } });
+  for (const name of [
+    'Lernen',
+    'Nimm den besten Folgewert',
+    'Zukunft: Behalte 90 %',
+    'Rechnen',
+    'Addiere die Punkte',
+    'Ziehe den alten Q-Wert ab',
+    'Lernen',
+    'Lernrate: Nimm 50 %',
+    'Rechnen',
+    'Addiere den alten Q-Wert',
+    'Lernen',
+    'Speichere den Q-Wert',
+  ])
+    if (name === 'Lernen' || name === 'Rechnen') await click(name);
+    else await editor.getByRole('option', { name }).click({ position: { x: 18, y: 12 } });
+  await click('Start');
+  await expect(editor.getByText('Q-Wert: 0 → -0,5')).toBeVisible({ timeout: 10000 });
+  await click('Neuer Versuch');
+  const table = page.locator('#q-werte');
+  await expect(table.getByText('-0,5', { exact: true })).toBeVisible();
+  await click('Werte');
+  await editor.getByRole('slider', { name: /Lernrate/ }).press('End');
+  await click('Start');
+  await expect(editor.getByText('Q-Wert: -0,5 → -1')).toBeVisible({ timeout: 10000 });
+  await table.getByRole('button').click();
+  await expect(table.getByText('Alle gelernten Felder')).toHaveCount(0);
 });

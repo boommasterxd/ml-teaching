@@ -12,31 +12,101 @@
   border: none;
 }
 
-.robot-editor .blocklyToolbox {
-  background: var(--muted);
-  color: var(--foreground);
+/* Keep Blockly's full drag target around the thin visible handle. */
+.robot-editor .blocklyMainWorkspaceScrollbar .blocklyScrollbarHandle {
+  fill: var(--foreground);
+  fill-opacity: 0.18;
+  stroke: transparent;
+  stroke-width: 22px;
+  rx: 1.5px;
+  ry: 1.5px;
 }
 
-.robot-editor .blocklyToolboxCategory {
-  height: 44px;
-  line-height: 44px;
-  padding-inline: 1rem;
-  border-radius: 999px;
-  cursor: pointer;
+.robot-editor .blocklyMainWorkspaceScrollbar .blocklyScrollbarHandle:is(:hover, :active) {
+  fill-opacity: 0.5;
 }
 
-.robot-editor .blocklyToolboxCategoryLabel {
-  font: 600 0.9375rem var(--font-sans);
+.robot-editor .blocklyMainWorkspaceScrollbar.blocklyScrollbarHorizontal .blocklyScrollbarHandle {
+  height: 3px;
+  y: calc(50% - 1.5px);
 }
 
-.robot-editor .blocklyToolboxCategory:hover,
-.robot-editor .blocklyToolboxSelected {
-  background: var(--background) !important;
-  color: var(--foreground) !important;
+.robot-editor .blocklyMainWorkspaceScrollbar.blocklyScrollbarVertical .blocklyScrollbarHandle {
+  width: 3px;
+  x: calc(50% - 1.5px);
 }
 
 .robot-editor .blocklyHighlighted > .blocklyPath {
   filter: none;
   stroke: var(--primary);
   stroke-width: 4px;
+}
+
+.robot-panel {
+  min-width: 0;
+  gap: 1rem;
+  padding-block: 1.25rem;
+}
+.robot-panel > [data-slot='card-header'],
+.robot-panel > [data-slot='card-content'] {
+  padding-inline: clamp(0.875rem, 1.6vw, 1.5rem);
+}
+.robot-panel [data-slot='card-title'] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  letter-spacing: -0.04em;
+}
+.robot-panel [data-slot='card-title'] svg {
+  color: var(--primary);
+  width: 1.3rem;
+}
+.robot-canvas {
+  background:
+    radial-gradient(
+        circle,
+        color-mix(in srgb, var(--foreground) 15%, transparent) 1px,
+        transparent 1.2px
+      )
+      0 0 / 18px 18px,
+    var(--background);
+}
+.robot-category svg {
+  color: var(--category);
+  stroke-width: 2.5;
+}
+.robot-category[aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--category);
+}
+.robot-category[data-category='movement'] {
+  --category: #008963;
+}
+.robot-category[data-category='sensing'] {
+  --category: #3678ce;
+}
+.robot-category[data-category='control'] {
+  --category: #c35414;
+}
+.robot-category[data-category='logic'] {
+  --category: #9155d0;
+}
+.robot-category[data-category='math'] {
+  --category: #a77400;
+}
+.robot-category[data-category='learning'] {
+  --category: var(--primary);
+}
+.robot-category[data-category='variables'] {
+  --category: #c2428e;
+}
+
+.robot-editor .blocklyFlyoutBackground {
+  fill: var(--muted);
+  fill-opacity: 1;
+}
+
+.robot-editor .blocklyFlyout [role='option']:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 2px;
 }

@@ -49,7 +49,7 @@ shader-first WebGL glass pipeline (`shape="robot"`), starting at lower resolutio
 a worker and loading its shader-rendered static WebP poster only as fallback or for
 reduced motion, with pointer and impulse interaction and pause controls.
 `/lernen/q-learning/ausprobieren` renders the static Q-learning workspace with
-tasks, program, playfield and Q-learning table panels, plus links to the
+an expandable guide, program, playfield and Q-learning table, plus links to the
 introduction and learning hub. The playfield and program share local round state.
 The client loads Blockly core and German messages as the editor approaches
 the viewport or receives focus or pointer intent. Blockly 13
@@ -57,14 +57,35 @@ provides common styles through a detached shadow root and renderer styles
 through a custom Zelos constant provider. Both use constructed stylesheets
 in the document to preserve the strict CSP. Local media and its Apache 2.0
 license live under `public/blockly/`.
-A step reads the movement block connected to the fixed start block. A
-same-origin worker executes one direction command with the current round,
-run ID and block ID. No generated code is evaluated. Only a matching reply
-updates the board and highlight. Completion, failure, timeout, edits, manual
-movement, reset and unmount terminate pending work.
+Only enabled blocks below the fixed start form the program. Compilation checks
+the connected chain, parameters, input types and required slots. A bounded
+stack tracks conditionals, counted loops and repeat-until loops. Numeric and
+Boolean expressions are data trees evaluated in the worker. Runtime checks
+reject missing values, invalid operations, division by zero and non-finite
+results. Named numeric variables last for one run.
+The same-origin worker executes one data command at a time without code
+generation. Replies must match the current run, block and expected step count.
+A program has at most 50 blocks. A final repeat block loops to the start of its sequence.
+A run permits 40 moves, 400 commands and 30 seconds of active time. The
+worker response timeout is 10 seconds or the earlier run deadline.
+
+The editor starts with only a fixed start block. Learners can choose directions
+directly, combine a condition with random and greedy choices, or use one
+epsilon-greedy selector. Ties among the best actions are sampled uniformly. Moving captures the old state,
+action, reward and next maximum (zero at the goal). Separate arithmetic blocks
+compute `Q + alpha * (reward + gamma * maxNext - Q)` in an accumulator. Only
+the save block writes the result for the original field and action. The goal
+allows the final calculation but no further moves. The table is shared in
+memory across attempts until explicitly cleared or unmounted.
+No training data leaves the browser.
+
+Pause terminates pending work at the last confirmed state and retains the
+cursor and remaining budget. Resume creates a new worker and run ID. Stop,
+completion, failure, edits, manual movement, reset and unmount invalidate
+pending work. Editing after a step preserves the board but discards the cursor.
 `src/lib/q-learning-grid.ts` supplies the map and pure movement rules. Each
 attempt counts once, including blocked moves. Reaching the goal freezes the
-round until reset.
+round until reset or a new automatic start.
 The homepage continues to show its automatic reward preview in Mini-Experimente.
 The homepage, learning hub and header navigation
 link actively to both Q-learning routes. Both Q-learning routes carry

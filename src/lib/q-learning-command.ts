@@ -1,4 +1,10 @@
-import { initialRound, move, type Direction } from './q-learning-grid';
+import { evaluate, validName, type Expression } from './q-learning-expression';
+import { grid, move, type Direction, type Round } from './q-learning-grid';
+
+export const maxBlocks = 50;
+export const maxMoves = 40;
+export const maxCommands = 400;
+export const maxRunMs = 30000;
 
 export const directions = {
   up: 'oben',
@@ -6,26 +12,221 @@ export const directions = {
   down: 'unten',
   left: 'links',
 } satisfies Record<Direction, string>;
+const choices = Object.keys(directions) as Direction[];
 
 export function isDirection(value: unknown): value is Direction {
   return typeof value === 'string' && Object.hasOwn(directions, value);
 }
 
-export type MoveCommand = { type: 'move'; direction: Direction; blockId: string };
-export type StepRequest = MoveCommand & { runId: number; round: typeof initialRound };
-export type StepResult = Pick<StepRequest, 'runId' | 'blockId' | 'round'>;
+export const operations = {
+  choose: 'Wähle Richtung',
+  act: 'Gehe in diese Richtung',
+  best: 'Nimm den besten Folgewert',
+  discount: 'Zukunft: Behalte',
+  reward: 'Addiere die Punkte',
+  subtract: 'Ziehe den alten Q-Wert ab',
+  rate: 'Lernrate: Nimm',
+  add: 'Addiere den alten Q-Wert',
+  save: 'Speichere den Q-Wert',
+  repeat: 'Wiederhole bis zum Ziel',
+};
+
+type Operation = keyof typeof operations;
+export const percentages = { choose: 20, discount: 90, rate: 50 };
+export type Command = { blockId: string } & (
+  | { type: 'move'; direction: Direction }
+  | { type: Operation; percent?: number }
+  | { type: 'random' | 'greedy' }
+  | { type: 'if' | 'until' | 'read'; expression: Expression }
+  | { type: 'set'; expression: Expression; name: string }
+  | { type: 'times'; count: number }
+);
+
+type Values = Record<Direction, number>;
+type Transition = { from: number; direction: Direction; old: number; best: number };
+export type Learning = {
+  table: Record<number, Values>;
+  variables?: Record<string, number>;
+  condition?: boolean;
+  chosen?: Direction;
+  last?: Transition;
+  calculation?: number;
+  message?: string;
+};
+export type Machine = { round: Round; learning: Learning };
+export type StepRequest = Command & Machine & { runId: number };
+export type StepResult = Machine & { runId: number; blockId: string };
+
+function validPercentage(value: unknown) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
+}
+
+export function validCommand(command: Command) {
+  if (typeof command?.blockId !== 'string' || !command.blockId || command.blockId.length > 128)
+    return false;
+  if (command.type === 'move') return isDirection(command.direction);
+  switch (command.type) {
+    case 'random':
+    case 'greedy':
+      return true;
+    case 'times':
+      return Number.isInteger(command.count) && command.count > 0 && command.count <= maxMoves;
+    case 'set':
+      return validName(command.name) && !!command.expression;
+    case 'if':
+    case 'until':
+    case 'read':
+      return !!command.expression;
+  }
+  if (!Object.hasOwn(operations, command.type)) return false;
+  if (!Object.hasOwn(percentages, command.type)) return command.percent === undefined;
+  return validPercentage(command.percent);
+}
+
+export function cellIndex(round: Round) {
+  return round.row * grid[0].length + round.column;
+}
+
+export function valuesAt(learning: Learning, index: number): Values {
+  return learning.table[index] ?? { up: 0, right: 0, down: 0, left: 0 };
+}
+
+export function displayValue(value: number) {
+  return value.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+}
+
+function choose(values: Values, exploration: number) {
+  const best = Math.max(...Object.values(values));
+  const options =
+    Math.random() < exploration / 100 ? choices : choices.filter((key) => values[key] === best);
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+function walk({ round, learning }: Machine, direction: Direction): Machine {
+  const from = cellIndex(round);
+  const old = valuesAt(learning, from)[direction];
+  const next = move(round, direction);
+  const best =
+    next.outcome === 'goal' ? 0 : Math.max(...Object.values(valuesAt(learning, cellIndex(next))));
+  return {
+    round: next,
+    learning: {
+      table: learning.table,
+      variables: learning.variables,
+      last: { from, direction, old, best },
+      message: `Nach ${directions[direction]} · Punkte: ${next.reward}`,
+    },
+  };
+}
+
+function calculate(request: StepRequest, last: Transition): Learning | null {
+  const { learning, round, type } = request;
+  if (type === 'best')
+    return {
+      ...learning,
+      calculation: last.best,
+      message: `Bester Folgewert: ${displayValue(last.best)}`,
+    };
+  const value = learning.calculation;
+  if (value === undefined) return null;
+  if (type === 'save') {
+    const row = { ...valuesAt(learning, last.from), [last.direction]: value };
+    return {
+      ...learning,
+      table: { ...learning.table, [last.from]: row },
+      message: `Q-Wert: ${displayValue(last.old)} → ${displayValue(value)}`,
+    };
+  }
+  const factor = 'percent' in request ? (request.percent ?? 0) : 0;
+  const operands = {
+    discount: ['×', factor / 100],
+    reward: ['+', round.reward],
+    subtract: ['−', last.old],
+    rate: ['×', factor / 100],
+    add: ['+', last.old],
+  } as const;
+  if (!Object.hasOwn(operands, type)) return null;
+  const [operator, operand] = operands[type as keyof typeof operands];
+  const result =
+    operator === '×' ? value * operand : value + (operator === '+' ? operand : -operand);
+  const right = operand < 0 ? `(${displayValue(operand)})` : displayValue(operand);
+  const message = `${displayValue(value)} ${operator} ${right} = ${displayValue(result)}`;
+  return Number.isFinite(result) ? { ...learning, calculation: result, message } : null;
+}
+
+function evaluateBlock(request: Extract<StepRequest, { expression: Expression }>): Machine | null {
+  const { round, learning, type, expression } = request;
+  const value = evaluate(expression, request);
+  if (value === undefined) return null;
+  if (type === 'if' || type === 'until') {
+    if (typeof value !== 'boolean') return null;
+    return {
+      round,
+      learning: {
+        ...learning,
+        condition: value,
+        message: value ? 'Bedingung erfüllt' : 'Bedingung nicht erfüllt',
+      },
+    };
+  }
+  if (type === 'set') {
+    if (typeof value !== 'number') return null;
+    const variables = { ...learning.variables, [request.name]: value };
+    return {
+      round,
+      learning: { ...learning, variables, message: `${request.name} = ${displayValue(value)}` },
+    };
+  }
+  if (typeof value === 'boolean')
+    return { round, learning: { ...learning, condition: value, message: value ? 'Ja' : 'Nein' } };
+  return {
+    round,
+    learning: { ...learning, calculation: value, message: `Ergebnis: ${displayValue(value)}` },
+  };
+}
+
+function apply(request: StepRequest): Machine | null {
+  const { round, learning, type } = request;
+  if (type === 'move') return walk(request, request.direction);
+  if ('expression' in request) return evaluateBlock(request);
+  if (type === 'times')
+    return { round, learning: { ...learning, message: `Wiederhole ${request.count}-mal` } };
+  if (type === 'choose' || type === 'random' || type === 'greedy') {
+    const chance = type === 'choose' ? (request.percent ?? 0) : type === 'random' ? 100 : 0;
+    const chosen = choose(valuesAt(learning, cellIndex(round)), chance);
+    return {
+      round,
+      learning: {
+        table: learning.table,
+        variables: learning.variables,
+        chosen,
+        message: `Gewählt: ${directions[chosen]}`,
+      },
+    };
+  }
+  if (type === 'act') return learning.chosen ? walk(request, learning.chosen) : null;
+  if (type === 'repeat')
+    return {
+      round,
+      learning: {
+        table: learning.table,
+        variables: learning.variables,
+        message: 'Weiter beim ersten Block',
+      },
+    };
+  const next = learning.last && calculate(request, learning.last);
+  return next ? { round, learning: next } : null;
+}
 
 export function executeStep(request: StepRequest): StepResult | null {
   if (
-    request?.type !== 'move' ||
-    !isDirection(request.direction) ||
-    typeof request.blockId !== 'string' ||
-    !request.blockId ||
+    !validCommand(request) ||
     !Number.isSafeInteger(request.runId) ||
-    !request.round
+    !request.round ||
+    !request.learning?.table
   )
     return null;
-
-  const { runId, blockId, round, direction } = request;
-  return { runId, blockId, round: move(round, direction) };
+  const { runId, blockId } = request;
+  const next = apply(request);
+  return next && { runId, blockId, ...next };
 }

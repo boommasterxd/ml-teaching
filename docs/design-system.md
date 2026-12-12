@@ -80,18 +80,29 @@ The reward board remains visible during the shared preview cycle.
 The hero's fragment link focuses the combined experiments section and uses smooth
 browser scrolling on activation. Reduced motion uses the native fragment jump.
 The opportunities, limitations and entry questions follow the previews.
-The Q-learning workspace uses the learning hub's width, heading and cards.
-The tasks card spans the workspace above the playfield, program and Q-learning
-table. Below `lg`, those panels appear in that order. At `lg` and above, the
-program takes three fifths of the grid, with the playfield and table stacked
-in the remaining column. The playfield uses a five-column grid of square cells.
-Static symbols distinguish the robot, start, walls and goal. Shared buttons
-move the robot or reset the round. The program panel embeds Blockly for its
-connected blocks, toolbox and field editing. Shared direction buttons add,
-reconnect or edit the same movement block without dragging. The shared delete
-button removes it. A missing move highlights the start block and shows a
-contextual alert. A successful step highlights the returned movement block.
-The tasks and Q-learning table panels remain placeholders.
+The Q-learning workspace uses the shared page width and glass cards. A
+compact heading and expandable guide precede the program, board and Q-table.
+At `lg` and above, the board and table stack to the right of the editor.
+The playfield uses a five-column grid of square cells. Static symbols mark
+the robot, start, walls and goal. Shared buttons move the robot or reset the round.
+
+Blockly owns block connections, field editing and dragging on the dotted canvas.
+Seven labeled categories open a native flyout beside the start block or above
+it on narrow canvases. Only the start block is present initially. Clicking, tapping or
+pressing Enter on a block fills the first compatible open input in expression order or appends
+to the selected main, loop or branch sequence. Each direction adds a new move.
+A stand-alone value gets a calculation block. The toolbar provides undo, redo,
+zoom, return to start and removal from the selected sequence. Shared sliders and
+inputs edit probabilities, weights, numbers and variable names.
+An empty chain shows a connection hint and running it highlights the start.
+Single steps show the confirmed block and calculation. During loop playback
+the display groups arithmetic by move to avoid rapid scrolling. Only status
+transitions are announced automatically. Playback and pause lock editing and
+manual movement. The main action switches between start, pause and resume.
+The board shows position, last direction and reward, step count and total.
+Below `lg`, compact results and links to the board and table follow the controls.
+The table shows four action values for the previous field after a move, with
+all learned rows available on demand. A separate reset clears learned values.
 Below `sm`, public learning CTAs use the shared `mobile-action` full-width rule.
 The learning hub links share available space and wrap at their card's content
 width. Stacked links fill narrow cards. Their 20rem maximum width also applies
