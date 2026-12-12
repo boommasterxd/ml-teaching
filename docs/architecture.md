@@ -50,7 +50,10 @@ a worker and loading its shader-rendered static WebP poster only as fallback or 
 reduced motion, with pointer and impulse interaction and pause controls.
 `/lernen/q-learning/ausprobieren` renders the static Q-learning workspace with
 tasks, program, playfield and Q-learning table panels, plus links to the
-introduction and learning hub.
+introduction and learning hub. Only the playfield owns local round state.
+`src/lib/q-learning-grid.ts` supplies the map and pure movement rules. Each
+attempt counts once, including blocked moves. Reaching the goal freezes the
+round until reset.
 The homepage continues to show its automatic reward preview in Mini-Experimente.
 The homepage, learning hub and header navigation
 link actively to both Q-learning routes. Both Q-learning routes carry

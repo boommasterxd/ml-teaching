@@ -1,4 +1,5 @@
 import AnimatedLink from '@/components/AnimatedLink';
+import QLearningGrid from '@/components/QLearningGrid';
 import { ArrowLeft } from '@/components/icons/arrow-left';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
@@ -53,10 +54,8 @@ export default function QLearningSimulationPage() {
           <CardHeader>
             <CardTitle>Spielfeld</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-1">
-            <Empty className="min-h-28 bg-muted/50 p-4 md:p-12 lg:min-h-48">
-              <EmptyDescription>Das Spielfeld ist noch nicht verfügbar.</EmptyDescription>
-            </Empty>
+          <CardContent>
+            <QLearningGrid />
           </CardContent>
         </Card>
         <Card className="learning-area-card wrap-anywhere lg:col-start-1 lg:row-span-2 lg:row-start-2">

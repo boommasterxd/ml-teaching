@@ -84,8 +84,9 @@ The Q-learning workspace uses the learning hub's width, heading and cards.
 The tasks card spans the workspace above the playfield, program and Q-learning
 table. Below `lg`, those panels appear in that order. At `lg` and above, the
 program takes three fifths of the grid, with the playfield and table stacked
-in the remaining column. The cards describe what is available while the
-exercise is pending.
+in the remaining column. The playfield uses a five-column grid of square cells.
+Static symbols distinguish the robot, start, walls and goal. Shared buttons
+move the robot or reset the round. The other panels remain placeholders.
 Below `sm`, public learning CTAs use the shared `mobile-action` full-width rule.
 The learning hub links share available space and wrap at their card's content
 width. Stacked links fill narrow cards. Their 20rem maximum width also applies
