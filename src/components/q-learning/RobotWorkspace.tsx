@@ -3,64 +3,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInView } from 'motion/react';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
-import { StepForward, Trash2 } from 'lucide-react';
-import QLearningGrid from '@/components/QLearningGrid';
+import { Play, Pause, StepForward, Square, RotateCcw, Blocks, Map as MapIcon } from 'lucide-react';
+import BlockControls from './BlockControls';
+import LearningTable from './LearningTable';
+import { programIssue } from './program';
+import type { Category } from './catalog';
+import type { Edit } from './editor';
+import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  directions,
-  isDirection,
-  type StepRequest,
-  type StepResult,
-} from '@/lib/q-learning-command';
-import { initialRound, type Direction } from '@/lib/q-learning-grid';
-import type { mountEditor } from './editor';
+import { maxMoves, maxCommands, maxRunMs } from '@/lib/q-learning-command';
+import { initialRound } from '@/lib/q-learning-grid';
+import { createRun, initialState, locked, phases, type Editor } from './program-run';
 import './editor.css';
 
-type Editor = ReturnType<typeof mountEditor>;
 const prepareEditor = createRetryableLoader(() => import('./editor'));
-
-function startStep(request: StepRequest, finish: (result: StepResult | null) => void) {
-  const task = new Worker(new URL('./step.worker.ts', import.meta.url));
-  const timeout = window.setTimeout(() => finish(null), 10000);
-  function stop() {
-    window.clearTimeout(timeout);
-    task.onmessage = task.onerror = task.onmessageerror = null;
-    task.terminate();
-  }
-  task.onerror = task.onmessageerror = () => finish(null);
-  task.onmessage = ({ data }: MessageEvent<StepResult | null>) => {
-    finish(data?.runId === request.runId && data.blockId === request.blockId ? data : null);
-  };
-  try {
-    task.postMessage(request);
-    return stop;
-  } catch (error) {
-    stop();
-    throw error;
-  }
-}
 
 function useProgram(shouldLoad: boolean) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [direction, setDirection] = useState<Direction | undefined>();
-  const [error, setError] = useState('');
-  const [round, setRound] = useState(initialRound);
-  const [running, setRunning] = useState(false);
-  const pending = useRef<ReturnType<typeof startStep> | null>(null);
-  const run = useRef(0);
-
-  function cancel() {
-    pending.current?.();
-    pending.current = null;
-    setRunning(false);
-    setError('');
-    editor.current?.highlight(null);
-  }
+  const [category, setCategory] = useState<Category>();
+  const [snapshot, setSnapshot] = useState<ReturnType<Editor['snapshot']>>();
+  const [state, setState] = useState(initialState);
+  const [run] = useState(() => createRun(setState));
 
   useEffect(() => {
     if (!shouldLoad || status !== 'loading') return;
@@ -68,11 +36,16 @@ function useProgram(shouldLoad: boolean) {
     async function load() {
       const { mountEditor } = await prepareEditor();
       if (!active || !host.current) return;
-      editor.current = mountEditor(host.current, () => {
-        cancel();
-        setDirection(editor.current?.read()?.direction);
-      });
-      setDirection(editor.current.read()?.direction);
+      editor.current = mountEditor(
+        host.current,
+        () => {
+          run.edited();
+          setSnapshot(editor.current?.snapshot());
+        },
+        () => setCategory(undefined),
+      );
+      run.attach(editor.current);
+      setSnapshot(editor.current.snapshot());
       setStatus('ready');
     }
     void load().catch(() => {
@@ -81,97 +54,145 @@ function useProgram(shouldLoad: boolean) {
     return () => {
       active = false;
     };
-  }, [status, shouldLoad]);
+  }, [status, shouldLoad, run]);
 
   useEffect(
     () => () => {
-      pending.current?.();
-      pending.current = null;
+      run.attach(null);
       editor.current?.dispose();
       editor.current = null;
     },
-    [],
+    [run],
   );
-
-  function step() {
-    const current = editor.current;
-    if (!current || pending.current) return;
-    const command = current.read();
-    if (!command) {
-      current.highlight(current.startId);
-      setError('Füge unter „Wenn du startest“ einen Block „Gehe nach“ ein.');
-      return;
-    }
-    cancel();
-    const request: StepRequest = { ...command, round, runId: ++run.current };
-    setRunning(true);
-    try {
-      pending.current = startStep(request, (result) => {
-        cancel();
-        if (!result) {
-          setError('Der Einzelschritt ist fehlgeschlagen.');
-          return;
-        }
-        current.highlight(result.blockId);
-        setRound(result.round);
-      });
-    } catch {
-      cancel();
-      setError('Der Einzelschritt ist fehlgeschlagen.');
-    }
-  }
 
   return {
     host,
     status,
-    direction,
-    running,
-    error,
-    round,
-    step,
+    snapshot,
+    run,
+    ...state,
     retry: () => setStatus('loading'),
-    edit: (value: Direction | null) => editor.current?.edit(value),
-    changeRound: (value: typeof initialRound) => {
-      cancel();
-      setRound(value);
+    edit: (action: Edit) => editor.current?.edit(action),
+    category,
+    selectTarget: (target: string) => editor.current?.selectTarget(target),
+    selectCategory: (key?: Category) => {
+      editor.current?.showCategory(key);
+      setCategory(key);
     },
   };
 }
 
-function BlockControls({
-  direction,
-  edit,
-}: Pick<ReturnType<typeof useProgram>, 'direction' | 'edit'>) {
+type Program = Omit<ReturnType<typeof useProgram>, 'host'>;
+
+function RunStatus({ snapshot, phase }: Pick<Program, 'snapshot' | 'phase'>) {
+  const commands = snapshot?.commands;
+  const issue = snapshot?.pending
+    ? snapshot.pending === 'Boolean'
+      ? 'Füge eine Bedingung aus „Logik“ oder „Wahrnehmung“ ein.'
+      : 'Füge einen Zahlenwert oder eine Rechnung in die freie Stelle ein.'
+    : (snapshot?.issue ?? (commands && programIssue(commands)));
+  if (commands?.length === 0)
+    return (
+      <p role="status" className="text-sm font-medium">
+        Verbinde mindestens einen Block mit dem Startblock
+      </p>
+    );
   return (
-    <div
-      role="group"
-      aria-label="Richtungsblock bearbeiten"
-      className="flex flex-wrap items-center gap-2"
-    >
-      <span className="text-sm font-medium">{direction ? 'Gehe nach' : 'Block hinzufügen'}</span>
-      {Object.entries(directions).map(([value, label]) => (
-        <Button
-          key={value}
-          variant="outline"
-          className="h-11 px-3 aria-pressed:border-primary aria-pressed:font-bold"
-          aria-pressed={direction === value}
-          onClick={() => {
-            if (isDirection(value)) edit(value);
-          }}
-        >
-          {label}
-        </Button>
-      ))}
-      <Button
-        variant="ghost"
-        size="icon-lg"
-        className="size-11"
-        aria-label="Richtungsblock entfernen"
-        onClick={() => edit(null)}
+    <>
+      {!commands || issue ? (
+        <Alert variant="destructive">
+          <AlertDescription>{issue ?? 'Prüfe die verbundenen Blöcke.'}</AlertDescription>
+        </Alert>
+      ) : phase === 'error' ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            Fehler beim Ausführen. Prüfe, ob die Richtung und alle Werte gesetzt sind und du nicht
+            durch null teilst.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <p role="status" className="flex items-center gap-2 text-sm font-medium">
+          <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+          {phases[phase]}
+          {phase === 'limit' &&
+            ` · Maximal ${maxMoves} Schritte, ${maxCommands} Blöcke oder ${maxRunMs / 1000} Sekunden`}
+        </p>
+      )}
+    </>
+  );
+}
+
+function RunControls({ run, phase, round, snapshot, learning }: Program) {
+  const running = phase === 'running';
+  const resume = phase === 'paused' || phase === 'stepped';
+  const busy = phase === 'stepping';
+  const canStep = phase === 'ready' || resume;
+  return (
+    <>
+      <div
+        role="group"
+        aria-label="Laufsteuerung"
+        className="grid grid-cols-2 gap-2 max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-wrap [&_button]:min-h-11 [&_button]:px-2 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
       >
-        <Trash2 aria-hidden="true" />
-      </Button>
-    </div>
+        <Button
+          className="sm:min-w-28"
+          disabled={busy}
+          focusableWhenDisabled
+          onClick={() => (running ? run.pause() : run.execute(resume ? 'resume' : 'start'))}
+        >
+          {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {running ? 'Pause' : resume ? 'Fortsetzen' : 'Start'}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!canStep}
+          focusableWhenDisabled
+          onClick={() => run.execute('step')}
+        >
+          <StepForward aria-hidden="true" />
+          Einzelschritt
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!running && !resume && !busy}
+          focusableWhenDisabled
+          onClick={run.stop}
+        >
+          <Square aria-hidden="true" />
+          Stopp
+        </Button>
+        <Button variant="ghost" onClick={() => run.reset(initialRound)}>
+          <RotateCcw aria-hidden="true" />
+          Neuer Versuch
+        </Button>
+      </div>
+      <RunStatus snapshot={snapshot} phase={phase} />
+      {learning.message && (
+        <p
+          className="rounded-lg bg-muted px-3 py-2 text-sm font-medium tabular-nums"
+          aria-live={running ? 'off' : 'polite'}
+        >
+          {learning.message}
+        </p>
+      )}
+      <div className="grid justify-items-center lg:hidden">
+        <RoundResult round={round} compact />
+        <div className="flex flex-wrap justify-center gap-x-4">
+          <a
+            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+            href="#spielfeld"
+          >
+            Zum Spielfeld
+          </a>
+          <a
+            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+            href="#q-werte"
+          >
+            Zur Q-Tabelle
+          </a>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -183,17 +204,12 @@ export default function RobotWorkspace() {
   const prepare = near || intent ? undefined : () => setIntent(true);
   return (
     <>
-      <Card className="learning-area-card wrap-anywhere lg:col-start-2 lg:row-start-2">
+      <Card className="robot-panel wrap-anywhere lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <CardHeader>
-          <CardTitle>Spielfeld</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <QLearningGrid round={program.round} onChange={program.changeRound} />
-        </CardContent>
-      </Card>
-      <Card className="learning-area-card wrap-anywhere lg:col-start-1 lg:row-span-2 lg:row-start-2">
-        <CardHeader>
-          <CardTitle>Dein Programm</CardTitle>
+          <CardTitle>
+            <Blocks aria-hidden="true" />
+            Dein Programm
+          </CardTitle>
         </CardHeader>
         <CardContent
           ref={area}
@@ -205,53 +221,63 @@ export default function RobotWorkspace() {
           onPointerDown={prepare}
           className="control-focus flex flex-1 flex-col gap-4"
         >
-          {program.status === 'ready' && (
-            <>
-              <BlockControls direction={program.direction} edit={program.edit} />
-              {program.error && (
+          {program.status === 'ready' && <RunControls {...program} />}
+          <BlockControls {...program}>
+            <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden">
+              <div
+                inert={locked(program.phase)}
+                className="robot-editor absolute inset-0"
+                ref={host}
+              />
+              {program.status === 'loading' && (
+                <div
+                  role="status"
+                  className="absolute inset-0 flex items-center justify-center gap-2 text-sm"
+                >
+                  <Spinner aria-hidden="true" />
+                  Blockeditor wird geladen
+                </div>
+              )}
+              {program.status === 'error' && (
                 <Alert variant="destructive">
-                  <AlertDescription>{program.error}</AlertDescription>
+                  <AlertDescription>
+                    Blockeditor konnte nicht geladen werden.
+                    <Button
+                      onClick={() => {
+                        area.current?.focus({ preventScroll: true });
+                        program.retry();
+                      }}
+                    >
+                      Erneut versuchen
+                    </Button>
+                  </AlertDescription>
                 </Alert>
               )}
-              <Button
-                className="min-h-11 self-start"
-                disabled={program.running || program.round.outcome === 'goal'}
-                focusableWhenDisabled
-                onClick={program.step}
-              >
-                {program.running ? <Spinner /> : <StepForward aria-hidden="true" />}Einzelschritt
-              </Button>
-            </>
-          )}
-          <div className="relative min-h-64 flex-1 overflow-hidden rounded-xl border bg-muted/50">
-            <div className="robot-editor absolute inset-0" ref={host} />
-            {program.status === 'loading' && (
-              <div
-                role="status"
-                className="absolute inset-0 flex items-center justify-center gap-2 text-sm"
-              >
-                <Spinner aria-hidden="true" />
-                Blockeditor wird geladen
-              </div>
-            )}
-            {program.status === 'error' && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  Blockeditor konnte nicht geladen werden.
-                  <Button
-                    onClick={() => {
-                      area.current?.focus({ preventScroll: true });
-                      program.retry();
-                    }}
-                  >
-                    Erneut versuchen
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
+            </div>
+          </BlockControls>
         </CardContent>
       </Card>
+      <Card
+        id="spielfeld"
+        tabIndex={-1}
+        className="robot-panel control-focus scroll-mt-24 wrap-anywhere lg:col-start-2 lg:row-start-1"
+      >
+        <CardHeader>
+          <CardTitle>
+            <MapIcon aria-hidden="true" />
+            Spielfeld
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QLearningGrid
+            round={program.round}
+            onChange={program.run.reset}
+            locked={locked(program.phase)}
+            automatic={program.phase === 'running'}
+          />
+        </CardContent>
+      </Card>
+      <LearningTable machine={program} clear={program.run.clear} disabled={locked(program.phase)} />
     </>
   );
 }

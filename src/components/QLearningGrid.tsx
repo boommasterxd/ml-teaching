@@ -11,6 +11,7 @@ import {
   Flag,
 } from 'lucide-react';
 import { grid, initialRound, move, rewards } from '@/lib/q-learning-grid';
+import { directions } from '@/lib/q-learning-command';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { Text } from './ui/typography';
@@ -103,24 +104,46 @@ function Legend() {
   );
 }
 
+export function RoundResult({ round, compact }: { round: typeof initialRound; compact?: boolean }) {
+  const { row, column, steps, points, outcome, direction, reward } = round;
+  const lastMove = direction ? `Nach ${directions[direction]}` : 'Keine Richtung';
+  const score = `${reward > 0 ? '+' : ''}${String(reward).replace('-', '−')} ${Math.abs(reward) === 1 ? 'Punkt' : 'Punkte'}`;
+  return (
+    <div className="grid gap-1 text-center tabular-nums">
+      <Text variant="small">
+        {compact
+          ? `Z${row + 1} · S${column + 1} · ${lastMove} · ${score}`
+          : `${feedback[outcome]} · Zeile ${row + 1}, Spalte ${column + 1}`}
+      </Text>
+      {!compact && (
+        <Text variant="muted">
+          {lastMove} · {score}
+        </Text>
+      )}
+      <Text variant="small">
+        {steps} {steps === 1 ? 'Schritt' : 'Schritte'} · Gesamt: {String(points).replace('-', '−')}{' '}
+        {Math.abs(points) === 1 ? 'Punkt' : 'Punkte'}
+      </Text>
+    </div>
+  );
+}
+
 export default function QLearningGrid({
   round,
   onChange,
+  locked,
+  automatic,
 }: {
   round: typeof initialRound;
   onChange: (round: typeof initialRound) => void;
+  locked: boolean;
+  automatic: boolean;
 }) {
-  const { row, column, steps, points, outcome } = round;
+  const { row, column, outcome } = round;
   return (
     <div className="mx-auto grid max-w-sm gap-4">
-      <div role="status" aria-atomic="true" className="grid gap-1 text-center tabular-nums">
-        <Text variant="small">
-          {feedback[outcome]} · Zeile {row + 1}, Spalte {column + 1}
-        </Text>
-        <Text variant="muted">
-          {steps} {steps === 1 ? 'Schritt' : 'Schritte'} · {String(points).replace('-', '−')}{' '}
-          {Math.abs(points) === 1 ? 'Punkt' : 'Punkte'}
-        </Text>
+      <div role="status" aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
+        <RoundResult round={round} />
       </div>
       <figure className="grid gap-3">
         <Board row={row} column={column} />
@@ -137,7 +160,7 @@ export default function QLearningGrid({
             size="icon-lg"
             className="size-11"
             aria-label={label}
-            disabled={outcome === 'goal'}
+            disabled={locked || outcome === 'goal'}
             focusableWhenDisabled
             onClick={() => onChange(move(round, direction))}
           >
@@ -145,7 +168,7 @@ export default function QLearningGrid({
           </Button>
         ))}
         <Button variant="outline" className="h-11" onClick={() => onChange(initialRound)}>
-          Neustart
+          Neuer Versuch
         </Button>
       </div>
     </div>
