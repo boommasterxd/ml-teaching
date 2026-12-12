@@ -10,8 +10,8 @@ export const simulationTitle = 'Q-Learning-Simulation';
 
 export default function QLearningSimulationPage() {
   return (
-    <div className="landing-container grid grid-cols-1 gap-5 py-6 md:py-10">
-      <header className="grid grid-cols-1 justify-items-start gap-2 md:grid-cols-[1fr_auto] md:items-center">
+    <div className="landing-container grid grid-cols-1 gap-6 py-4 [--page-content-max-width:108rem] [--page-content-padding:clamp(1.25rem,3vw,3rem)]">
+      <header className="grid grid-cols-1 justify-items-start gap-2 border-b pb-5 md:grid-cols-[1fr_auto] md:items-center">
         <AnimatedLink
           href={learningPaths.hub}
           transitionTypes={['nav-back']}
@@ -31,9 +31,8 @@ export default function QLearningSimulationPage() {
           {simulationTitle}
         </Heading>
         <EntryReveal kind="reading" asChild>
-          <Text variant="lead" className="max-w-[60ch] text-pretty text-base">
-            Wähle eine Kategorie und ziehe Blöcke auf die gepunktete Fläche. Wie findet der Roboter
-            den besten Weg zum Ziel?
+          <Text variant="lead" className="text-pretty text-base">
+            Wähle eine Kategorie und ziehe Blöcke auf die gepunktete Fläche.
           </Text>
         </EntryReveal>
         <AnimatedLink
@@ -46,7 +45,8 @@ export default function QLearningSimulationPage() {
           Q-Learning verstehen
         </AnimatedLink>
       </header>
-      <details className="rounded-2xl border bg-muted/50 px-4 text-sm">
+      <RobotWorkspace />
+      <details className="border-t text-sm">
         <summary className="control-focus cursor-pointer py-3 font-medium">
           <Lightbulb className="mx-1 inline size-5 text-primary" aria-hidden="true" /> Ideen zum
           Ausprobieren
@@ -60,9 +60,6 @@ export default function QLearningSimulationPage() {
           </li>
         </ul>
       </details>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(21rem,1fr)]">
-        <RobotWorkspace />
-      </div>
     </div>
   );
 }

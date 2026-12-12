@@ -6,13 +6,14 @@ import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { Play, Pause, StepForward, Square, RotateCcw, Blocks, Map as MapIcon } from 'lucide-react';
 import BlockControls from './BlockControls';
 import LearningTable from './LearningTable';
+import WallTask from './WallTask';
 import { programIssue } from './program';
 import type { Category } from './catalog';
 import type { Edit } from './editor';
 import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Heading } from '@/components/ui/typography';
 import { Spinner } from '@/components/ui/spinner';
 import { maxMoves, maxCommands, maxRunMs } from '@/lib/q-learning-command';
 import { initialRound } from '@/lib/q-learning-grid';
@@ -82,7 +83,7 @@ function useProgram(shouldLoad: boolean) {
   };
 }
 
-type Program = Omit<ReturnType<typeof useProgram>, 'host'>;
+type Program = Omit<ReturnType<typeof useProgram>, 'host' | 'progress'>;
 
 function RunStatus({ snapshot, phase }: Pick<Program, 'snapshot' | 'phase'>) {
   const commands = snapshot?.commands;
@@ -200,18 +201,17 @@ export default function RobotWorkspace() {
   const area = useRef<HTMLDivElement>(null);
   const near = useInView(area, { margin: '240px 0px', once: true });
   const [intent, setIntent] = useState(false);
-  const { host, ...program } = useProgram(near || intent);
+  const { host, progress, ...program } = useProgram(near || intent);
   const prepare = near || intent ? undefined : () => setIntent(true);
   return (
-    <>
-      <Card className="robot-panel wrap-anywhere lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <CardHeader>
-          <CardTitle>
-            <Blocks aria-hidden="true" />
-            Dein Programm
-          </CardTitle>
-        </CardHeader>
-        <CardContent
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,32vw,29rem)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+      <WallTask progress={progress} />
+      <section className="flex min-w-0 flex-col gap-4 wrap-anywhere">
+        <Heading className="workspace-heading robot-heading">
+          <Blocks aria-hidden="true" />
+          Dein Programm
+        </Heading>
+        <div
           ref={area}
           role="group"
           aria-label="Blockeditor"
@@ -255,29 +255,27 @@ export default function RobotWorkspace() {
               )}
             </div>
           </BlockControls>
-        </CardContent>
-      </Card>
-      <Card
-        id="spielfeld"
-        tabIndex={-1}
-        className="robot-panel control-focus scroll-mt-24 wrap-anywhere lg:col-start-2 lg:row-start-1"
-      >
-        <CardHeader>
-          <CardTitle>
+        </div>
+      </section>
+      <div className="grid min-w-0 content-start gap-6 wrap-anywhere lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-8">
+        <section id="spielfeld" tabIndex={-1} className="control-focus grid scroll-mt-24 gap-4">
+          <Heading className="workspace-heading robot-heading">
             <MapIcon aria-hidden="true" />
             Spielfeld
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+          </Heading>
           <QLearningGrid
             round={program.round}
             onChange={program.run.reset}
             locked={locked(program.phase)}
             automatic={program.phase === 'running'}
           />
-        </CardContent>
-      </Card>
-      <LearningTable machine={program} clear={program.run.clear} disabled={locked(program.phase)} />
-    </>
+        </section>
+        <LearningTable
+          machine={program}
+          clear={program.run.clear}
+          disabled={locked(program.phase)}
+        />
+      </div>
+    </div>
   );
 }
