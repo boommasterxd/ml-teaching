@@ -33,7 +33,7 @@ export const learningAreas = [
     description: 'Eine Spielfigur lernt aus Punkten, welche Wege sich lohnen.',
     introduction: rewardIntroduction,
     href: learningPaths.qLearningPractice,
-    action: 'Belohnungen ausprobieren',
+    action: 'Zur Q-Learning-Simulation',
     comingSoon: rewardPracticeComingSoon,
   },
 ] as const;

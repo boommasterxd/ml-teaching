@@ -5,11 +5,6 @@
   min-width: 0;
 }
 
-.reward-experiment-stage {
-  display: grid;
-  justify-items: center;
-}
-
 .reward-experiment-board {
   display: block;
   width: 100%;
@@ -77,42 +72,4 @@
 .reward-experiment-traveler {
   stroke: var(--background);
   stroke-width: 1.5;
-}
-
-.reward-practice {
-  display: grid;
-  align-items: start;
-  gap: clamp(2rem, 5vw, 4rem);
-}
-.reward-practice-intro {
-  display: grid;
-  justify-items: start;
-  gap: clamp(1.25rem, 3vw, 2.5rem);
-}
-.reward-practice-title {
-  font-size: clamp(2.5rem, 5vw, 4.75rem);
-}
-.reward-practice-intro p {
-  max-width: 36ch;
-  color: var(--muted-foreground);
-  font-size: 1.1rem;
-}
-.reward-practice .reward-experiment {
-  gap: clamp(1.25rem, 2.5vw, 2rem);
-}
-.reward-practice .reward-experiment-board {
-  padding: clamp(0.35rem, 1.4vw, 1rem);
-  background: var(--background);
-  border-radius: var(--radius);
-}
-@variant lg {
-  .reward-practice {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
-    align-items: center;
-  }
-}
-@variant max-sm {
-  .reward-experiment-reset {
-    grid-column: 1 / -1;
-  }
 }
