@@ -1,8 +1,7 @@
 import AnimatedLink from '@/components/AnimatedLink';
-import QLearningGrid from '@/components/QLearningGrid';
+import RobotWorkspace from '@/components/q-learning/RobotWorkspace';
 import { ArrowLeft } from '@/components/icons/arrow-left';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription } from '@/components/ui/empty';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EntryReveal } from '@/components/ui/entry-reveal';
 import { Heading, Text } from '@/components/ui/typography';
 import { learningPaths } from '@/lib/learning-paths';
@@ -50,24 +49,7 @@ export default function QLearningSimulationPage() {
             <CardDescription>Es gibt noch keine Aufgaben.</CardDescription>
           </CardHeader>
         </Card>
-        <Card className="learning-area-card wrap-anywhere lg:col-start-2 lg:row-start-2">
-          <CardHeader>
-            <CardTitle>Spielfeld</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <QLearningGrid />
-          </CardContent>
-        </Card>
-        <Card className="learning-area-card wrap-anywhere lg:col-start-1 lg:row-span-2 lg:row-start-2">
-          <CardHeader>
-            <CardTitle>Dein Programm</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1">
-            <Empty className="min-h-28 bg-muted/50 p-4 md:p-12">
-              <EmptyDescription>Der Editor ist noch nicht verfügbar.</EmptyDescription>
-            </Empty>
-          </CardContent>
-        </Card>
+        <RobotWorkspace />
         <Card className="learning-area-card wrap-anywhere lg:col-start-2 lg:row-start-3">
           <CardHeader>
             <CardTitle>Q-Learning-Tabelle</CardTitle>

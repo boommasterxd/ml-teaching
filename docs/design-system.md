@@ -86,7 +86,12 @@ table. Below `lg`, those panels appear in that order. At `lg` and above, the
 program takes three fifths of the grid, with the playfield and table stacked
 in the remaining column. The playfield uses a five-column grid of square cells.
 Static symbols distinguish the robot, start, walls and goal. Shared buttons
-move the robot or reset the round. The other panels remain placeholders.
+move the robot or reset the round. The program panel embeds Blockly for its
+connected blocks, toolbox and field editing. Shared direction buttons add,
+reconnect or edit the same movement block without dragging. The shared delete
+button removes it. A missing move highlights the start block and shows a
+contextual alert. A successful step highlights the returned movement block.
+The tasks and Q-learning table panels remain placeholders.
 Below `sm`, public learning CTAs use the shared `mobile-action` full-width rule.
 The learning hub links share available space and wrap at their card's content
 width. Stacked links fill narrow cards. Their 20rem maximum width also applies

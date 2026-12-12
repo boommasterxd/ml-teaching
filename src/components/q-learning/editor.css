@@ -1,0 +1,42 @@
+.robot-editor svg[display='none'],
+.blocklyComputeCanvas {
+  display: none;
+}
+
+.robot-editor .blocklyMainBackground {
+  fill: transparent !important;
+}
+
+.robot-editor .blocklySvg {
+  background: transparent;
+  border: none;
+}
+
+.robot-editor .blocklyToolbox {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.robot-editor .blocklyToolboxCategory {
+  height: 44px;
+  line-height: 44px;
+  padding-inline: 1rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.robot-editor .blocklyToolboxCategoryLabel {
+  font: 600 0.9375rem var(--font-sans);
+}
+
+.robot-editor .blocklyToolboxCategory:hover,
+.robot-editor .blocklyToolboxSelected {
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+}
+
+.robot-editor .blocklyHighlighted > .blocklyPath {
+  filter: none;
+  stroke: var(--primary);
+  stroke-width: 4px;
+}
