@@ -368,15 +368,16 @@ export default function ImageGalleryRows({
     rangeExtractor: focus.rangeExtractor,
   });
   useFocusedRowVisibility(columnCount, focus.focusedRow, virtualizer);
+  const totalHeight = virtualizer.getTotalSize();
   return (
     <div
       className="relative grid w-full gap-x-2"
       style={useMemo(
         () => ({
-          height: `${virtualizer.getTotalSize()}px`,
+          height: `${totalHeight}px`,
           gridTemplateColumns: `repeat(${columnCount}, 1fr)`,
         }),
-        [virtualizer, columnCount],
+        [totalHeight, columnCount],
       )}
       onFocusCapture={focus.onFocusCapture}
       onBlurCapture={focus.onBlurCapture}
