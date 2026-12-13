@@ -147,7 +147,7 @@ export function subscribeToHistoryTransitions(navigation: Navigation, content: H
     'activeViewTransition' in document &&
     supportsHistorySnapshots();
   if (!canInterceptTraversal) {
-    return;
+    return undefined;
   }
   const subscription = new AbortController();
   navigation.addEventListener(

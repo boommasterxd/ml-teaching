@@ -82,7 +82,7 @@ function useMenuDestinations(
 function focusFirstLink(value: string) {
   const active = document.activeElement;
   if (!(active instanceof HTMLButtonElement) || active.dataset.headerControl !== value) {
-    return;
+    return undefined;
   }
   const frame = requestAnimationFrame(() => {
     if (document.activeElement === active) {

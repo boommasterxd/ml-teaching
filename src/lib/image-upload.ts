@@ -4,35 +4,7 @@ import {
   validateImageInput,
 } from './image-input-policy';
 import { acquireImageUpload } from './image-upload-queue';
-
-function decodeImage(image: HTMLImageElement, url: string, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const cleanup = () => {
-      signal.removeEventListener('abort', abort);
-      image.onload = null;
-      image.onerror = null;
-    };
-    const abort = () => {
-      cleanup();
-      image.src = '';
-      reject(signal.reason);
-    };
-    image.onload = () => {
-      cleanup();
-      resolve();
-    };
-    image.onerror = () => {
-      cleanup();
-      reject(new Error('Das Bild konnte nicht geladen werden.'));
-    };
-    signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) {
-      abort();
-    } else {
-      image.src = url;
-    }
-  });
-}
+import { waitForImageLoad } from './image-load';
 
 async function prepareImage(file: File, signal: AbortSignal) {
   const controller = new AbortController();
@@ -50,31 +22,38 @@ async function prepareImage(file: File, signal: AbortSignal) {
       ),
     IMAGE_INPUT_LIMITS.PREPARATION_TIMEOUT_MS,
   );
-  let image: HTMLImageElement | null = null;
-  let url: string | null = null;
-  const dispose = () => {
-    if (image) {
-      image.src = '';
-    }
-    if (url) {
-      URL.revokeObjectURL(url);
-    }
-  };
   try {
     await validateImageInput(file, controller.signal);
     controller.signal.throwIfAborted();
-    url = URL.createObjectURL(file);
-    image = new Image();
-    await decodeImage(image, url, controller.signal);
-    controller.signal.throwIfAborted();
+    return await decodeImage(file, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
+}
+
+async function decodeImage(file: File, signal: AbortSignal) {
+  const image = new Image();
+  const url = URL.createObjectURL(file);
+  const dispose = () => {
+    image.src = '';
+    URL.revokeObjectURL(url);
+  };
+  try {
+    await waitForImageLoad(
+      image,
+      signal,
+      () => {
+        image.src = url;
+      },
+      'Das Bild konnte nicht geladen werden.',
+    );
+    signal.throwIfAborted();
     assertImageDimensions(image.naturalWidth, image.naturalHeight);
     return { image, dispose };
   } catch (error) {
     dispose();
     throw error;
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener('abort', abort);
   }
 }
 

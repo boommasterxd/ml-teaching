@@ -70,6 +70,8 @@ function affectedGroups(path: string): TestGroup[] | undefined {
   if (browser) {
     return [browser];
   }
+  // Unknown paths require the full plan. An empty array would skip tests.
+  return undefined;
 }
 
 function selectWork(changes: ReturnType<typeof readChanges>): Work {

@@ -23,6 +23,8 @@ export function createTopographyWorker(
   }
 
   const bridge = worker;
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
   let ready: Extract<RenderResponse, { type: 'ready' }> | undefined;
   let inFlight = false;
   let painted = false;
@@ -40,27 +42,35 @@ export function createTopographyWorker(
     const request: RenderRequest = { type: 'draw', frame };
     bridge.postMessage(request);
   }
-  bridge.onerror = (event) => {
-    event.preventDefault();
-    fail();
-  };
-  bridge.onmessageerror = fail;
-  bridge.onmessage = ({ data }: MessageEvent<RenderResponse>) => {
-    if (data.type === 'ready') {
-      ready = data;
-      return;
-    }
-    inFlight = false;
-    if (data.result === false) {
-      return fail();
-    }
-    painted ||= data.result === true;
-    if (queuedFrame) {
-      const frame = queuedFrame;
-      queuedFrame = undefined;
-      sendFrame(frame);
-    }
-  };
+  bridge.addEventListener(
+    'error',
+    (event) => {
+      event.preventDefault();
+      fail();
+    },
+    options,
+  );
+  bridge.addEventListener('messageerror', fail, options);
+  bridge.addEventListener(
+    'message',
+    ({ data }: MessageEvent<RenderResponse>) => {
+      if (data.type === 'ready') {
+        ready = data;
+        return;
+      }
+      inFlight = false;
+      if (data.result === false) {
+        return fail();
+      }
+      painted ||= data.result === true;
+      if (queuedFrame) {
+        const frame = queuedFrame;
+        queuedFrame = undefined;
+        sendFrame(frame);
+      }
+    },
+    options,
+  );
   return {
     get busy() {
       return inFlight;
@@ -85,9 +95,8 @@ export function createTopographyWorker(
       return painted ? true : ('pending' as const);
     },
     dispose() {
-      bridge.onmessage = null;
-      bridge.onerror = null;
-      bridge.onmessageerror = null;
+      listeners.abort();
+      queuedFrame = undefined;
       bridge.terminate();
     },
   };

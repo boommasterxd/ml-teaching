@@ -66,14 +66,15 @@ export function restoreOutcome(primary: string, matched: string, outcome: string
     : 'unknown';
 }
 
+const npm = (args: string[]) =>
+  execFileSync('npm', args, { encoding: 'utf8', timeout: 10_000 }).trim();
+
 function main() {
   const output = process.env.GITHUB_OUTPUT;
   if (process.env.GITHUB_ACTIONS !== 'true' || !output) {
     throw new Error('Cache metadata requires an explicit GitHub Actions context.');
   }
   if (process.argv[2] === 'configure') {
-    const npm = (args: string[]) =>
-      execFileSync('npm', args, { encoding: 'utf8', timeout: 10_000 }).trim();
     const config = cacheConfiguration(
       npmInputDigest(),
       npm(['--version']),

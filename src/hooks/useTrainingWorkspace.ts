@@ -140,7 +140,7 @@ function isCurrentCameraStream(
 
 function findCurrentImageClass(classes: MLClass[], target: MLClass, signal?: AbortSignal) {
   if (signal?.aborted) {
-    return;
+    return undefined;
   }
   return classes.find(
     ({ id, captureVersion }) => id === target.id && captureVersion === target.captureVersion,
@@ -153,7 +153,7 @@ function validImageStream(source: MediaStream | null, current: MediaStream | nul
 function useTrainingImages(
   { models, camera, invalidateModel }: ReturnType<typeof useTrainingResources>,
   classes: ReturnType<typeof useClassManagement>,
-  { beginImage, endImage }: ReturnType<typeof useImageActivity>,
+  { beginImage }: ReturnType<typeof useImageActivity>,
   isTrainingActive: () => boolean,
 ) {
   const { extractFeatures } = useImageFeatureExtraction(models.mobilenetModel);
@@ -186,23 +186,23 @@ function useTrainingImages(
       source: HTMLVideoElement | HTMLImageElement,
       mirror: boolean,
       target?: { signal: AbortSignal; receive?: CaptureTarget['receive'] },
-    ) => {
+    ): Promise<'capacity' | undefined> => {
       const targetClass = currentClasses.current.find((cls) => cls.id === classId);
       if (target?.signal.aborted || !targetClass) {
-        return;
+        return undefined;
       }
       if (targetClass.images.length >= ML.MAX_IMAGES_PER_CLASS) {
-        return 'capacity' as const;
+        return 'capacity';
       }
       const sourceStream = source instanceof HTMLVideoElement ? camera.streamRef.current : null;
       if (source instanceof HTMLVideoElement && (!sourceStream || document.hidden)) {
-        return;
+        return undefined;
       }
       if (isTrainingActive()) {
         notifyError('Bitte warte, bis das Training abgeschlossen ist.');
-        return;
+        return undefined;
       }
-      beginImage();
+      const endImage = beginImage();
       try {
         const image = await extractFeatures(source, mirror, source instanceof HTMLImageElement);
         const currentClass = findCurrentImageClass(
@@ -211,13 +211,13 @@ function useTrainingImages(
           target?.signal,
         );
         if (!image || !currentClass) {
-          return;
+          return undefined;
         }
         if (!validImageStream(sourceStream, camera.streamRef.current)) {
-          return;
+          return undefined;
         }
         if (currentClass.images.length >= ML.MAX_IMAGES_PER_CLASS) {
-          return 'capacity' as const;
+          return 'capacity';
         }
         if (target?.receive) {
           target.receive(image);
@@ -225,21 +225,14 @@ function useTrainingImages(
           appendImage(classId, image, targetClass.captureVersion ?? 0);
           invalidateModel();
         }
+        return undefined;
       } catch {
         throw new Error('Das Bild konnte nicht verarbeitet werden. Bitte versuche es erneut.');
       } finally {
         endImage();
       }
     },
-    [
-      isTrainingActive,
-      camera.streamRef,
-      appendImage,
-      extractFeatures,
-      invalidateModel,
-      beginImage,
-      endImage,
-    ],
+    [isTrainingActive, camera.streamRef, appendImage, extractFeatures, invalidateModel, beginImage],
   );
   return { addImage, commitCapture };
 }

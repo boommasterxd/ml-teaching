@@ -7,15 +7,14 @@ export function prepareExample(signal: ExampleSignal) {
   return (prepared[signal] ??= new Promise<void>((resolve, reject) => {
     const image = new Image();
     const props = exampleImageProps(signal);
-    let settled = false;
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
     const finish = (error?: Error) => {
-      if (settled) {
+      if (listeners.signal.aborted) {
         return;
       }
-      settled = true;
+      listeners.abort();
       clearTimeout(deadline);
-      image.onload = null;
-      image.onerror = null;
       if (error) {
         reject(error);
       } else {
@@ -27,13 +26,17 @@ export function prepareExample(signal: ExampleSignal) {
       image.removeAttribute('src');
       finish(new Error('Example image timed out'));
     }, 8_000);
-    image.onload = () => {
-      void image.decode().then(
-        () => finish(),
-        () => finish(new Error('Example image unavailable')),
-      );
-    };
-    image.onerror = () => finish(new Error('Example image unavailable'));
+    image.addEventListener(
+      'load',
+      () => {
+        void image.decode().then(
+          () => finish(),
+          () => finish(new Error('Example image unavailable')),
+        );
+      },
+      options,
+    );
+    image.addEventListener('error', () => finish(new Error('Example image unavailable')), options);
     image.sizes = props.sizes ?? '192px';
     image.srcset = props.srcSet ?? '';
     image.src = props.src;

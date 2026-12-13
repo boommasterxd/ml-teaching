@@ -138,7 +138,7 @@ function producerOrigin(source, rules, workflow) {
     source.head_repository?.full_name !== rules.repository ||
     source.repository.id !== source.head_repository.id
   ) {
-    return;
+    return undefined;
   }
   identifier(source.workflow_id);
   return {

@@ -13,40 +13,45 @@ import { ML } from '../constants';
 import type { MLImage } from '../types/ml';
 import { drawFeatureFrame } from '../lib/feature-frame';
 
+type Release = () => void;
+
 /** One active GPU extraction; uploads wait while disposable camera frames are dropped. */
 function useExtractionQueue() {
   const busyRef = useRef(false);
-  const waitingRef = useRef<Array<(acquired: boolean) => void>>([]);
-  const acquire = useCallback(async (wait: boolean): Promise<boolean> => {
-    if (!busyRef.current) {
-      busyRef.current = true;
-      return true;
-    }
-    if (!wait) {
-      return false;
-    }
-    if (waitingRef.current.length >= ML.MAX_CLASSES) {
-      throw new Error('Image extraction queue is full.');
-    }
-    return new Promise((resolve) => {
-      waitingRef.current.push(resolve);
-    });
-  }, []);
-  const release = useCallback(() => {
+  const waitingRef = useRef<Array<(release: Release | undefined) => void>>([]);
+  const release = useCallback(function releaseSlot() {
     const next = waitingRef.current.shift();
     if (next) {
-      next(true);
+      next(releaseSlot);
     } else {
       busyRef.current = false;
     }
   }, []);
+  const acquire = useCallback(
+    async (wait: boolean): Promise<Release | undefined> => {
+      if (!busyRef.current) {
+        busyRef.current = true;
+        return release;
+      }
+      if (!wait) {
+        return undefined;
+      }
+      if (waitingRef.current.length >= ML.MAX_CLASSES) {
+        throw new Error('Image extraction queue is full.');
+      }
+      return new Promise((resolve) => {
+        waitingRef.current.push(resolve);
+      });
+    },
+    [release],
+  );
   useEffect(
     () => () => {
-      waitingRef.current.splice(0).forEach((resolve) => resolve(false));
+      waitingRef.current.splice(0).forEach((resolve) => resolve(undefined));
     },
     [],
   );
-  return { acquire, release };
+  return acquire;
 }
 
 /**
@@ -59,7 +64,7 @@ function useExtractionQueue() {
  */
 export function useImageFeatureExtraction(mobilenetModel: FeatureExtractor | null) {
   const thumbnailCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { acquire, release } = useExtractionQueue();
+  const acquire = useExtractionQueue();
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -97,7 +102,8 @@ export function useImageFeatureExtraction(mobilenetModel: FeatureExtractor | nul
         return null;
       }
 
-      if (!(await acquire(waitForTurn))) {
+      const release = await acquire(waitForTurn);
+      if (!release) {
         return null;
       }
       let releaseModel: (() => void) | undefined;
@@ -144,7 +150,7 @@ export function useImageFeatureExtraction(mobilenetModel: FeatureExtractor | nul
         release();
       }
     },
-    [mobilenetModel, acquire, release],
+    [mobilenetModel, acquire],
   );
 
   return { extractFeatures };
