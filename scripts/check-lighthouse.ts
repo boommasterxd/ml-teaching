@@ -130,7 +130,7 @@ function lcpPhases(report: Result) {
 function longTasks(report: Result) {
   const details = report.audits['long-tasks']?.details;
   if (details?.type !== 'table') {
-    return;
+    return undefined;
   }
   return details.items.slice(0, 5).map(({ url, duration }) => ({
     source: typeof url === 'string' && url.startsWith(`${origin}/`) ? new URL(url).pathname : null,

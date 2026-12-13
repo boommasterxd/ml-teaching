@@ -45,6 +45,7 @@ function startFeatureReadback(
       if (isCurrent() && samplerRef.current === sampler) {
         return features.data();
       }
+      return undefined;
     })
     .then((values) => {
       if (isCurrent() && samplerRef.current === sampler && values instanceof Float32Array) {

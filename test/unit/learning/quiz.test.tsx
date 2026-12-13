@@ -37,6 +37,9 @@ it('judges nearest points and explains both majority votes and ties', () => {
   expect(result.current.announcement).toBe('Hund und Katze haben je 1 Stimme.');
 });
 
+const answer = (title: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Auswählen: ${title}` }));
+
 it('explains everyday examples, counts a correct choice once, and offers a fresh round', async () => {
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -53,8 +56,6 @@ it('explains everyday examples, counts a correct choice once, and offers a fresh
   vi.stubGlobal('IntersectionObserver', Observer);
   vi.stubGlobal('ResizeObserver', Observer);
   render(<EverydayQuiz />);
-  const answer = (title: string) =>
-    fireEvent.click(screen.getByRole('button', { name: `Auswählen: ${title}` }));
   const wrong = INITIAL_QUIZ_ROUND.find(({ correct }) => !correct)!;
   answer(wrong.title);
   expect(screen.getByRole('status').textContent).toContain(wrong.explanation);

@@ -100,14 +100,16 @@ function useDesktopPlayback(
   const duration = resting ? fadeSeconds * tempo * 1000 + desktopRestMs : desktopTurnMs;
   const activePanel = playing && !resting ? turn.panel : null;
 
-  const advance = useEffectEvent(() => {
-    setCycle(!resting && handoff ? { step, resting: true } : { step: step + 1, resting: false });
-  });
+  const shouldHandOff = useEffectEvent(() => handoff);
   useEffect(() => {
     if (!playing) {
       return;
     }
-    const timer = window.setTimeout(() => advance(), duration);
+    const timer = window.setTimeout(() => {
+      setCycle(
+        !resting && shouldHandOff() ? { step, resting: true } : { step: step + 1, resting: false },
+      );
+    }, duration);
     return () => window.clearTimeout(timer);
   }, [duration, playing, resting, step]);
 

@@ -7,6 +7,7 @@ import TrainingGalleryFrame from './TrainingGalleryFrame';
 import { Trash2 } from './icons/trash2';
 import { X } from './icons/x';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
+import { useDeferredModule } from '@/hooks/use-deferred-module';
 import { useInView } from 'motion/react';
 
 /**
@@ -27,8 +28,6 @@ interface ImageGalleryProps {
   onRemoveImages: (ids: string[]) => void;
 }
 
-type GalleryRowsComponent = typeof import('./ImageGalleryRows').default;
-
 const loadGalleryRows = createRetryableLoader(
   async () => (await import('./ImageGalleryRows')).default,
 );
@@ -39,36 +38,14 @@ export function prepareImageGallery() {
 }
 
 function DeferredGalleryRows(props: ImageGalleryRowsProps) {
-  const [Rows, setRows] = useState<GalleryRowsComponent>();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (Rows) {
-      return;
-    }
-    // Wait until the scroll host is committed before mounting the virtualizer.
-    let active = true;
-    void loadGalleryRows().then(
-      (loaded) => {
-        if (active) {
-          setRows(() => loaded);
-        }
-      },
-      () => {
-        if (active) {
-          setFailed(true);
-        }
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [attempt, Rows]);
-  const buttonOnClick = useCallback(() => {
-    props.scrollContainerRef.current?.focus();
-    setFailed(false);
-    setAttempt((previous) => previous + 1);
-  }, [props, setFailed, setAttempt]);
+  const { module: Rows, failed, prepare } = useDeferredModule(loadGalleryRows);
+  // Wait until the scroll host is committed before mounting the virtualizer.
+  useEffect(prepare, [prepare]);
+  const { scrollContainerRef } = props;
+  const retry = useCallback(() => {
+    scrollContainerRef.current?.focus();
+    prepare();
+  }, [scrollContainerRef, prepare]);
   if (Rows) {
     return <Rows {...props} />;
   }
@@ -84,7 +61,7 @@ function DeferredGalleryRows(props: ImageGalleryRowsProps) {
       <Alert variant="destructive" className="p-2">
         <AlertDescription>Die Galerie konnte nicht geladen werden.</AlertDescription>
       </Alert>
-      <Button size="sm" variant="outline" onClick={buttonOnClick}>
+      <Button size="sm" variant="outline" onClick={retry}>
         Erneut versuchen
       </Button>
     </div>

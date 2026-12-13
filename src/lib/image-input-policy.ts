@@ -1,4 +1,5 @@
 import { imageDimensionsFromData } from 'image-dimensions';
+import { waitForImageLoad } from './image-load';
 
 /** Bounds each selection and each original before browser decoding. */
 export const IMAGE_INPUT_LIMITS = {
@@ -30,6 +31,7 @@ function rasterHeaderKind(bytes: Uint8Array): 'fixed' | 'variable' | undefined {
   ) {
     return 'fixed';
   }
+  return undefined;
 }
 
 export function assertImageDimensions(width: number, height: number): void {
@@ -47,39 +49,14 @@ export function assertImageDimensions(width: number, height: number): void {
   }
 }
 
-function readFile(file: Blob, signal: AbortSignal): Promise<ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    const cleanup = () => {
-      signal.removeEventListener('abort', abort);
-      reader.onload = null;
-      reader.onerror = null;
-      reader.onabort = null;
-    };
-    const abort = () => {
-      cleanup();
-      reader.abort();
-      reject(signal.reason);
-    };
-    reader.onload = () => {
-      cleanup();
-      if (reader.result && typeof reader.result !== 'string') {
-        resolve(reader.result);
-      } else {
-        reject(new Error('Die Bilddatei konnte nicht gelesen werden.'));
-      }
-    };
-    reader.onerror = () => {
-      cleanup();
-      reject(new Error('Die Bilddatei konnte nicht gelesen werden.'));
-    };
-    signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) {
-      abort();
-    } else {
-      reader.readAsArrayBuffer(file);
-    }
-  });
+async function readFile(file: Blob, signal: AbortSignal): Promise<ArrayBuffer> {
+  const reader = new FileReader();
+  const message = 'Die Bilddatei konnte nicht gelesen werden.';
+  await waitForImageLoad(reader, signal, () => reader.readAsArrayBuffer(file), message);
+  if (!reader.result || typeof reader.result === 'string') {
+    throw new Error(message);
+  }
+  return reader.result;
 }
 
 /** Inspect bounded file bytes, never a filename/MIME claim or a decoded bitmap. */

@@ -42,6 +42,7 @@ it('discards queued and in-flight uploads when training closes and releases GPU 
   const active = result.current.extractFeatures(image, false, true);
   await waitFor(() => expect(model.infer).toHaveBeenCalledOnce());
   const queued = result.current.extractFeatures(image, false, true);
+  expect(await result.current.extractFeatures(image, false)).toBeNull();
   unmount();
   retireModel(model);
   expect(await queued).toBeNull();

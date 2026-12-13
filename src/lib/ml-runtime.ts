@@ -100,7 +100,7 @@ export function retainModel(model: DisposableModel): (() => void) | undefined {
     modelAccess.set(model, access);
   }
   if (access.retired) {
-    return;
+    return undefined;
   }
   const active = access;
   active.users++;

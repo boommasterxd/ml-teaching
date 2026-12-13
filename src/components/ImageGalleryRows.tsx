@@ -33,7 +33,7 @@ function useThumbnailPress(onHold: () => void, onClick: () => void) {
   const takeHold = (event: ThumbnailPointerEvent) => {
     const press = hold.current;
     if (press?.pointerId !== event.pointerId) {
-      return;
+      return undefined;
     }
     hold.current = null;
     return press;

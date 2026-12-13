@@ -3,13 +3,7 @@ import { IMAGE_INPUT_LIMITS } from '@/lib/image-input-policy';
 import { processImageFiles } from '@/lib/image-upload';
 import { waitFor } from '@testing-library/react';
 
-const images: Array<{
-  src: string;
-  naturalWidth: number;
-  naturalHeight: number;
-  onload: null | (() => void);
-  onerror: null | (() => void);
-}> = [];
+const images: HTMLImageElement[] = [];
 const controllers: AbortController[] = [];
 const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQImWP4z8DwnwGMERQARNAF+661WskAAAAASUVORK5CYII=';
@@ -28,7 +22,7 @@ function controller() {
 
 async function loaded(index: number) {
   await waitFor(() => expect(images).toHaveLength(index + 1));
-  images[index].onload?.();
+  images[index].dispatchEvent(new Event('load'));
 }
 
 const createObjectURL = vi.fn((image: File) => `blob:${image.name}`);
@@ -38,19 +32,12 @@ beforeEach(() => {
   revokeObjectURL.mockClear();
   images.length = 0;
   controllers.length = 0;
-  vi.stubGlobal(
-    'Image',
-    class {
-      src = '';
-      naturalWidth = 2;
-      naturalHeight = 3;
-      onload = null;
-      onerror = null;
-      constructor() {
-        images.push(this);
-      }
-    },
-  );
+  vi.stubGlobal('Image', function Image() {
+    const image = document.createElement('img');
+    Object.defineProperties(image, { naturalWidth: { value: 2 }, naturalHeight: { value: 3 } });
+    images.push(image);
+    return image;
+  });
   vi.stubGlobal('URL', {
     createObjectURL,
     revokeObjectURL,
@@ -90,10 +77,27 @@ it('cancels pending decoding on navigation and does not process remaining files'
   active.abort();
   await processing;
   expect(images).toHaveLength(1);
-  expect(images[0].src).toBe('');
+  expect(images[0].getAttribute('src')).toBe('');
   expect(revokeObjectURL).toHaveBeenCalledOnce();
   expect(onImage).not.toHaveBeenCalled();
   expect(onError).not.toHaveBeenCalled();
+});
+
+it('releases a failed decode and ignores late events while the next file loads', async () => {
+  const onImage = vi.fn();
+  const onError = vi.fn();
+  const processing = processImageFiles(files(), onImage, onError, controller().signal);
+  await waitFor(() => expect(images).toHaveLength(1));
+  images[0].dispatchEvent(new Event('error'));
+  await waitFor(() => expect(images).toHaveLength(2));
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:first.png');
+  images[0].dispatchEvent(new Event('load'));
+  await loaded(1);
+  await processing;
+  expect(onError).toHaveBeenCalledOnce();
+  expect(onError).toHaveBeenCalledWith(expect.stringContaining('first.png'));
+  expect(onImage).toHaveBeenCalledExactlyOnceWith(images[1]);
+  expect(revokeObjectURL).toHaveBeenCalledTimes(2);
 });
 
 it('rejects oversized headers, oversized files and disguised SVG before browser decoding', async () => {

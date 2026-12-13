@@ -7,7 +7,7 @@ import {
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 export default function RewardPath({
   goal,
@@ -23,6 +23,7 @@ export default function RewardPath({
   const traveler = useRef<SVGCircleElement>(null);
   const playback = useRef<AnimationPlaybackControls | null>(null);
   const { duration, ease } = useTempoTransition({ duration: 1.9, ease: motionTokens.ease.draw });
+  const isPlaying = useEffectEvent(() => playing);
   const endY = goal === 'star' ? 40 : 244;
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export default function RewardPath({
     };
     draw(0);
     const controls = animate(0, 1, {
+      autoplay: isPlaying(),
       duration,
       ease,
       onUpdate: draw,
@@ -61,7 +63,7 @@ export default function RewardPath({
     } else {
       playback.current?.pause();
     }
-  }, [playing, goal, reduce]);
+  }, [playing]);
 
   return (
     <g key={String(reduce)}>
