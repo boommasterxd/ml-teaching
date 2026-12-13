@@ -75,7 +75,7 @@ prefetched before consent. See the [design system](design-system.md) for ownersh
 | `npm run format:check`      | Prettier for maintained source and documentation.                        |
 | `npm run lint`              | Type-aware Oxlint, React and enforceable complexity limits.              |
 | `npm run typecheck`         | Generate isolated route types and check app, tests and tooling projects. |
-| `npm run check:boundaries`  | Parse server/client route and transitive import boundaries.              |
+| `npm run check:boundaries`  | Check the full source graph, cycles, layers and Next.js boundaries.      |
 | `npm run check:quality`     | Enforce the source file-size limit.                                      |
 | `npm run check:dead-code`   | Discover unused files, dependencies and public exports.                  |
 | `npm run check:duplication` | Check handwritten source duplication at 50 tokens.                       |

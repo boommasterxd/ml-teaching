@@ -22,6 +22,12 @@ database or authentication layer.
 - `src/app/fonts/`: local font assets loaded through `src/lib/fonts.ts`.
 - `csp/`: the adopted guarded native build adapter and artifact verifier.
 
+The [source gate](ci.md#check-selection) checks cycles and dependency direction
+even for type imports. Shared code cannot import route modules. Libraries,
+types and constants cannot import hooks, components or screens. Components,
+content and hooks cannot import screens, except for the training workspace
+loader that prepares `TrainingWorkspace` on demand.
+
 The only routed Pages Router entry is `src/pages/500.tsx`, a CSP-compatible native
 error output required by the adopted error integration. Its `_document.tsx`
 keeps the shared German document language. Its `_app.tsx` loads `pages-error.css`

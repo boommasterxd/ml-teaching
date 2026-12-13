@@ -17,8 +17,9 @@ import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion
 import Button from '@/components/Button';
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { GlassImpulses } from './glass-impulses';
-import type { GlassReveal } from './use-glass-field';
 import type { GlassShape } from './topography-gl';
+
+export type GlassReveal = 'waiting' | 'fade' | 'ready';
 
 interface PointerPoint {
   clientX: number;

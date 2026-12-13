@@ -1,6 +1,7 @@
 'use client';
 
 import { type RefCallback, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { GlassReveal } from './TopographyField';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { useInView } from 'motion/react';
 import { useMotionPreference } from '../ui/use-motion-preference';
@@ -8,7 +9,6 @@ import { useMotionStart } from '../ui/use-motion-start';
 import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
 
 type FieldComponent = typeof import('./TopographyField').default;
-export type GlassReveal = 'waiting' | 'fade' | 'ready';
 type FirstFrame = { phase: GlassReveal | 'loading'; startupPoster: boolean };
 
 const prepareField = createRetryableLoader(() => import('./TopographyField'));
