@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState, ViewTransition, type ComponentProps, type Key } from 'react';
-import { usePathname } from 'next/navigation';
-import { cn } from '@/lib/utils';
+import { type ComponentProps, type Key, ViewTransition, useEffect, useState } from 'react';
 import { EntryViewportReadyContext, InitialEntryContext } from '@/components/ui/entry-policy';
-import { useMotionPreference } from '@/components/ui/use-motion-preference';
-import { subscribeToHistoryTransitions } from '@/lib/history-transition';
 import { VIEW_TRANSITION_RESET } from '@/lib/view-transition-styles';
+import { cn } from '@/lib/utils';
+import { subscribeToHistoryTransitions } from '@/lib/history-transition';
+import { useMotionPreference } from '@/components/ui/use-motion-preference';
+import { usePathname } from 'next/navigation';
 
 type PageTransitionEffect = 'flow' | 'fade';
 type PageTransitionProps = ComponentProps<'div'> & {
@@ -33,26 +33,36 @@ export function PageTransition({
   const [arrival, setArrival] = useState({ page, initial: true, ready: true, alternate: false });
   const capture = arrival.alternate ? 'page-b' : 'page-a';
   // Separate snapshots keep each page's own scroll position and dimensions.
-  if (arrival.page !== page)
+  if (arrival.page !== page) {
     setArrival({ page, initial: false, ready: false, alternate: !arrival.alternate });
+  }
   useEffect(() => {
-    if (reduce || !window.navigation) return;
+    if (reduce || !window.navigation) {
+      return;
+    }
     const content = document.querySelector<HTMLElement>('[data-route-capture]');
-    if (content) return subscribeToHistoryTransitions(window.navigation, content);
+    if (content) {
+      return subscribeToHistoryTransitions(window.navigation, content);
+    }
   }, [reduce]);
   useEffect(() => {
-    if (arrival.ready) return;
+    if (arrival.ready) {
+      return;
+    }
     let current = true;
     const frame = requestAnimationFrame(() => {
       const transition = document.activeViewTransition;
       const done = transition ? transition.finished : Promise.resolve();
       void done
         .catch((error: unknown) => {
-          if (!(error instanceof DOMException && error.name === 'AbortError')) throw error;
+          if (!(error instanceof DOMException && error.name === 'AbortError')) {
+            throw error;
+          }
         })
         .finally(() => {
-          if (current)
+          if (current) {
             setArrival((value) => (value.page === page ? { ...value, ready: true } : value));
+          }
         });
     });
     return () => {

@@ -1,7 +1,7 @@
 'use client';
 
-import { cn } from '@/lib/utils';
 import { Progress as ProgressPrimitive } from '@animate-ui/react/primitives/base-ui/progress';
+import { cn } from '@/lib/utils';
 
 type ProgressProps = ProgressPrimitive.Root.Props & {
   indicatorTransition?: ProgressPrimitive.Indicator.Props['transition'];

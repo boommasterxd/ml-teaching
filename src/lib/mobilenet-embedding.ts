@@ -1,7 +1,7 @@
-import { loadGraphModelSync } from '@tensorflow/tfjs-converter';
-import type { Tensor3D, Tensor4D } from '@tensorflow/tfjs-core';
-import { ML } from '../constants';
 import type { FeatureExtractor } from '../types/ml-models';
+import { ML } from '../constants';
+import type { Tensor3D } from '@tensorflow/tfjs-core';
+import { loadGraphModelSync } from '@tensorflow/tfjs-converter';
 import { loadTensorFlow } from './ml-runtime';
 
 const inputSize = ML.FEATURE_CANVAS_SIZE;
@@ -23,7 +23,9 @@ export async function loadMobileNetEmbedding(signal: AbortSignal): Promise<Featu
   tf.tidy(() => {
     graph = loadGraphModelSync(artifacts);
     for (const weights of Object.values(graph.weights)) {
-      for (const weight of weights) tf.keep(weight);
+      for (const weight of weights) {
+        tf.keep(weight);
+      }
     }
   });
 
@@ -31,13 +33,17 @@ export async function loadMobileNetEmbedding(signal: AbortSignal): Promise<Featu
     infer: (input) =>
       tf.tidy(() => {
         // This published v2 graph takes [0, 1] inputs, as in MobileNet 2.1.1.
-        const normalized = tf.mul(tf.cast(input, 'float32'), 1 / 255) as Tensor3D;
+        const normalized = tf.mul<Tensor3D>(tf.cast(input, 'float32'), 1 / 255);
         const resized =
           input.shape[0] === inputSize && input.shape[1] === inputSize
             ? normalized
             : tf.image.resizeBilinear(normalized, [inputSize, inputSize], true);
         const frame = tf.reshape(resized, [1, inputSize, inputSize, 3]);
-        return tf.squeeze(graph.execute(frame, embeddingNode) as Tensor4D, [1, 2]);
+        const embedding = graph.execute(frame, embeddingNode);
+        if (Array.isArray(embedding) || embedding.rank !== 4) {
+          throw new Error('Invalid embedding tensor.');
+        }
+        return tf.squeeze(embedding, [1, 2]);
       }),
     dispose: () => graph.dispose(),
   };

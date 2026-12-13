@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { AnimatePresence } from 'motion/react';
 import { RewardBoard, rewardPreviewDescription } from './RewardBoard';
-import { RewardPreviewTurn } from './preview-motion';
+import { AnimatePresence } from 'motion/react';
 import type { PreviewPlayback } from './preview-types';
+import { RewardPreviewTurn } from './preview-motion';
+import { useState } from 'react';
 
 export default function RewardPreview({
   rewardGoal,

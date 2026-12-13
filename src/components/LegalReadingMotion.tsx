@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { animate } from 'motion/react';
 import { motionTokens } from '@animate-ui/react/utils/motion';
 import { useEntryViewportReady } from './ui/entry-policy';
@@ -9,6 +9,11 @@ import { useMotionPreference } from './ui/use-motion-preference';
 const sectionSelector = '.legal-reading-section';
 
 /** One observer admits the server-rendered reading groups without hydrating a Motion tree per group. */
+function isHtmlEntry(
+  entry: IntersectionObserverEntry,
+): entry is IntersectionObserverEntry & { target: HTMLElement } {
+  return entry.target instanceof HTMLElement;
+}
 export default function LegalReadingMotion({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const admitted = useRef(new WeakSet<Element>());
@@ -17,26 +22,34 @@ export default function LegalReadingMotion({ children }: { children: ReactNode }
 
   useEffect(() => {
     const container = root.current;
-    if (!container || !viewportReady || reduce || typeof IntersectionObserver === 'undefined')
+    if (!container || !viewportReady || reduce || typeof IntersectionObserver === 'undefined') {
       return;
+    }
 
     const seen = admitted.current;
     const belowFold = new WeakSet<Element>();
     const running = new Map<Element, ReturnType<typeof animate>>();
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const { target, isIntersecting, boundingClientRect } of entries) {
-          const section = target as HTMLElement;
+        for (const { target: section, isIntersecting, boundingClientRect } of entries.filter(
+          isHtmlEntry,
+        )) {
           if (!belowFold.has(section) && boundingClientRect.top >= window.innerHeight) {
             belowFold.add(section);
             section.dataset.entryAdmission = 'scroll';
             continue;
           }
-          if (belowFold.has(section) && !isIntersecting) continue;
+          if (belowFold.has(section) && !isIntersecting) {
+            continue;
+          }
           observer.unobserve(section);
-          if (seen.has(section)) continue;
+          if (seen.has(section)) {
+            continue;
+          }
           seen.add(section);
-          if (!belowFold.has(section) || section.matches(':focus-within')) continue;
+          if (!belowFold.has(section) || section.matches(':focus-within')) {
+            continue;
+          }
           const playback = animate(
             section,
             { transform: ['translateY(14px)', 'none'] },
@@ -51,7 +64,9 @@ export default function LegalReadingMotion({ children }: { children: ReactNode }
 
     function revealFocused(event: FocusEvent) {
       const section = event.target instanceof Element && event.target.closest(sectionSelector);
-      if (!section) return;
+      if (!section) {
+        return;
+      }
       seen.add(section);
       observer.unobserve(section);
       running.get(section)?.cancel();
@@ -59,13 +74,17 @@ export default function LegalReadingMotion({ children }: { children: ReactNode }
     }
 
     for (const section of container.querySelectorAll(sectionSelector)) {
-      if (!seen.has(section)) observer.observe(section);
+      if (!seen.has(section)) {
+        observer.observe(section);
+      }
     }
     container.addEventListener('focusin', revealFocused);
     return () => {
       container.removeEventListener('focusin', revealFocused);
       observer.disconnect();
-      for (const playback of running.values()) playback.cancel();
+      for (const playback of running.values()) {
+        playback.cancel();
+      }
       running.clear();
     };
   }, [reduce, viewportReady]);

@@ -147,8 +147,9 @@
 - Apply complexity, size and function limits to own tooling, root configuration
   and tests too. Only direct suite callbacks bound to Vitest's named `describe`
   import are exempt from function length; test cases, helpers and lifecycle hooks
-  remain limited. Preserve the delegated ESLint rule and its fail-closed fixtures.
-- React Compiler is not enabled. Its incompatible-library advisory is inapplicable;
+  remain limited. Preserve the scope-aware Oxlint rule and its fail-closed fixtures.
+- React Compiler is not enabled. Its incompatible-library exception applies only to
+  `src/components/ImageGalleryRows.tsx` for TanStack Virtual;
   ordinary hook correctness rules remain blocking, including for TanStack Virtual.
 - Keep permanent tests for critical outcomes: correct quiz feedback and KNN voting,
   consent and local-only training, resource teardown and clean reentry, strict CSP
@@ -188,3 +189,11 @@ Keep maintained technical Markdown under `docs/` with English kebab-case names,
 except standard root documents. Describe current behavior and limitations.
 Record lasting architecture decisions in `docs/decisions/`. Update the
 [documentation index](docs/README.md) and verify affected commands and links.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

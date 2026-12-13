@@ -1,10 +1,10 @@
 'use client';
 
 import { memo, useLayoutEffect, useSyncExternalStore } from 'react';
+import type { ErrorCategory } from '@/types/errors';
+import { subscribeToVisibility } from '@/lib/document-visibility';
 import { useCameraStream } from '@/hooks/useCameraStream';
 import { useModelLoader } from '@/hooks/useModelLoader';
-import { subscribeToVisibility } from '@/lib/document-visibility';
-import type { ErrorCategory } from '@/types/errors';
 
 export interface TrainingResources {
   visible: boolean;
@@ -35,13 +35,15 @@ function useRememberedCamera({
   visible: boolean;
 }) {
   useLayoutEffect(() => {
-    if (!visible || !restoreCamera || cameraSignal?.aborted || !navigator.permissions?.query)
+    if (!visible || !restoreCamera || cameraSignal?.aborted || !navigator.permissions?.query) {
       return;
+    }
     let current = true;
     void navigator.permissions.query({ name: 'camera' }).then(
       (permission) => {
-        if (current && !cameraSignal?.aborted && permission.state === 'granted')
+        if (current && !cameraSignal?.aborted && permission.state === 'granted') {
           grantCameraConsent();
+        }
       },
       () => {},
     );

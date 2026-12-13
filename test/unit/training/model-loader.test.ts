@@ -1,20 +1,20 @@
+import type { Classifier, FeatureExtractor } from '@/types/ml-models';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { useModelLoader } from '@/hooks/useModelLoader';
-import type { Classifier, FeatureExtractor } from '@/types/ml-models';
 
-function classifier(): Classifier {
+function classifier() {
   return {
     addExample: vi.fn(),
     predictClass: vi.fn(),
     getNumClasses: vi.fn(),
     setClassifierDataset: vi.fn(),
     dispose: vi.fn(),
-  };
+  } satisfies Classifier;
 }
 
-function extractor(): FeatureExtractor {
-  return { infer: vi.fn(), dispose: vi.fn() };
+function extractor() {
+  return { infer: vi.fn(), dispose: vi.fn() } satisfies FeatureExtractor;
 }
 
 it('aborts a model download on withdrawal, disposes its late graph and resumes only after reentry', async () => {
@@ -42,7 +42,7 @@ it('aborts a model download on withdrawal, disposes its late graph and resumes o
     { initialProps: { consent: true } },
   );
   await waitFor(() => expect(load).toHaveBeenCalledOnce());
-  const [, signal] = load.mock.calls[0];
+  const [[, signal]] = load.mock.calls;
   rerender({ consent: false });
   expect(signal.aborted).toBe(true);
   expect(result.current.mobilenetModel).toBeNull();

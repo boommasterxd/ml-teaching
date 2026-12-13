@@ -1,10 +1,10 @@
 'use client';
 
-import { cva, type VariantProps } from 'class-variance-authority';
-import { useRender } from '@base-ui/react/use-render';
+import { type VariantProps, cva } from 'class-variance-authority';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
-import { Label } from '@/components/ui/label';
+import { useRender } from '@base-ui/react/use-render';
 
 function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
   return (
@@ -78,13 +78,12 @@ function Field({
   className,
   orientation = 'vertical',
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>) {
+}: React.ComponentProps<'fieldset'> & VariantProps<typeof fieldVariants>) {
   return (
-    <div
-      role="group"
+    <fieldset
       data-slot="field"
       data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
+      className={cn('min-w-0', fieldVariants({ orientation }), className)}
       {...props}
     />
   );

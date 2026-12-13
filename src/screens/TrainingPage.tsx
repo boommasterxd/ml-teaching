@@ -1,24 +1,7 @@
 'use client';
 
-import { useEffect, useState, useTransition, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
-import TrainingError from '../components/TrainingError';
-import TrainingSetupDialog from '../components/modals/TrainingSetupDialog';
-import type { SetupStep } from '../components/modals/SetupStepTransition';
-import { useTrainingSession } from '@/components/training/TrainingEntryContext';
-import {
-  getPreparedTrainingWorkspace,
-  loadTrainingWorkspace,
-} from '@/components/training/training-workspace-loader';
-import { useDeferredModule } from '@/hooks/use-deferred-module';
-import { useEntryViewportReady, useInitialEntry } from '@/components/ui/entry-policy';
-import { prepareRoute } from '@/components/prepare-route';
-import { learningPaths } from '@/lib/learning-paths';
-import { toast } from '@/lib/toast';
-import { createInitialTrainingClasses } from '@/lib/training-class-defaults';
-import type { AppError } from '@/types/errors';
-import CameraPreview from '@/components/CameraPreview';
-import type { CameraView } from '@/components/CameraControls';
+import './training-workspace.css';
+import { type ReactNode, useCallback, useEffect, useState, useTransition } from 'react';
 import TrainingClassFrame, {
   ClassManagementActions,
   trainingClassLabel,
@@ -30,9 +13,34 @@ import TrainingCollectionFrame, {
   TrainingWorkspaceHeader,
   collectionGridClass,
 } from '@/components/TrainingCollectionFrame';
-import TrainingGalleryFrame from '@/components/TrainingGalleryFrame';
+import {
+  getPreparedTrainingWorkspace,
+  loadTrainingWorkspace,
+} from '@/components/training/training-workspace-loader';
+import { useEntryViewportReady, useInitialEntry } from '@/components/ui/entry-policy';
+import type { AppError } from '@/types/errors';
+import CameraPreview from '@/components/CameraPreview';
+import type { CameraView } from '@/components/CameraControls';
 import { ML } from '@/constants';
-import './training-workspace.css';
+import type { SetupStep } from '../components/modals/SetupStepTransition';
+import TrainingError from '../components/TrainingError';
+import TrainingGalleryFrame from '@/components/TrainingGalleryFrame';
+import TrainingSetupDialog from '../components/modals/TrainingSetupDialog';
+import { createInitialTrainingClasses } from '@/lib/training-class-defaults';
+import { learningPaths } from '@/lib/learning-paths';
+import { prepareRoute } from '@/components/prepare-route';
+import { toast } from '@/lib/toast';
+import { useDeferredModule } from '@/hooks/use-deferred-module';
+import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTrainingSession } from '@/components/training/TrainingEntryContext';
+const trainingCollectionFrameActions = (
+  <CollectionActionsFrame>
+    <div className="invisible shrink-0" inert>
+      <CollectionContinue canContinue={false} placement="bottom" />
+    </div>
+  </CollectionActionsFrame>
+);
 
 const initialClasses = createInitialTrainingClasses();
 const ignoreCameraAction = () => {};
@@ -47,6 +55,9 @@ const inactiveCamera: CameraView = {
 };
 const unattachedVideo = { current: null };
 
+const initialActions = initialClasses.map((cls, index) => (
+  <ClassManagementActions key={cls.id} cls={cls} position={index + 1} />
+));
 function InitialTrainingWorkspace({ notice }: { notice?: ReactNode }) {
   return (
     <>
@@ -58,16 +69,7 @@ function InitialTrainingWorkspace({ notice }: { notice?: ReactNode }) {
       />
       {notice}
       <div className="training-panels" data-training-panel="images" inert>
-        <TrainingCollectionFrame
-          canContinue={false}
-          actions={
-            <CollectionActionsFrame>
-              <div className="invisible shrink-0" inert>
-                <CollectionContinue canContinue={false} placement="bottom" />
-              </div>
-            </CollectionActionsFrame>
-          }
-        >
+        <TrainingCollectionFrame canContinue={false} actions={trainingCollectionFrameActions}>
           <div className={`mt-4 sm:mt-5 ${collectionGridClass}`} data-entry-admission="static">
             {initialClasses.map((cls, index) => (
               <TrainingClassFrame key={cls.id} cls={cls} position={index + 1}>
@@ -81,7 +83,7 @@ function InitialTrainingWorkspace({ notice }: { notice?: ReactNode }) {
                   onStopRecording={ignoreCameraAction}
                   onFileUpload={ignoreCameraAction}
                   videoRef={unattachedVideo}
-                  fileActions={<ClassManagementActions cls={cls} position={index + 1} />}
+                  fileActions={initialActions[index]}
                 />
                 <TrainingGalleryFrame
                   color={cls.color}
@@ -101,10 +103,18 @@ function getSetupStep(
   workspaceReady: boolean,
 ) {
   const { consent, models, resourceLoadFailed, canUseModels } = engine;
-  if (consent.showConsentModal) return 'consent';
-  if (resourceLoadFailed) return 'error';
-  if (models.isModelLoading) return 'loading';
-  if (consent.showCameraModal && canUseModels) return 'camera';
+  if (consent.showConsentModal) {
+    return 'consent';
+  }
+  if (resourceLoadFailed) {
+    return 'error';
+  }
+  if (models.isModelLoading) {
+    return 'loading';
+  }
+  if (consent.showCameraModal && canUseModels) {
+    return 'camera';
+  }
   return canUseModels && !workspaceReady ? 'workspace' : null;
 }
 
@@ -113,16 +123,21 @@ function useSetupPresentation(step: SetupStep | null, canShow: boolean) {
   const [lastStep, setLastStep] = useState(requested);
   const [initialSetup, setInitialSetup] = useState(step === 'consent');
   const [focusRequests, requestFocus] = useState(0);
-  if (requested && requested !== lastStep) setLastStep(requested);
+  if (requested && requested !== lastStep) {
+    setLastStep(requested);
+  }
   if (!canShow && lastStep !== null) {
     setLastStep(null);
     setInitialSetup(false);
   }
 
   function onExited() {
-    if (requested !== null || lastStep === null) return;
-    if (lastStep === 'camera' || lastStep === 'loading' || lastStep === 'workspace')
+    if (requested !== null || lastStep === null) {
+      return;
+    }
+    if (lastStep === 'camera' || lastStep === 'loading' || lastStep === 'workspace') {
       requestFocus((previous) => previous + 1);
+    }
     setLastStep(null);
     setInitialSetup(false);
   }
@@ -147,6 +162,18 @@ function useCameraErrorNotice(error: AppError | null, canNotify: boolean) {
   }, [canNotify, error]);
 }
 
+function useVisitWorkspace(hasConsented: boolean) {
+  const workspace = useDeferredModule(loadTrainingWorkspace, getPreparedTrainingWorkspace());
+  const { prepare, module: workspaceModule } = workspace;
+  useEffect(() => {
+    if (hasConsented) {
+      prepare();
+    }
+  }, [hasConsented, prepare]);
+
+  const Workspace = hasConsented ? workspaceModule?.default : undefined;
+  return { workspace, prepare, Workspace };
+}
 function TrainingVisit({
   initialWorkspace,
   breadcrumbs,
@@ -168,13 +195,7 @@ function TrainingVisit({
   const [leavingWorkspace, startLeavingWorkspace] = useTransition();
   const initialDocument = useInitialEntry();
   const entryViewportReady = useEntryViewportReady();
-  const workspace = useDeferredModule(loadTrainingWorkspace, getPreparedTrainingWorkspace());
-  const { prepare, module: workspaceModule } = workspace;
-  useEffect(() => {
-    if (consent.hasConsented) prepare();
-  }, [consent.hasConsented, prepare]);
-
-  const Workspace = consent.hasConsented ? workspaceModule?.default : undefined;
+  const { workspace, prepare, Workspace } = useVisitWorkspace(consent.hasConsented);
   const setupStep = getSetupStep(engine, Boolean(Workspace));
   const { initialSetup, focusRequests, ...setup } = useSetupPresentation(
     setupStep,
@@ -183,24 +204,37 @@ function TrainingVisit({
   const blocked = setupStep !== null || setup.step !== null;
   const ready = !blocked && !initialSetup && engine.canUseModels && entryViewportReady;
   useCameraErrorNotice(error, entryViewportReady && setup.step === null);
-  const prepareReturn = () => prepareRoute(router, learningPaths.images);
-  const declineConsent = () => router.push(learningPaths.images, { transitionTypes: ['nav-back'] });
-  function dismissSetup(withdraw: boolean) {
-    if (withdraw) {
-      clearTrainingConsent();
-      startLeavingWorkspace(declineConsent);
-    } else declineConsent();
-  }
-  const prepareConsent = () => {
+  const prepareReturn = useCallback(() => prepareRoute(router, learningPaths.images), [router]);
+  const declineConsent = useCallback(
+    () => router.push(learningPaths.images, { transitionTypes: ['nav-back'] }),
+    [router],
+  );
+  const dismissSetup = useCallback(
+    (withdraw: boolean) => {
+      if (withdraw) {
+        clearTrainingConsent();
+        startLeavingWorkspace(declineConsent);
+      } else {
+        declineConsent();
+      }
+    },
+    [startLeavingWorkspace, declineConsent, clearTrainingConsent],
+  );
+  const prepareConsent = useCallback(() => {
     prepare();
     engine.prepareResources();
-  };
-  const notice = error?.category === 'model' && setup.step === null && (
-    <TrainingError
-      message={error.message}
-      onReturn={declineConsent}
-      onReturnIntent={prepareReturn}
-    />
+  }, [prepare, engine]);
+  const notice = useMemo(
+    () =>
+      error?.category === 'model' &&
+      setup.step === null && (
+        <TrainingError
+          message={error.message}
+          onReturn={declineConsent}
+          onReturnIntent={prepareReturn}
+        />
+      ),
+    [error, setup, declineConsent, prepareReturn],
   );
 
   return (

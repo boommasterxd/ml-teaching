@@ -24,7 +24,9 @@ const resources = new Set([
 
 /** @param {string} source */
 function validSource(source) {
-  if (["'self'", "'none'", 'data:', 'blob:'].includes(source)) return true;
+  if (["'self'", "'none'", 'data:', 'blob:'].includes(source)) {
+    return true;
+  }
   try {
     const url = new URL(source);
     return (
@@ -41,7 +43,9 @@ function validSource(source) {
 
 /** @param {unknown} value */
 function directiveMap(value) {
-  if (value === null || typeof value !== 'object') return false;
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
@@ -57,9 +61,12 @@ function configuredPolicy(definitions, mode) {
   const base = validateDirectives(definitions.base);
   const policies = { ssg: base, ssr: base };
   for (const variant of /** @type {const} */ (['ssg', 'ssr'])) {
-    if (definitions[variant] === undefined) continue;
-    if (!directiveMap(definitions[variant]))
+    if (definitions[variant] === undefined) {
+      continue;
+    }
+    if (!directiveMap(definitions[variant])) {
       throw new Error('CSP configuration requires directive-map mode overrides');
+    }
     policies[variant] = validateDirectives({ ...base, ...definitions[variant] });
   }
   return policies[mode];
@@ -74,7 +81,9 @@ function validateDirectives(directives) {
     }
   }
   for (const [name, values] of Object.entries(directives)) {
-    if (required.has(name)) continue;
+    if (required.has(name)) {
+      continue;
+    }
     if (
       !resources.has(name) ||
       !Array.isArray(values) ||
@@ -98,7 +107,9 @@ function headerFor(directives, scripts, styles) {
   const policy = Object.entries(authorized)
     .map(([key, values]) => `${key} ${values.join(' ')}`)
     .join('; ');
-  if (Buffer.byteLength(policy) > 16000) throw new Error('CSP header exceeds 16000-byte budget');
+  if (Buffer.byteLength(policy) > 16000) {
+    throw new Error('CSP header exceeds 16000-byte budget');
+  }
   return policy;
 }
 

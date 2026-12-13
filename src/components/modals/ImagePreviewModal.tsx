@@ -4,15 +4,18 @@
  * Modal that displays an enlarged preview of a single training image
  * and provides a delete action for that image.
  */
+import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
+import Button from '../Button';
+import Dialog from '../Dialog';
+import Image from 'next/image';
+import type { MLImage } from '../../types/ml';
+import ModalContent from '../ModalContent';
+import { Separator } from '../ui/separator';
 import { Trash2 } from '../icons/trash2';
 import { X } from '../icons/x';
-import Image from 'next/image';
-import Dialog from '../Dialog';
-import ModalContent from '../ModalContent';
-import Button from '../Button';
-import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
-import { Separator } from '../ui/separator';
-import type { MLImage } from '../../types/ml';
+function dialogTitleRender(props: React.ComponentProps<'h3'>) {
+  return <h3 {...props}>{props.children}</h3>;
+}
 
 /**
  * Props for the ImagePreviewModal component.
@@ -60,7 +63,7 @@ export default function ImagePreviewModal({
     >
       <ModalContent maxWidth="sm">
         <div className="flex justify-between items-center">
-          <DialogTitle id="image-modal-title" render={<h3 />}>
+          <DialogTitle id="image-modal-title" render={dialogTitleRender}>
             {title}
           </DialogTitle>
           <DialogDescription id="image-modal-desc" className="sr-only">
@@ -73,7 +76,7 @@ export default function ImagePreviewModal({
         <Separator className="shrink-0" />
         {image && (
           <>
-            <DialogBody tabIndex={0} role="region" aria-labelledby="image-modal-title">
+            <DialogBody tabIndex={0} aria-labelledby="image-modal-title">
               <Image
                 src={image.dataUrl}
                 width={192}

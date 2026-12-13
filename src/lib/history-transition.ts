@@ -21,8 +21,9 @@ function observePageCommit(
       navigation.currentEntry?.key === destination.key &&
       location.href === destination.url &&
       content.dataset.routePath === pathname
-    )
+    ) {
       finish(true);
+    }
   }
 
   function finish(committed = false) {
@@ -33,7 +34,9 @@ function observePageCommit(
   }
 
   function cancel() {
-    if (!listeners.signal.aborted) transition.skipTransition();
+    if (!listeners.signal.aborted) {
+      transition.skipTransition();
+    }
     finish();
   }
 
@@ -43,7 +46,9 @@ function observePageCommit(
   navigation.addEventListener(
     'navigate',
     (event) => {
-      if (event.destination.url !== destination.url) cancel();
+      if (event.destination.url !== destination.url) {
+        cancel();
+      }
     },
     options,
   );
@@ -51,12 +56,17 @@ function observePageCommit(
   window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener(
     'change',
     (event) => {
-      if (event.matches) cancel();
+      if (event.matches) {
+        cancel();
+      }
     },
     options,
   );
-  if (lifetime?.aborted) cancel();
-  else lifetime?.addEventListener('abort', cancel, { once: true });
+  if (lifetime?.aborted) {
+    cancel();
+  } else {
+    lifetime?.addEventListener('abort', cancel, { once: true });
+  }
   // The browser may skip a capture, including when its own update deadline expires.
   void transition.ready.catch(() => finish());
   checkCommit();
@@ -100,12 +110,17 @@ function animateBrowserTraversal(
           const checkInterruption = () => {
             // A router state replacement can abort the intercepted event while keeping its entry.
             queueMicrotask(() => {
-              if (!matchesDestination()) destination.cancel();
+              if (!matchesDestination()) {
+                destination.cancel();
+              }
             });
           };
           const { signal } = event;
-          if (signal.aborted) checkInterruption();
-          else signal.addEventListener('abort', checkInterruption, { once: true });
+          if (signal.aborted) {
+            checkInterruption();
+          } else {
+            signal.addEventListener('abort', checkInterruption, { once: true });
+          }
           allowTraversal();
           try {
             if ((await destination.promise) && matchesDestination()) {
@@ -131,7 +146,9 @@ export function subscribeToHistoryTransitions(navigation: Navigation, content: H
     typeof NavigationPrecommitController !== 'undefined' &&
     'activeViewTransition' in document &&
     supportsHistorySnapshots();
-  if (!canInterceptTraversal) return;
+  if (!canInterceptTraversal) {
+    return;
+  }
   const subscription = new AbortController();
   navigation.addEventListener(
     'navigate',
@@ -144,8 +161,9 @@ export function subscribeToHistoryTransitions(navigation: Navigation, content: H
         !event.destination.sameDocument ||
         event.hasUAVisualTransition ||
         document.activeViewTransition
-      )
+      ) {
         return;
+      }
       const current = navigation.currentEntry;
       const destination = new URL(event.destination.url);
       if (
@@ -153,8 +171,9 @@ export function subscribeToHistoryTransitions(navigation: Navigation, content: H
         event.destination.index < 0 ||
         event.destination.index === current.index ||
         destination.pathname === location.pathname
-      )
+      ) {
         return;
+      }
       animateBrowserTraversal(
         navigation,
         event,
@@ -174,14 +193,20 @@ export function goBackWithTransition(navigation: Navigation, entry: NavigationHi
   if (active) {
     const target = historyTargets.get(active);
     if (target && active.types.has(historyBackType)) {
-      if (target.key === entry.key && target.url === entry.url) return true;
+      if (target.key === entry.key && target.url === entry.url) {
+        return true;
+      }
       active.skipTransition();
     }
     return false;
   }
-  if (!entry.url || !supportsHistorySnapshots()) return false;
+  if (!entry.url || !supportsHistorySnapshots()) {
+    return false;
+  }
   const content = document.querySelector<HTMLElement>('[data-route-capture]');
-  if (!content) return false;
+  if (!content) {
+    return false;
+  }
   const destination = { url: entry.url, key: entry.key };
   const transition = document.startViewTransition({
     types: ['nav-back', historyBackType],

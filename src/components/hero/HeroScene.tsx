@@ -1,19 +1,19 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode, type Ref } from 'react';
-import { scroll } from 'motion';
+import { type ReactNode, type Ref, useEffect, useMemo, useRef } from 'react';
 import { motion, useMotionValue } from 'motion/react';
-import { ReducedMotionConfig } from '@animate-ui/react/utils/motion';
 import Button from '@/components/Button';
+import type { ContourSources } from './contour-poster';
+import GlassArtworkPlaceholder from './GlassArtworkPlaceholder';
 import { Pause } from '@/components/icons/pause';
 import { Play } from '@/components/icons/play';
-import { useHomePlayback } from '@/components/home/HomePlaybackProvider';
+import { ReducedMotionConfig } from '@animate-ui/react/utils/motion';
+import { scroll } from 'motion';
 import { useEntryViewportReady } from '@/components/ui/entry-policy';
-import { useMotionStart } from '@/components/ui/use-motion-start';
 import { useGlassField } from './use-glass-field';
 
-import GlassArtworkPlaceholder from './GlassArtworkPlaceholder';
-import type { ContourSources } from './contour-poster';
+import { useHomePlayback } from '@/components/home/HomePlaybackProvider';
+import { useMotionStart } from '@/components/ui/use-motion-start';
 
 type HeroSceneProps = { children?: ReactNode; sources: ContourSources };
 
@@ -31,6 +31,8 @@ function PlaybackControl({
   controlRef: Ref<HTMLButtonElement>;
 }) {
   const Icon = paused || reduce ? Play : Pause;
+  const action = paused ? 'Animationen fortsetzen' : 'Animationen pausieren';
+  const playbackLabel = reduce ? 'Bewegung reduziert' : action;
   return (
     <div className="hero-field-controls" onPointerEnter={onIntent} onFocus={onIntent}>
       <Button
@@ -45,11 +47,7 @@ function PlaybackControl({
         onClick={onToggle}
       >
         <Icon data-icon="inline-start" aria-hidden="true" />
-        {reduce
-          ? 'Bewegung reduziert'
-          : paused
-            ? 'Animationen fortsetzen'
-            : 'Animationen pausieren'}
+        {playbackLabel}
       </Button>
     </div>
   );
@@ -83,7 +81,9 @@ function Scene({ children, sources }: HeroSceneProps) {
 
   useEffect(() => {
     const target = root.current;
-    if (!parallaxRunning || !target) return;
+    if (!parallaxRunning || !target) {
+      return;
+    }
     // Keep the previous offset until Motion measures the current scroll position.
     return scroll((progress) => fieldY.set(-24 * progress), {
       target,
@@ -91,6 +91,7 @@ function Scene({ children, sources }: HeroSceneProps) {
     });
   }, [fieldY, parallaxRunning]);
 
+  const motionDivStyle = useMemo(() => ({ y: fieldY }) as const, [fieldY]);
   return (
     <div
       ref={root}
@@ -106,7 +107,7 @@ function Scene({ children, sources }: HeroSceneProps) {
           <motion.div
             className="hero-field-art"
             initial={false}
-            style={parallaxVisible ? { y: fieldY } : undefined}
+            style={parallaxVisible ? motionDivStyle : undefined}
           >
             <GlassArtworkPlaceholder
               sources={sources}

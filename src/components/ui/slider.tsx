@@ -1,7 +1,7 @@
 'use client';
 
-import { cn } from '@/lib/utils';
 import { Slider as SliderPrimitive } from '@animate-ui/react/primitives/base-ui/slider';
+import { cn } from '@/lib/utils';
 
 function Slider<Value extends number | readonly number[]>({
   className,

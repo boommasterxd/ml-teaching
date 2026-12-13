@@ -9,7 +9,9 @@ export interface RememberedTrainingConsent {
 let remembered: RememberedTrainingConsent | null = null;
 
 export function readRememberedTrainingConsent(now = Date.now()): RememberedTrainingConsent | null {
-  if (remembered && remembered.expiresAt <= now) remembered = null;
+  if (remembered && remembered.expiresAt <= now) {
+    remembered = null;
+  }
   return remembered;
 }
 
@@ -19,9 +21,13 @@ export function writeRememberedTrainingConsent(
   updateOnly = false,
 ): void {
   const now = Date.now();
-  if (expiresAt <= now || expiresAt > now + TRAINING_CONSENT_DURATION) return;
+  if (expiresAt <= now || expiresAt > now + TRAINING_CONSENT_DURATION) {
+    return;
+  }
   const existing = readRememberedTrainingConsent(now);
-  if (updateOnly && existing?.expiresAt !== expiresAt) return;
+  if (updateOnly && existing?.expiresAt !== expiresAt) {
+    return;
+  }
   const deadline = existing ? Math.min(expiresAt, existing.expiresAt) : expiresAt;
   remembered = { expiresAt: deadline, camera };
 }

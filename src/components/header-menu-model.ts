@@ -1,10 +1,10 @@
-import { learningPaths } from '@/lib/learning-paths';
 import {
-  headerLearningGroups,
-  headerLegalLinks,
   type HeaderNavGroup,
   type HeaderNavLink,
+  headerLearningGroups,
+  headerLegalLinks,
 } from '@/content/site-navigation';
+import { learningPaths } from '@/lib/learning-paths';
 
 export const home: HeaderNavLink = { id: 'home', label: 'Startseite', href: '/' };
 const hub: HeaderNavLink = { id: 'hub', label: 'Lernlabor-Übersicht', href: learningPaths.hub };
@@ -34,7 +34,9 @@ export function containsCurrentPage(groups: readonly HeaderNavGroup[], pathname:
 }
 
 export function currentHeaderItem(pathname: string) {
-  if (pathname === home.href) return home.href;
+  if (pathname === home.href) {
+    return home.href;
+  }
   return desktopMenus.find(({ groups }) => containsCurrentPage(groups, pathname))?.label;
 }
 

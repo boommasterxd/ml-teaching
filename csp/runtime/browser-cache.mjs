@@ -28,7 +28,9 @@ export function assertCacheHeaders(headers, pathname) {
  * @param {import('./types.js').Options} options
  */
 export function browserCacheRoute(document, options) {
-  if (options.errorRoutes?.includes(document.pathname)) return undefined;
+  if (options.errorRoutes?.includes(document.pathname)) {
+    return undefined;
+  }
   const escaped = document.pathname.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
   return {
     source: document.pathname,

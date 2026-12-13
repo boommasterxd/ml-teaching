@@ -1,10 +1,10 @@
 'use client';
 
-import { useId, type ComponentProps } from 'react';
-import { cn } from '@/lib/utils';
+import { type ComponentProps, useId, useMemo } from 'react';
 import { Tooltip as Primitive } from '@animate-ui/react/primitives/base-ui/tooltip';
-import { motionTokens } from '@animate-ui/react/utils/motion';
+import { cn } from '@/lib/utils';
 import { getStrictContext } from '@animate-ui/react/utils/strict-context';
+import { motionTokens } from '@animate-ui/react/utils/motion';
 
 const tooltipTransition = { ...motionTokens.spring.pop, opacity: { duration: 0 } };
 const tooltipArrowSize = 10;
@@ -18,7 +18,7 @@ export function Tooltip({ open, triggerId, ...props }: Primitive.Root.Props & { 
   const generatedId = useId();
   const id = triggerId ?? generatedId;
   return (
-    <TooltipContext value={{ id, open }}>
+    <TooltipContext value={useMemo(() => ({ id, open }), [id, open])}>
       <Primitive.Root {...props} triggerId={id} open={open} />
     </TooltipContext>
   );

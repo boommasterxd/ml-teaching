@@ -32,7 +32,7 @@ it('skips a complete docs-only deployment diff and builds if the previous deploy
 it('builds when a package edit changes runtime inputs or when its manifest cannot be verified', () => {
   const packageDiff = 'package.json\0';
   expect(
-    ignoreBuild(previous, current, history(packageDiff, '{"scripts":{"lint":"eslint ."}}')),
+    ignoreBuild(previous, current, history(packageDiff, '{"scripts":{"lint":"oxlint ."}}')),
   ).toBe(0);
   expect(
     ignoreBuild(

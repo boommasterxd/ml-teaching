@@ -20,7 +20,9 @@ const minimumVariance = 1e-10;
 
 function dot(left: ArrayLike<number>, right: ArrayLike<number>): number {
   let total = 0;
-  for (let column = 0; column < left.length; column++) total += left[column] * right[column];
+  for (let column = 0; column < left.length; column++) {
+    total += left[column] * right[column];
+  }
   return total;
 }
 
@@ -31,16 +33,25 @@ function inverseLength(vector: ArrayLike<number>): number {
 
 function createFitSchedule(signal: AbortSignal) {
   let deadline = performance.now() + fitSliceMs;
-  return async (length: number, visit: (index: number) => void) => {
+  return async function visitSlice(
+    length: number,
+    visit: (index: number) => void,
+    start = 0,
+  ): Promise<void> {
     signal.throwIfAborted();
-    for (let index = 0; index < length; index++) {
+    let index = start;
+    for (; index < length; index++) {
       visit(index);
       if (index % 32 === 31 && performance.now() >= deadline) {
         // Leave room for video decoding, input and live inference on the same thread.
-        await new Promise<void>((resume) => setTimeout(resume, 0));
-        signal.throwIfAborted();
-        deadline = performance.now() + fitSliceMs;
+        break;
       }
+    }
+    if (index < length) {
+      await new Promise<void>((resume) => setTimeout(resume, 0));
+      signal.throwIfAborted();
+      deadline = performance.now() + fitSliceMs;
+      return visitSlice(length, visit, index + 1);
     }
   };
 }
@@ -53,7 +64,9 @@ async function centerFeatures(features: readonly number[][], eachRow: FitSchedul
   const mean = new Float64Array(columns);
   await eachRow(features.length, (row) => {
     const vector = features[row];
-    if (vector.length !== columns) throw new RangeError('Inconsistent image feature dimensions.');
+    if (vector.length !== columns) {
+      throw new RangeError('Inconsistent image feature dimensions.');
+    }
     const multiplier = inverseLength(vector);
     const start = row * columns;
     for (let column = 0; column < columns; column++) {
@@ -61,10 +74,14 @@ async function centerFeatures(features: readonly number[][], eachRow: FitSchedul
       mean[column] += values[start + column];
     }
   });
-  for (let column = 0; column < columns; column++) mean[column] /= features.length;
+  for (let column = 0; column < columns; column++) {
+    mean[column] /= features.length;
+  }
   await eachRow(features.length, (row) => {
     const start = row * columns;
-    for (let column = 0; column < columns; column++) values[start + column] -= mean[column];
+    for (let column = 0; column < columns; column++) {
+      values[start + column] -= mean[column];
+    }
   });
   return { values, mean, rows: features.length, columns };
 }
@@ -83,9 +100,12 @@ async function covarianceTimesAxis(
   await eachRow(rows, (row) => {
     const start = row * columns;
     let score = 0;
-    for (let column = 0; column < columns; column++) score += values[start + column] * axis[column];
-    for (let column = 0; column < columns; column++)
+    for (let column = 0; column < columns; column++) {
+      score += values[start + column] * axis[column];
+    }
+    for (let column = 0; column < columns; column++) {
       product[column] += values[start + column] * score;
+    }
   });
 }
 
@@ -105,27 +125,34 @@ async function principalAxis(
   const { columns } = features;
   let axis = seedAxis(columns, previous ? 2 : 1);
   let product = new Float64Array(columns);
-  for (let iteration = 0; iteration < fitIterations; iteration++) {
+  async function iterate(iteration: number): Promise<Float64Array> {
     await covarianceTimesAxis(features, axis, product, eachRow);
     if (previous) {
       const overlap = dot(product, previous);
-      for (let column = 0; column < columns; column++)
+      for (let column = 0; column < columns; column++) {
         product[column] -= overlap * previous[column];
+      }
     }
     const magnitude = Math.sqrt(dot(product, product));
-    if (magnitude < minimumVariance) return product.fill(0);
-    for (let column = 0; column < columns; column++) product[column] /= magnitude;
+    if (magnitude < minimumVariance) {
+      return product.fill(0);
+    }
+    for (let column = 0; column < columns; column++) {
+      product[column] /= magnitude;
+    }
     [axis, product] = [product, axis];
+    return iteration + 1 < fitIterations ? iterate(iteration + 1) : axis;
   }
-  return axis;
+  return iterate(0);
 }
 
 function createProjector(mean: Float64Array, xAxis: Float64Array, yAxis: Float64Array) {
   const xCenter = dot(mean, xAxis);
   const yCenter = dot(mean, yAxis);
   return (features: ArrayLike<number>): ProjectedPosition => {
-    if (features.length !== mean.length)
+    if (features.length !== mean.length) {
       throw new RangeError('Unexpected image feature dimensions.');
+    }
     const multiplier = inverseLength(features);
     return {
       x: dot(features, xAxis) * multiplier - xCenter,

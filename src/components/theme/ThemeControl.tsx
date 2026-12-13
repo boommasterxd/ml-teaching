@@ -1,15 +1,15 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
 import { Moon as StaticMoon, Sun as StaticSun } from 'lucide-react';
-import { ChevronDown } from '../icons/chevron-down';
-import { Moon } from '../icons/moon';
-import { Sun } from '../icons/sun';
-import Button from '../Button';
-import { DeferredMenuLoadError } from '../DeferredMenuLoadError';
-import { Switch } from '../ui/switch';
-import { Spinner } from '../ui/spinner';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useMenuModule, usePendingMenuDismissal } from '../use-menu-module';
+import Button from '../Button';
+import { ChevronDown } from '../icons/chevron-down';
+import { DeferredMenuLoadError } from '../DeferredMenuLoadError';
+import { Moon } from '../icons/moon';
+import { Spinner } from '../ui/spinner';
+import { Sun } from '../icons/sun';
+import { Switch } from '../ui/switch';
 import { loadThemeMenu } from './theme-menu-loader';
 import { useTheme } from './ThemeProvider';
 
@@ -68,7 +68,7 @@ function ThemeSwitch({ animate }: { animate: boolean }) {
         aria-labelledby={label}
         checked={preference.resolved === 'dark'}
         animateThumb={animate}
-        onCheckedChange={(dark) => select(dark ? 'dark' : 'light')}
+        onCheckedChange={useCallback((dark) => select(dark ? 'dark' : 'light'), [select])}
       >
         {preference.resolved === 'dark' ? (
           <MoonIcon aria-hidden="true" />
@@ -83,7 +83,7 @@ function ThemeSwitch({ animate }: { animate: boolean }) {
 
 export function ThemeControl() {
   const [thumbReady, setThumbReady] = useState(false);
-  const prepareThumb = () => setThumbReady(true);
+  const prepareThumb = useCallback(() => setThumbReady(true), [setThumbReady]);
   const menuId = useId();
   const { opening, openOnHover, stopHoverTimer, closeOnHoverLeave, activate, close } =
     useThemeMenuOpening();
@@ -120,26 +120,41 @@ export function ThemeControl() {
         aria-busy={pending || undefined}
         aria-controls={open && Menu ? menuId : undefined}
         data-popup-open={open ? '' : undefined}
-        onPointerEnter={(event) => {
-          if (event.pointerType !== 'mouse') return;
-          prepare();
-          openOnHover();
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType === 'mouse' && !failed) closeOnHoverLeave();
-        }}
+        onPointerEnter={useCallback(
+          (event) => {
+            if (event.pointerType !== 'mouse') {
+              return;
+            }
+            prepare();
+            openOnHover();
+          },
+          [prepare, openOnHover],
+        )}
+        onPointerLeave={useCallback(
+          (event) => {
+            if (event.pointerType === 'mouse' && !failed) {
+              closeOnHoverLeave();
+            }
+          },
+          [failed, closeOnHoverLeave],
+        )}
         onPointerDown={prepare}
         onFocus={prepare}
-        onClick={() => {
+        onClick={useCallback(() => {
           prepare();
           activate('first', true);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-          event.preventDefault();
-          prepare();
-          activate(event.key === 'ArrowUp' ? 'last' : 'first', false);
-        }}
+        }, [prepare, activate])}
+        onKeyDown={useCallback(
+          (event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+              return;
+            }
+            event.preventDefault();
+            prepare();
+            activate(event.key === 'ArrowUp' ? 'last' : 'first', false);
+          },
+          [prepare, activate],
+        )}
       >
         <ChevronDown animate={open || undefined} aria-hidden="true" />
         {pending && <Spinner className="absolute end-0 top-0 size-3" aria-hidden="true" />}
@@ -154,11 +169,7 @@ export function ThemeControl() {
           onPointerLeave={closeOnHoverLeave}
         />
       )}
-      {pending && (
-        <span role="status" className="sr-only">
-          Darstellungsmenü wird geladen.
-        </span>
-      )}
+      {pending && <ThemePendingStatus />}
       {open && failed && (
         <DeferredMenuLoadError
           className="absolute right-0 top-full mt-2 w-64"
@@ -168,5 +179,13 @@ export function ThemeControl() {
         />
       )}
     </div>
+  );
+}
+
+function ThemePendingStatus() {
+  return (
+    <span aria-live="polite" className="sr-only">
+      Darstellungsmenü wird geladen.
+    </span>
   );
 }

@@ -1,6 +1,6 @@
 import {
-  assertImageDimensions,
   IMAGE_INPUT_LIMITS,
+  assertImageDimensions,
   validateImageInput,
 } from './image-input-policy';
 import { acquireImageUpload } from './image-upload-queue';
@@ -26,8 +26,11 @@ function decodeImage(image: HTMLImageElement, url: string, signal: AbortSignal):
       reject(new Error('Das Bild konnte nicht geladen werden.'));
     };
     signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) abort();
-    else image.src = url;
+    if (signal.aborted) {
+      abort();
+    } else {
+      image.src = url;
+    }
   });
 }
 
@@ -35,7 +38,9 @@ async function prepareImage(file: File, signal: AbortSignal) {
   const controller = new AbortController();
   const abort = () => controller.abort(signal.reason);
   signal.addEventListener('abort', abort, { once: true });
-  if (signal.aborted) abort();
+  if (signal.aborted) {
+    abort();
+  }
   const timer = setTimeout(
     () =>
       controller.abort(
@@ -48,8 +53,12 @@ async function prepareImage(file: File, signal: AbortSignal) {
   let image: HTMLImageElement | null = null;
   let url: string | null = null;
   const dispose = () => {
-    if (image) image.src = '';
-    if (url) URL.revokeObjectURL(url);
+    if (image) {
+      image.src = '';
+    }
+    if (url) {
+      URL.revokeObjectURL(url);
+    }
   };
   try {
     await validateImageInput(file, controller.signal);
@@ -77,29 +86,44 @@ export async function processImageFiles(
   signal: AbortSignal,
   hasCapacity: () => boolean = () => true,
 ): Promise<number> {
-  for (const [index, file] of files.entries()) {
-    if (signal.aborted) return 0;
+  async function processNext(index: number): Promise<number> {
+    const file = files[index];
+    if (!file) {
+      return 0;
+    }
+    if (signal.aborted) {
+      return 0;
+    }
     let release: (() => void) | undefined;
     try {
       release = await acquireImageUpload(signal);
-      if (signal.aborted) return 0;
-      if (!hasCapacity()) return files.length - index;
+      if (signal.aborted) {
+        return 0;
+      }
+      if (!hasCapacity()) {
+        return files.length - index;
+      }
       const prepared = await prepareImage(file, signal);
       try {
-        if (signal.aborted) return 0;
-        if (!hasCapacity() || (await onImage(prepared.image)) === 'capacity')
+        if (signal.aborted) {
+          return 0;
+        }
+        if (!hasCapacity() || (await onImage(prepared.image)) === 'capacity') {
           return files.length - index;
+        }
       } finally {
         prepared.dispose();
       }
     } catch (error) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         onError(
           `"${file.name}": ${error instanceof Error ? error.message : 'Das Bild konnte nicht verarbeitet werden.'}`,
         );
+      }
     } finally {
       release?.();
     }
+    return processNext(index + 1);
   }
-  return 0;
+  return processNext(0);
 }

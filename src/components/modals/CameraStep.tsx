@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { AlertCircle } from '../icons/alert-circle';
-import Button from '../Button';
 import { Alert, AlertDescription } from '../ui/alert';
-import { AnimatedFeedback } from '../ui/animated-feedback';
 import { DialogBody, DialogDescription, DialogTitle } from '../ui/dialog';
-import { Spinner } from '../ui/spinner';
+import { AlertCircle } from '../icons/alert-circle';
+import { AnimatePresence } from 'motion/react';
+import { AnimatedFeedback } from '../ui/animated-feedback';
+import Button from '../Button';
+import type { ReactNode } from 'react';
 import SetupActionFooter from './SetupActionFooter';
+import { Spinner } from '../ui/spinner';
 
 interface CameraStepProps {
   onDecline: () => void;
@@ -34,7 +34,7 @@ export default function CameraStep({
       >
         Berechtigung zur Kameranutzung
       </DialogTitle>
-      <DialogBody tabIndex={0} role="region" aria-labelledby="camera-modal-title">
+      <DialogBody tabIndex={0} aria-labelledby="camera-modal-title">
         <DialogDescription id="camera-modal-desc" className="leading-relaxed">
           Die Kamera ist optional. Wenn Sie „Erlauben“ wählen, kann die Kamera schon während der
           Einrichtung starten, sobald Ihr Browser den Zugriff freigibt. Beim Sammeln von Bildern und
@@ -45,7 +45,7 @@ export default function CameraStep({
             Zeitpunkt an externe Server übermittelt oder dort gespeichert.
           </strong>
         </DialogDescription>
-        <p role="status" className="sr-only">
+        <p aria-live="polite" className="sr-only">
           {pending ? 'Warte auf die Kamerafreigabe im Browser …' : null}
         </p>
         <AnimatePresence initial={false}>

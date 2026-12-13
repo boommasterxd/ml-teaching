@@ -1,10 +1,12 @@
 'use client';
 
-import { Fragment } from 'react';
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
-import { motionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
-import type { ExampleSignal } from '@/lib/network-demo';
 import { FEATURE_LAYERS, FeatureFoundation, FeatureLayer } from './FeatureArtwork';
+import { Fragment, useMemo } from 'react';
+import { motionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
+import type { ExampleSignal } from '@/lib/network-demo';
+const effectAnimate = { clipPath: 'inset(0% 0% 0% 0%)' } as const;
+const effectInitial = { clipPath: 'inset(0% 100% 0% 0%)' } as const;
 
 export default function FeatureEngine({
   step,
@@ -16,6 +18,14 @@ export default function FeatureEngine({
   signal: ExampleSignal;
 }) {
   const reduce = useShouldReduceMotion();
+  const effectTransition = useMemo(
+    () =>
+      ({
+        duration: reduce ? 0 : 0.36,
+        ease: motionTokens.ease.draw,
+      }) as const,
+    [reduce],
+  );
   return (
     <svg viewBox="0 0 220 200" fill="none" aria-hidden="true" className="size-full">
       <FeatureFoundation />
@@ -26,12 +36,9 @@ export default function FeatureEngine({
             <Effect
               asChild
               key={`${sequence}-${layer}`}
-              initial={reduce ? false : { clipPath: 'inset(0% 100% 0% 0%)' }}
-              animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-              transition={{
-                duration: reduce ? 0 : 0.36,
-                ease: motionTokens.ease.draw,
-              }}
+              initial={reduce ? false : effectInitial}
+              animate={effectAnimate}
+              transition={effectTransition}
             >
               <g>
                 <FeatureLayer layer={layer} example={signal} signal />

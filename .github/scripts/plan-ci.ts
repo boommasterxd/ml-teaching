@@ -1,11 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { isDocumentationPath } from '../../scripts/docs-path.ts';
+import { pathToFileURL } from 'node:url';
 import { reusableCheck } from './pr-check-evidence.ts';
 
 const revision = /^[a-f0-9]{40}$/;
-const rawChange = /^:([0-7]{6}) ([0-7]{6}) [a-f0-9]{40} [a-f0-9]{40} ([ADMT])$/;
+const rawChange =
+  /^:(?<previousMode>[0-7]{6}) (?<mode>[0-7]{6}) [a-f0-9]{40} [a-f0-9]{40} (?<status>[ADMT])$/;
 const localTools = new Set([
   '.github/dependabot.yml',
   'scripts/check-lighthouse.ts',
@@ -27,13 +28,14 @@ const trainingSources = new Set([
 const unitTest = /\.test\.(?:ts|tsx|mjs)$/;
 export const ciPlanVersion = 4;
 export const unitGroups = ['learning', 'training', 'tooling'] as const;
+export const browserGroups = ['training-browser', 'delivery'] as const;
 export const browserSpecs = {
   'training-browser': 'test/e2e/training.spec.ts',
   delivery: 'test/e2e/delivery.spec.ts',
 } as const;
 type BrowserGroup = keyof typeof browserSpecs;
 type TestGroup = (typeof unitGroups)[number] | BrowserGroup;
-export const testGroups = [...unitGroups, 'training-browser', 'delivery'] as const;
+export const testGroups = [...unitGroups, ...browserGroups] as const;
 
 export interface CiRevisions {
   base: string;
@@ -49,17 +51,25 @@ interface Work {
 export type CiPlan = CiRevisions & Work & { version: typeof ciPlanVersion };
 
 function affectedGroups(path: string): TestGroup[] | undefined {
-  if (localTools.has(path)) return [];
-  if (learningSources.has(path)) return ['learning'];
-  if (trainingSources.has(path)) return ['training', 'training-browser'];
+  if (localTools.has(path)) {
+    return [];
+  }
+  if (learningSources.has(path)) {
+    return ['learning'];
+  }
+  if (trainingSources.has(path)) {
+    return ['training', 'training-browser'];
+  }
   if (unitTest.test(path)) {
     const unit = unitGroups.find((group) => path.startsWith(`test/unit/${group}/`));
-    if (unit) return [unit];
+    if (unit) {
+      return [unit];
+    }
   }
-  const browser = (Object.keys(browserSpecs) as BrowserGroup[]).find(
-    (group) => path === browserSpecs[group],
-  );
-  if (browser) return [browser];
+  const browser = browserGroups.find((group) => path === browserSpecs[group]);
+  if (browser) {
+    return [browser];
+  }
 }
 
 function selectWork(changes: ReturnType<typeof readChanges>): Work {
@@ -71,10 +81,16 @@ function selectWork(changes: ReturnType<typeof readChanges>): Work {
   }
   const affected = new Set<TestGroup>();
   for (const { path, regular, document } of changes) {
-    if (document && isDocumentationPath(path)) continue;
+    if (document && isDocumentationPath(path)) {
+      continue;
+    }
     const groups = regular ? affectedGroups(path) : undefined;
-    if (!groups) return fullWork();
-    for (const group of groups) affected.add(group);
+    if (!groups) {
+      return fullWork();
+    }
+    for (const group of groups) {
+      affected.add(group);
+    }
   }
   const tests = testGroups.filter((group) => affected.has(group));
   return { reason: tests.length ? 'affected' : 'no-impact', tests };
@@ -97,16 +113,22 @@ function git(args: string[]) {
 }
 
 function readChanges(diff: string) {
-  if (!diff) return [];
+  if (!diff) {
+    return [];
+  }
   const fields = diff.split('\0');
-  if (fields.pop() !== '' || fields.length % 2 !== 0) throw new Error('Invalid CI diff.');
+  if (fields.pop() !== '' || fields.length % 2 !== 0) {
+    throw new Error('Invalid CI diff.');
+  }
 
   const changes = [];
   for (let index = 0; index < fields.length; index += 2) {
     const change = rawChange.exec(fields[index]);
     const path = fields[index + 1];
-    if (!change || !path) throw new Error('Invalid CI change.');
-    const [, previousMode, mode, status] = change;
+    if (!change?.groups || !path) {
+      throw new Error('Invalid CI change.');
+    }
+    const { previousMode, mode, status } = change.groups;
     const regular =
       mode === '100644' &&
       ((status === 'A' && previousMode === '000000') || (status === 'M' && previousMode === mode));
@@ -133,7 +155,9 @@ export function createPlan({ base, head, merge }: CiRevisions, readGit = git): C
   let work = fullWork();
   try {
     const ancestor = readGit(['merge-base', base, head]);
-    if (!revision.test(ancestor)) throw new Error('Invalid merge base.');
+    if (!revision.test(ancestor)) {
+      throw new Error('Invalid merge base.');
+    }
     const changes = readChanges(
       readGit(['diff', '--raw', '--abbrev=40', '--no-renames', '-z', ancestor, head]),
     );
@@ -164,7 +188,9 @@ async function main() {
       }
     : createPlan(revisions);
   const output = process.env.GITHUB_OUTPUT;
-  if (!output) throw new Error('CI requires GITHUB_OUTPUT.');
+  if (!output) {
+    throw new Error('CI requires GITHUB_OUTPUT.');
+  }
   const outputs = {
     plan: JSON.stringify(plan),
     quality: requiresQuality(plan),
@@ -174,4 +200,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}

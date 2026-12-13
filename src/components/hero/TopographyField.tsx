@@ -1,24 +1,24 @@
 'use client';
 
+import { type FieldPlayback, useTopographyRenderer } from './use-topography-renderer';
 import {
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type MouseEvent,
-  type PointerEvent,
-  type RefObject,
 } from 'react';
 import { cancelFrame, frame, useMotionValue, useSpring } from 'motion/react';
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
 import Button from '@/components/Button';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { GlassImpulses } from './glass-impulses';
-import type { GlassShape } from './topography-gl';
-import { useTopographyRenderer, type FieldPlayback } from './use-topography-renderer';
 import type { GlassReveal } from './use-glass-field';
+import type { GlassShape } from './topography-gl';
 
 interface PointerPoint {
   clientX: number;
@@ -43,7 +43,9 @@ function useFieldMotion(playback: FieldPlayback) {
   useEffect(() => {
     ripples.setPaused(paused);
     if (paused) {
-      for (const value of [x, y, lift]) value.stop();
+      for (const value of [x, y, lift]) {
+        value.stop();
+      }
     } else if (wasPaused.current) {
       x.set(pointerX.get());
       y.set(pointerY.get());
@@ -72,7 +74,9 @@ function useFieldPointer(
   const measure = useCallback(() => {
     const point = pending.current;
     pending.current = null;
-    if (!point || !canvas.current || window.getSelection()?.isCollapsed === false) return;
+    if (!point || !canvas.current || window.getSelection()?.isCollapsed === false) {
+      return;
+    }
     const { x, y } = pointInCanvas(canvas.current, point);
     pointerX.set(x);
     pointerY.set(y);
@@ -83,14 +87,20 @@ function useFieldPointer(
     cancelFrame(measure);
   }, [measure]);
   useLayoutEffect(() => {
-    if (!paused) return cancelPending;
+    if (!paused) {
+      return cancelPending;
+    }
   }, [cancelPending, paused]);
 
   function move({ clientX, clientY, pointerType }: PointerEvent<HTMLButtonElement>) {
-    if (paused || pointerType === 'touch') return;
+    if (paused || pointerType === 'touch') {
+      return;
+    }
     const shouldSchedule = pending.current === null;
     pending.current = { clientX, clientY };
-    if (shouldSchedule) frame.read(measure);
+    if (shouldSchedule) {
+      frame.read(measure);
+    }
   }
 
   function leave() {
@@ -119,7 +129,8 @@ export default function TopographyField({
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const fade = useTempoTransition(motionTokens.transition.fade);
-  const playback = inView ? (userPaused ? 'paused' : 'running') : 'offscreen';
+  const visiblePlayback = userPaused ? 'paused' : 'running';
+  const playback = inView ? visiblePlayback : 'offscreen';
   const paused = playback !== 'running';
   const motion = useFieldMotion(playback);
   const { values } = motion;
@@ -134,11 +145,16 @@ export default function TopographyField({
   );
   const pointer = useFieldPointer(canvas, motion, paused);
 
-  function sendImpulse(event: MouseEvent<HTMLButtonElement>) {
-    const element = canvas.current;
-    if (!element || paused || window.getSelection()?.isCollapsed === false) return;
-    ripples.send(pointInCanvas(element, event, event.detail === 0));
-  }
+  const sendImpulse = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const element = canvas.current;
+      if (!element || paused || window.getSelection()?.isCollapsed === false) {
+        return;
+      }
+      ripples.send(pointInCanvas(element, event, event.detail === 0));
+    },
+    [canvas, paused, ripples],
+  );
 
   return (
     <div className="hero-field-canvas">

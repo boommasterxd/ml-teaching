@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { EntryReveal } from './ui/entry-reveal';
 import { Heading, Text } from './ui/typography';
+import { EntryReveal } from './ui/entry-reveal';
+import type { ReactNode } from 'react';
 
 export function LearningChapterIntro({ title, children }: { title: string; children: ReactNode }) {
   return (

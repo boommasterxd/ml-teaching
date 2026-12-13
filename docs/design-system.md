@@ -187,10 +187,10 @@ other notices by the visible limit, replacing an older notice of the same lifeti
 when needed. Field errors, exercise results
 and recovery for a blocked step stay with their controls.
 
-The standalone appearance switch and consent checkboxes use Base UI Toggle
-with their respective switch and checkbox semantics. The Base UI 1.9 form
+The standalone appearance switch uses Base UI Toggle. Consent checkboxes use the
+shared native checkbox input with an animated checkmark. The Base UI 1.9 form
 primitives emit an inline-styled hidden input, which the static CSP rejects.
-The shared wrappers keep each button stable through hydration and preserve the
+The shared wrappers keep each control stable through hydration and preserve the
 animated thumb and checkmark. These controls update local React state.
 Dropdown menu items retain full opacity while Animate UI staggers their translation
 and blur in the legal dropdown. The shared content wrapper fixes enabled-item
@@ -994,7 +994,7 @@ downloaded from an external photo provider. They are versioned native static Web
 optimizer URLs and AVIF-first negotiation. Its shared `exampleImageProps` helper
 omits the native transparent-color style so CSS owns image appearance, preserving
 strict SSG `style-src-attr 'none'`. `ExamplePhoto.tsx` renders these prepared props
-through the shared img element; its exact ESLint exception permits that native element.
+through the shared img element; its exact Oxlint exception permits that native element.
 Check initial styles and optimizer sources directly in the production browser when
 changing this path.
 

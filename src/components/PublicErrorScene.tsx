@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
 import { Heading, Text } from '@/components/ui/typography';
+import type { ReactNode } from 'react';
 
 interface PublicErrorSceneProps {
   code?: '404' | '500';

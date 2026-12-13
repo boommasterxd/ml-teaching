@@ -1,10 +1,10 @@
 import * as React from 'react';
-import { cn } from '@/lib/utils';
 import { AnimateIcon } from '@animate-ui/react/icons';
+import { cn } from '@/lib/utils';
 
-type CardProps = React.ComponentProps<'div'> & {
+type CardProps = React.HTMLAttributes<HTMLElement> & {
   rim?: 'neutral' | 'ruby';
-  as?: 'div' | 'nav';
+  as?: 'div' | 'nav' | 'fieldset';
 };
 
 function Card({ className, rim = 'neutral', as: Surface = 'div', ...props }: CardProps) {

@@ -1,11 +1,16 @@
+import { Heading, Text } from '@/components/ui/typography';
+import { comingSoonLabel, rewardPracticeComingSoon } from '@/content/learning-areas';
 import AnimatedLink from '@/components/AnimatedLink';
-import RewardExperiment from '@/components/home/RewardExperiment';
 import { ArrowLeft } from '@/components/icons/arrow-left';
 import { Card } from '@/components/ui/card';
 import { EntryReveal } from '@/components/ui/entry-reveal';
-import { Heading, Text } from '@/components/ui/typography';
+import RewardExperiment from '@/components/home/RewardExperiment';
 import { learningPaths } from '@/lib/learning-paths';
-import { comingSoonLabel, rewardPracticeComingSoon } from '@/content/learning-areas';
+const animatedLinkNavigationIcon = {
+  content: <ArrowLeft data-icon="inline-start" aria-hidden="true" />,
+  position: 'start',
+} as const;
+const animatedLinkTransitionTypes = ['nav-back'];
 
 export default function RewardPracticePage() {
   return (
@@ -13,13 +18,10 @@ export default function RewardPracticePage() {
       <div className="reward-practice-intro">
         <AnimatedLink
           href={learningPaths.hub}
-          transitionTypes={['nav-back']}
+          transitionTypes={animatedLinkTransitionTypes}
           variant="link"
           className="h-auto min-h-11 px-0"
-          navigationIcon={{
-            content: <ArrowLeft data-icon="inline-start" aria-hidden="true" />,
-            position: 'start',
-          }}
+          navigationIcon={animatedLinkNavigationIcon}
         >
           Zum Lernlabor
         </AnimatedLink>

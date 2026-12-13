@@ -13,7 +13,9 @@ export function clientIcon<T extends string>(
 ) {
   return function ClientIcon(props: IconProps<T>) {
     const motionReady = useMotionStart();
-    if (motionReady) return <Animated {...props} />;
+    if (motionReady) {
+      return <Animated {...props} />;
+    }
     const hidden = props['aria-hidden'];
 
     return (

@@ -14,26 +14,37 @@ function afterDocumentPaint(callback: () => void) {
       frame = requestAnimationFrame(() => {
         if (typeof window.requestIdleCallback === 'function') {
           idle = window.requestIdleCallback(callback, { timeout: 800 });
-        } else callback();
+        } else {
+          callback();
+        }
       });
     });
   };
-  if (document.readyState === 'complete') paint();
-  else window.addEventListener('load', paint, { once: true });
+  if (document.readyState === 'complete') {
+    paint();
+  } else {
+    window.addEventListener('load', paint, { once: true });
+  }
   return () => {
     window.removeEventListener('load', paint);
     cancelAnimationFrame(frame);
-    if (idle) window.cancelIdleCallback(idle);
+    if (idle) {
+      window.cancelIdleCallback(idle);
+    }
   };
 }
 
 function subscribe(listener: () => void) {
-  if (ready) return unsubscribe;
+  if (ready) {
+    return unsubscribe;
+  }
   listeners.add(listener);
   prepare ??= afterDocumentPaint(() => {
     ready = true;
     prepare = undefined;
-    for (const notify of listeners) notify();
+    for (const notify of listeners) {
+      notify();
+    }
   });
   return () => {
     listeners.delete(listener);

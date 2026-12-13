@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import LegalReadingSections from './LegalReadingSections';
 import { Card, CardContent, CardHeader } from './ui/card';
 import { Heading } from './ui/typography';
+import LegalReadingSections from './LegalReadingSections';
+import type { ReactNode } from 'react';
 
 /** Controlled legal copy uses one central typography system in both themes. */
 export default function PageContent({

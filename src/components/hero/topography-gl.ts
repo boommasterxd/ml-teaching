@@ -4,7 +4,9 @@ export type GlassShape = 'ring' | 'digits';
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
-  if (!shader) return null;
+  if (!shader) {
+    return null;
+  }
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   return shader;
@@ -44,7 +46,9 @@ export function queueGlassPrograms(gl: WebGLRenderingContext, shape: GlassShape)
     shape === 'digits'
       ? queueProgram(gl, SCREEN_VERTEX, limits + '#define GLASS_DIGITS\n' + FIELD_FRAGMENT)
       : queueProgram(gl, limits + VERTEX, limits + FIELD_FRAGMENT);
-  if (!field) return null;
+  if (!field) {
+    return null;
+  }
   const glass = queueProgram(gl, SCREEN_VERTEX, GLASS_FRAGMENT);
   if (!glass) {
     gl.deleteProgram(field.program);
@@ -56,8 +60,9 @@ export function queueGlassPrograms(gl: WebGLRenderingContext, shape: GlassShape)
     if (
       parallel &&
       programs.some((p) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))
-    )
+    ) {
       return 'pending' as const;
+    }
     const linked = programs.every((program) => gl.getProgramParameter(program, gl.LINK_STATUS));
     field.releaseShaders();
     glass.releaseShaders();
@@ -67,11 +72,11 @@ export function queueGlassPrograms(gl: WebGLRenderingContext, shape: GlassShape)
 }
 
 export function rasterLimit(gl: WebGLRenderingContext) {
-  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | null;
+  const viewport: unknown = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
   const candidates = [
     gl.getParameter(gl.MAX_TEXTURE_SIZE),
     gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
-    ...(viewport ?? []),
+    ...(viewport instanceof Int32Array ? viewport : []),
   ];
   return Math.min(8192, ...candidates.filter((value) => Number.isFinite(value) && value > 0));
 }

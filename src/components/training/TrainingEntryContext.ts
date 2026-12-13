@@ -32,6 +32,8 @@ export const TrainingSessionContext = createContext<{
 
 export function useTrainingSession() {
   const value = useContext(TrainingSessionContext);
-  if (!value) throw new Error('The training route requires its session provider.');
+  if (!value) {
+    throw new Error('The training route requires its session provider.');
+  }
   return value;
 }

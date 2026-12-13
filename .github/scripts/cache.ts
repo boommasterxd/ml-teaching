@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -17,8 +17,10 @@ export function npmInputDigest(readInput: (file: string) => Buffer = readFileSyn
 }
 
 export function cacheConfiguration(hash: string, npmVersion: string, cacheRoot: string) {
-  if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error('Missing complete cache input hash.');
-  const npmMajor = /^(\d+)\.\d+\.\d+$/.exec(npmVersion)?.[1];
+  if (!/^[a-f0-9]{64}$/.test(hash)) {
+    throw new Error('Missing complete cache input hash.');
+  }
+  const npmMajor = /^(?<major>\d+)\.\d+\.\d+$/.exec(npmVersion)?.groups?.major;
   if (!npmMajor || !path.isAbsolute(cacheRoot) || /[\r\n\0]/.test(cacheRoot)) {
     throw new Error('Invalid npm cache configuration.');
   }
@@ -44,12 +46,21 @@ export function replacementReceipt(key: string, prefix: string) {
 }
 
 export function restoreOutcome(primary: string, matched: string, outcome: string) {
-  if (outcome === 'failure') return 'error';
+  if (outcome === 'failure') {
+    return 'error';
+  }
   // The cache action can report success after an internal restore error.
-  if (outcome !== 'success' || !matched) return 'unknown';
-  const prefix = /^(mlteaching-npm-v1-Linux-x64-node26-npm\d+-)[a-f0-9]{64}$/.exec(primary)?.[1];
-  if (!prefix) return 'unknown';
-  if (matched === primary) return 'exact';
+  if (outcome !== 'success' || !matched) {
+    return 'unknown';
+  }
+  const prefix = /^(?<prefix>mlteaching-npm-v1-Linux-x64-node26-npm\d+-)[a-f0-9]{64}$/.exec(primary)
+    ?.groups?.prefix;
+  if (!prefix) {
+    return 'unknown';
+  }
+  if (matched === primary) {
+    return 'exact';
+  }
   return matched.startsWith(prefix) && /^[a-f0-9]{64}$/.test(matched.slice(prefix.length))
     ? 'compatible fallback'
     : 'unknown';
@@ -68,21 +79,25 @@ function main() {
       npm(['--version']),
       npm(['config', 'get', 'cache']),
     );
-    for (const [name, value] of Object.entries(config))
+    for (const [name, value] of Object.entries(config)) {
       appendFileSync(output, `${name}=${value}\n`);
+    }
   } else if (process.argv[2] === 'receipt') {
     const receipt = JSON.stringify(
       replacementReceipt(process.env.CACHE_PRIMARY_KEY ?? '', process.env.CACHE_PREFIX ?? ''),
     );
     const directory = process.env.RUNNER_TEMP;
-    if (!directory || !path.isAbsolute(directory))
+    if (!directory || !path.isAbsolute(directory)) {
       throw new Error('Missing runner temporary directory.');
+    }
     const file = path.join(directory, 'replacements.json');
     writeFileSync(file, `${receipt}\n`, { mode: 0o600 });
     appendFileSync(output, `replacements=${receipt}\npath=${file}\n`);
   } else if (process.argv[2] === 'summary') {
     const summary = process.env.GITHUB_STEP_SUMMARY;
-    if (!summary) throw new Error('Missing runner summary file.');
+    if (!summary) {
+      throw new Error('Missing runner summary file.');
+    }
     const outcome = restoreOutcome(
       process.env.CACHE_PRIMARY_KEY ?? '',
       process.env.CACHE_MATCHED_KEY ?? '',
@@ -92,7 +107,11 @@ function main() {
       summary,
       `npm cache restore: **${outcome}**. The locked installation remains required.\n`,
     );
-  } else throw new Error('Use configure, receipt or summary.');
+  } else {
+    throw new Error('Use configure, receipt or summary.');
+  }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

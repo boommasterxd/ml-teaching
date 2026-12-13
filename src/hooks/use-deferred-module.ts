@@ -9,7 +9,9 @@ export function useDeferredModule<T>(load: () => Promise<T>, initialModule?: T) 
   const requested = useRef(initialModule !== undefined);
 
   const prepare = useCallback(() => {
-    if (requested.current) return;
+    if (requested.current) {
+      return;
+    }
     requested.current = true;
     setFailed(false);
     void load().then(

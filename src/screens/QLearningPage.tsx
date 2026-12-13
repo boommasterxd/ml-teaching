@@ -1,8 +1,13 @@
 import AnimatedLink from '@/components/AnimatedLink';
-import { LearningChapterIntro } from '@/components/LearningChapter';
 import { ArrowLeft } from '@/components/icons/arrow-left';
+import { LearningChapterIntro } from '@/components/LearningChapter';
 import { comingSoonLabel } from '@/content/learning-areas';
 import { learningPaths } from '@/lib/learning-paths';
+const animatedLinkNavigationIcon = {
+  content: <ArrowLeft data-icon="inline-start" aria-hidden="true" />,
+  position: 'start',
+} as const;
+const animatedLinkTransitionTypes = ['nav-back'];
 
 export default function QLearningPage() {
   return (
@@ -12,13 +17,10 @@ export default function QLearningPage() {
       </LearningChapterIntro>
       <AnimatedLink
         href={learningPaths.hub}
-        transitionTypes={['nav-back']}
+        transitionTypes={animatedLinkTransitionTypes}
         variant="link"
         className="h-auto min-h-11 px-0"
-        navigationIcon={{
-          content: <ArrowLeft data-icon="inline-start" aria-hidden="true" />,
-          position: 'start',
-        }}
+        navigationIcon={animatedLinkNavigationIcon}
       >
         Zum Lernlabor
       </AnimatedLink>

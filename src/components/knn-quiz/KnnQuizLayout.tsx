@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
+import { KnnPoint, KnnQuery } from '@/components/network/KnnArtwork';
+import { type ReactNode, useMemo } from 'react';
 import Button from '@/components/Button';
 import { Cat } from '@/components/icons/cat';
 import { Dog } from '@/components/icons/dog';
-import { RotateCcw } from '@/components/icons/rotate-ccw';
-import { KnnPoint, KnnQuery } from '@/components/network/KnnArtwork';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
-import { Text } from '@/components/ui/typography';
 import type { ExampleSignal } from '@/lib/knn';
+import { RotateCcw } from '@/components/icons/rotate-ccw';
+import { Text } from '@/components/ui/typography';
 import { cn } from '@/lib/utils';
 
 export function KnnQuizLayout({
@@ -92,7 +92,7 @@ export function KnnQuizFigure({ plot }: { plot: ReactNode }) {
       {plot}
       <ul
         className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
-        role="list"
+
         aria-label="Legende"
       >
         {(['dog', 'cat'] as const).map((signal) => (
@@ -133,18 +133,27 @@ export function KnnQuizChoices({
   disabled?: boolean;
   chooseAnswer?: (signal: ExampleSignal | null, keyboard: boolean) => void;
 }) {
+  const choices = useMemo(
+    () =>
+      answerChoices.map(({ signal, label, Icon }) => ({
+        label,
+        Icon,
+        choose: (event: React.MouseEvent) => chooseAnswer?.(signal, event.detail === 0),
+      })),
+    [chooseAnswer],
+  );
   return (
     <FieldSet className={cn('min-w-0 gap-3 lg:gap-6', !chooseAnswer && 'invisible')}>
       <FieldLegend>2. Welche Klasse gewinnt?</FieldLegend>
       <div className="flex flex-wrap gap-2">
-        {answerChoices.map(({ signal, label, Icon }) => (
+        {choices.map(({ label, Icon, choose }) => (
           <Button
             key={label}
             variant="outline"
             size="sm"
             className="min-h-11"
             disabled={disabled}
-            onClick={(event) => chooseAnswer?.(signal, event.detail === 0)}
+            onClick={choose}
           >
             {Icon && <Icon data-icon="inline-start" aria-hidden="true" />}
             {label}

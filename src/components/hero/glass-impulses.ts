@@ -1,8 +1,8 @@
 import {
-  animate,
-  motionValue,
   type AnimationPlaybackControls,
   type MotionValue,
+  animate,
+  motionValue,
 } from 'motion/react';
 
 const impulseDurationMs = 2_600;
@@ -33,31 +33,47 @@ export class GlassImpulses {
   }
 
   send(origin: Point) {
-    if (this.pausedAt !== undefined) return;
+    if (this.pausedAt !== undefined) {
+      return;
+    }
     if (this.active.size < this.capacity) {
       this.start(origin);
       return;
     }
     const queuedAt = this.playbackTime();
-    if (this.waitingCount === maxWaitingImpulses) this.discardExpired(queuedAt);
-    if (this.waitingCount === maxWaitingImpulses) return;
+    if (this.waitingCount === maxWaitingImpulses) {
+      this.discardExpired(queuedAt);
+    }
+    if (this.waitingCount === maxWaitingImpulses) {
+      return;
+    }
 
     // Bursts at the same display pixel need one origin, even while all lanes are busy.
     const key = `${Math.round(origin.x)},${Math.round(origin.y)}`;
     const pending = this.waiting.get(key);
-    if (pending) pending.times.push(queuedAt);
-    else this.waiting.set(key, { origin, times: [queuedAt] });
+    if (pending) {
+      pending.times.push(queuedAt);
+    } else {
+      this.waiting.set(key, { origin, times: [queuedAt] });
+    }
     this.waitingCount++;
   }
 
   setPaused(paused: boolean) {
-    if (paused === (this.pausedAt !== undefined)) return;
+    if (paused === (this.pausedAt !== undefined)) {
+      return;
+    }
     const now = performance.now();
-    if (this.pausedAt !== undefined) this.timePaused += now - this.pausedAt;
+    if (this.pausedAt !== undefined) {
+      this.timePaused += now - this.pausedAt;
+    }
     this.pausedAt = paused ? now : undefined;
     for (const { control } of this.active) {
-      if (paused) control.pause();
-      else control.play();
+      if (paused) {
+        control.pause();
+      } else {
+        control.play();
+      }
     }
     this.drain();
   }
@@ -81,7 +97,9 @@ export class GlassImpulses {
     const impulse = { ...origin, progress, control };
     this.active.add(impulse);
     void control.then(() => {
-      if (!this.active.delete(impulse)) return;
+      if (!this.active.delete(impulse)) {
+        return;
+      }
       progress.destroy();
       this.drain();
     });
@@ -94,24 +112,33 @@ export class GlassImpulses {
   private discardExpired(now: number) {
     const cutoff = now - maxWaitMs;
     for (const [key, { times }] of this.waiting) {
-      while (times.length && times[0]! <= cutoff) {
+      while (times.length && times[0] <= cutoff) {
         times.shift();
         this.waitingCount--;
       }
-      if (times.length === 0) this.waiting.delete(key);
+      if (times.length === 0) {
+        this.waiting.delete(key);
+      }
     }
   }
 
   private drain() {
-    if (this.pausedAt !== undefined || this.waitingCount === 0 || this.active.size >= this.capacity)
+    if (
+      this.pausedAt !== undefined ||
+      this.waitingCount === 0 ||
+      this.active.size >= this.capacity
+    ) {
       return;
+    }
     this.discardExpired(this.playbackTime());
     while (this.active.size < this.capacity && this.waitingCount > 0) {
       const [key, pending] = this.waiting.entries().next().value!;
       this.waiting.delete(key);
       pending.times.shift();
       this.waitingCount--;
-      if (pending.times.length > 0) this.waiting.set(key, pending);
+      if (pending.times.length > 0) {
+        this.waiting.set(key, pending);
+      }
       this.start(pending.origin);
     }
   }

@@ -1,14 +1,14 @@
 'use client';
 
 import * as React from 'react';
-import { motion, type Variants } from 'motion/react';
-
 import {
+  type IconProps,
+  IconWrapper,
   getVariants,
   useAnimateIconContext,
-  IconWrapper,
-  type IconProps,
 } from '@animate-ui/react/icons';
+
+import { type Variants, motion } from 'motion/react';
 
 type FileTextProps = IconProps<keyof typeof animations>;
 

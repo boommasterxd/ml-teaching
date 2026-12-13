@@ -1,9 +1,9 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
-import { CheckCircle2 } from '../icons/check-circle2';
 import { Alert, AlertTitle } from '../ui/alert';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { Button } from '../ui/button';
+import { CheckCircle2 } from '../icons/check-circle2';
 import type { useTrainingWithdrawal } from './use-training-withdrawal';
 
 function TrainingWithdrawalNotice({
@@ -37,7 +37,7 @@ function TrainingWithdrawalNotice({
             />
             <AlertTitle
               id="training-withdrawal-notice"
-              role="status"
+              aria-live="polite"
               className="line-clamp-none leading-snug"
             >
               Deine Einwilligung wurde widerrufen.
@@ -70,7 +70,14 @@ export default function TrainingWithdrawalFeedback({
 }) {
   const { close, finish, prepareHome, leavesTraining } = withdrawal;
   const phase = withdrawal.active?.phase;
-  if (!phase || phase === 'waiting' || !resourcesReleased) return null;
+  const successDialogOnExited = useCallback(() => {
+    if (phase === 'closing') {
+      finish();
+    }
+  }, [phase, finish]);
+  if (!phase || phase === 'waiting' || !resourcesReleased) {
+    return null;
+  }
   const actionLabel = leavesTraining ? 'Training verlassen' : 'Schließen';
   const actionVariant = leavesTraining ? 'default' : 'secondary';
   const SuccessDialog = withdrawal.Dialog;
@@ -82,13 +89,13 @@ export default function TrainingWithdrawalFeedback({
         actionVariant={actionVariant}
         onClose={close}
         onCloseIntent={prepareHome}
-        onExited={() => {
-          if (phase === 'closing') finish();
-        }}
+        onExited={successDialogOnExited}
       />
     );
   }
-  if (phase !== 'open' || !withdrawal.failed) return null;
+  if (phase !== 'open' || !withdrawal.failed) {
+    return null;
+  }
   return (
     <TrainingWithdrawalNotice actionLabel={actionLabel} finish={finish} prepareHome={prepareHome} />
   );

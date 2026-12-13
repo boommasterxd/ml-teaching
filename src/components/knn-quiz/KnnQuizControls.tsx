@@ -1,61 +1,77 @@
 'use client';
 
-import Image from 'next/image';
-import { useState } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { CheckCircle2 } from '@/components/icons/check-circle2';
-import { X } from '@/components/icons/x';
-import { NETWORK_EXAMPLES } from '@/components/network/examples';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AnimatedFeedback } from '@/components/ui/animated-feedback';
-import { Slider } from '@/components/ui/slider';
 import { KNN_MAX_NEIGHBORS, KNN_MIN_NEIGHBORS } from '@/lib/knn-quiz';
-import { largeViewport } from '@/lib/media-queries';
-import type { KnnQuizState } from './useKnnQuiz';
 import {
   KnnQuizChoices,
   KnnQuizInputLayout,
   knnQuizImageClass,
   neighborLabelId,
 } from './KnnQuizLayout';
+import { useCallback, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { AnimatedFeedback } from '@/components/ui/animated-feedback';
+import { CheckCircle2 } from '@/components/icons/check-circle2';
+import Image from 'next/image';
+import type { KnnQuizState } from './useKnnQuiz';
+import { NETWORK_EXAMPLES } from '@/components/network/examples';
+import { Slider } from '@/components/ui/slider';
+import { X } from '@/components/icons/x';
+import { largeViewport } from '@/lib/media-queries';
 
 export function KnnQuizInput({ state }: { state: KnnQuizState }) {
   const example = NETWORK_EXAMPLES[state.round.input];
   const [draftK, setDraftK] = useState<number | null>(null);
   const k = draftK ?? state.k;
+
+  const sliderOnPointerCancel = useCallback(() => setDraftK(null), [setDraftK]);
+  const sliderOnValueCommitted = useCallback<
+    NonNullable<React.ComponentProps<typeof Slider<number>>['onValueCommitted']>
+  >(
+    (value, { event }) => {
+      setDraftK(null);
+      if (event.type !== 'pointercancel' && event.type !== 'touchcancel') {
+        state.changeK(value);
+      }
+    },
+    [setDraftK, state],
+  );
+  const knnQuizInputLayoutSlider = useMemo(
+    () => (
+      <Slider
+        id="knn-neighbor-count"
+        aria-labelledby={neighborLabelId}
+        aria-valuetext={`${k} ${k === 1 ? 'Nachbar' : 'Nachbarn'}`}
+        min={KNN_MIN_NEIGHBORS}
+        max={KNN_MAX_NEIGHBORS}
+        step={1}
+        value={k}
+        onValueChange={setDraftK}
+        onValueCommitted={sliderOnValueCommitted}
+        onPointerCancel={sliderOnPointerCancel}
+        onTouchCancel={sliderOnPointerCancel}
+        className="min-h-11"
+      />
+    ),
+    [k, setDraftK, sliderOnValueCommitted, sliderOnPointerCancel],
+  );
+  const knnQuizInputLayoutImage = useMemo(
+    () => (
+      <Image
+        src={example.src}
+        alt={example.alt}
+        width={80}
+        height={80}
+        sizes={`${largeViewport} 80px, 64px`}
+        className={knnQuizImageClass}
+      />
+    ),
+    [example],
+  );
   return (
     <KnnQuizInputLayout
-      image={
-        <Image
-          src={example.src}
-          alt={example.alt}
-          width={80}
-          height={80}
-          sizes={`${largeViewport} 80px, 64px`}
-          className={knnQuizImageClass}
-        />
-      }
-      slider={
-        <Slider
-          id="knn-neighbor-count"
-          aria-labelledby={neighborLabelId}
-          aria-valuetext={`${k} ${k === 1 ? 'Nachbar' : 'Nachbarn'}`}
-          min={KNN_MIN_NEIGHBORS}
-          max={KNN_MAX_NEIGHBORS}
-          step={1}
-          value={k}
-          onValueChange={setDraftK}
-          onValueCommitted={(value, { event }) => {
-            setDraftK(null);
-            if (event.type !== 'pointercancel' && event.type !== 'touchcancel') {
-              state.changeK(value);
-            }
-          }}
-          onPointerCancel={() => setDraftK(null)}
-          onTouchCancel={() => setDraftK(null)}
-          className="min-h-11"
-        />
-      }
+      image={knnQuizInputLayoutImage}
+      slider={knnQuizInputLayoutSlider}
       progress={`K = ${state.k} · ${state.selected.length} von ${state.k} gefunden`}
     />
   );
@@ -72,11 +88,18 @@ export function KnnQuizAnswer({
   const disabled = !ready || state.result === 'correct';
   const successTitle = state.winner === null ? 'Gleichstand erkannt!' : 'Richtig zugeordnet!';
 
-  function chooseAnswer(signal: KnnQuizState['winner'], keyboard: boolean) {
-    if (disabled) return;
-    state.chooseClass(signal);
-    if (keyboard && signal === state.winner) onKeyboardSuccess();
-  }
+  const chooseAnswer = useCallback(
+    (signal: KnnQuizState['winner'], keyboard: boolean) => {
+      if (disabled) {
+        return;
+      }
+      state.chooseClass(signal);
+      if (keyboard && signal === state.winner) {
+        onKeyboardSuccess();
+      }
+    },
+    [disabled, state, onKeyboardSuccess],
+  );
   return (
     <>
       <KnnQuizChoices ready={ready} disabled={disabled} chooseAnswer={chooseAnswer} />
@@ -111,7 +134,7 @@ export function KnnQuizAnswer({
           </AnimatedFeedback>
         )}
       </AnimatePresence>
-      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
         {state.result === 'correct' ? `${successTitle} ${state.announcement}` : state.announcement}
       </p>
     </>

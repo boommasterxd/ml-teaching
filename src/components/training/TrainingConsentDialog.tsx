@@ -1,10 +1,5 @@
 'use client';
 
-import { useRef } from 'react';
-import { cn } from '@/lib/utils';
-import { useDialogReturnFocus } from '../dialog-state';
-import { ShieldCheck } from '../icons/shield-check';
-import ModalContent from '../ModalContent';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,8 +8,13 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '../ui/alert-dialog';
-import { Button } from '../ui/button';
 import { DialogBody, DialogFooter, DialogHeading } from '../ui/dialog';
+import { useCallback, useMemo, useRef } from 'react';
+import { Button } from '../ui/button';
+import ModalContent from '../ModalContent';
+import { ShieldCheck } from '../icons/shield-check';
+import { cn } from '@/lib/utils';
+import { useDialogReturnFocus } from '../dialog-state';
 
 interface TrainingConsentDialogProps {
   isOpen: boolean;
@@ -26,25 +26,106 @@ interface TrainingConsentDialogProps {
   onExited: () => void;
 }
 
-export default function TrainingConsentDialog({
+function useSettingsContent({
   isOpen,
   canRevokeCamera,
   onClose,
   onRevokeCamera,
   onRevokeConsent,
   onRevokeIntent,
-  onExited,
 }: TrainingConsentDialogProps) {
-  const opener = useDialogReturnFocus(isOpen);
   const closeButton = useRef<HTMLButtonElement>(null);
   const actionLayout = 'h-auto min-h-11 py-1 leading-tight whitespace-normal';
 
+  const alertDialogActionOnClick = useCallback(() => {
+    onClose();
+    onRevokeConsent();
+  }, [onClose, onRevokeConsent]);
+  const buttonOnClick = useCallback(() => {
+    onClose();
+    onRevokeCamera();
+  }, [onClose, onRevokeCamera]);
+  const dialogHeadingIcon = useMemo(
+    () => <ShieldCheck animate={isOpen} aria-hidden="true" />,
+    [isOpen],
+  );
+  const alertDialogContentRender = useMemo(
+    () => (
+      <ModalContent
+        className={cn(
+          '[--dialog-gap:1.25rem] [--dialog-padding:1rem] sm:[--dialog-padding:1.5rem]',
+          canRevokeCamera && 'sm:max-w-xl',
+        )}
+      >
+        <DialogHeading icon={dialogHeadingIcon}>
+          <AlertDialogTitle
+            id="training-settings-title"
+            className="text-lg leading-tight font-semibold"
+          >
+            Einstellungen zum Bildtraining
+          </AlertDialogTitle>
+        </DialogHeading>
+        <DialogBody tabIndex={0} aria-labelledby="training-settings-title">
+          <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground">
+            Ein Widerruf beendet das Bildtraining und löscht vorhandene Trainingsdaten.
+          </AlertDialogDescription>
+        </DialogBody>
+        <DialogFooter
+          className={cn(canRevokeCamera && 'sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]')}
+        >
+          <AlertDialogCancel ref={closeButton} className={actionLayout}>
+            Schließen
+          </AlertDialogCancel>
+          {canRevokeCamera && (
+            <Button
+              type="button"
+              variant="outline"
+              className={actionLayout}
+              onClick={buttonOnClick}
+            >
+              Kamera ausschalten
+            </Button>
+          )}
+          <AlertDialogAction
+            type="button"
+            className={actionLayout}
+            onPointerEnter={onRevokeIntent}
+            onPointerDown={onRevokeIntent}
+            onFocus={onRevokeIntent}
+            onClick={alertDialogActionOnClick}
+          >
+            Einwilligung widerrufen
+          </AlertDialogAction>
+        </DialogFooter>
+      </ModalContent>
+    ),
+    [
+      canRevokeCamera,
+      dialogHeadingIcon,
+      closeButton,
+      actionLayout,
+      buttonOnClick,
+      onRevokeIntent,
+      alertDialogActionOnClick,
+    ],
+  );
+  return { closeButton, alertDialogContentRender };
+}
+export default function TrainingConsentDialog(props: TrainingConsentDialogProps) {
+  const { isOpen, onClose, onExited } = props;
+  const opener = useDialogReturnFocus(isOpen);
+  const { closeButton, alertDialogContentRender } = useSettingsContent(props);
   return (
     <AlertDialog
       open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      onOpenChange={useCallback(
+        (open) => {
+          if (!open) {
+            onClose();
+          }
+        },
+        [onClose],
+      )}
     >
       <AlertDialogContent
         aria-modal
@@ -52,61 +133,7 @@ export default function TrainingConsentDialog({
         initialFocus={closeButton}
         finalFocus={false}
         onExited={onExited}
-        render={
-          <ModalContent
-            className={cn(
-              '[--dialog-gap:1.25rem] [--dialog-padding:1rem] sm:[--dialog-padding:1.5rem]',
-              canRevokeCamera && 'sm:max-w-xl',
-            )}
-          >
-            <DialogHeading icon={<ShieldCheck animate={isOpen} aria-hidden="true" />}>
-              <AlertDialogTitle
-                id="training-settings-title"
-                className="text-lg leading-tight font-semibold"
-              >
-                Einstellungen zum Bildtraining
-              </AlertDialogTitle>
-            </DialogHeading>
-            <DialogBody tabIndex={0} role="region" aria-labelledby="training-settings-title">
-              <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground">
-                Ein Widerruf beendet das Bildtraining und löscht vorhandene Trainingsdaten.
-              </AlertDialogDescription>
-            </DialogBody>
-            <DialogFooter
-              className={cn(canRevokeCamera && 'sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]')}
-            >
-              <AlertDialogCancel ref={closeButton} className={actionLayout}>
-                Schließen
-              </AlertDialogCancel>
-              {canRevokeCamera && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionLayout}
-                  onClick={() => {
-                    onClose();
-                    onRevokeCamera();
-                  }}
-                >
-                  Kamera ausschalten
-                </Button>
-              )}
-              <AlertDialogAction
-                type="button"
-                className={actionLayout}
-                onPointerEnter={onRevokeIntent}
-                onPointerDown={onRevokeIntent}
-                onFocus={onRevokeIntent}
-                onClick={() => {
-                  onClose();
-                  onRevokeConsent();
-                }}
-              >
-                Einwilligung widerrufen
-              </AlertDialogAction>
-            </DialogFooter>
-          </ModalContent>
-        }
+        render={alertDialogContentRender}
       />
     </AlertDialog>
   );

@@ -1,13 +1,21 @@
-import type React from 'react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import CameraControls, { type CameraView } from './CameraControls';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import Button from './Button';
 import { Camera } from './icons/camera';
+import { IMAGE_INPUT_ACCEPT } from '../lib/image-input-policy';
+import { Input } from './ui/input';
+import type React from 'react';
 import { Square } from './icons/square';
 import { Upload } from './icons/upload';
-import Button from './Button';
-import CameraControls, { type CameraView } from './CameraControls';
-import { Input } from './ui/input';
 import { cn } from '../lib/utils';
-import { IMAGE_INPUT_ACCEPT } from '../lib/image-input-policy';
 
 export interface CameraPreviewProps {
   disabled: boolean;
@@ -35,46 +43,75 @@ type RecordButtonProps = Pick<
 
 const touchHoldDelayMs = 350;
 
-function RecordButton({
+function useRecordPress({
   disabled,
   isRecording,
   onStartRecording,
   onStopRecording,
   onCaptureIntent,
-  classLabel,
 }: RecordButtonProps) {
   const touch = useRef<{ pointerId: number; timer: number; started: boolean } | null>(null);
   const suppressTouchClick = useRef(false);
-  const label = isRecording ? 'Aufnahme stoppen' : 'Aufnehmen';
   useEffect(() => () => window.clearTimeout(touch.current?.timer), []);
 
-  const startPress = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!event.isPrimary) return;
+  const startPress = useCallback(
+    (event: React.PointerEvent<HTMLButtonElement>) => {
+      if (!event.isPrimary) {
+        return;
+      }
+      suppressTouchClick.current = false;
+      onCaptureIntent?.();
+      if (event.pointerType !== 'touch' || disabled || isRecording) {
+        return;
+      }
+      const button = event.currentTarget;
+      const press = {
+        pointerId: event.pointerId,
+        started: false,
+        timer: window.setTimeout(() => {
+          if (button.disabled || document.hidden) {
+            return;
+          }
+          press.started = true;
+          suppressTouchClick.current = true;
+          onStartRecording(true);
+        }, touchHoldDelayMs),
+      };
+      touch.current = press;
+    },
+    [suppressTouchClick, onCaptureIntent, disabled, isRecording, onStartRecording, touch],
+  );
+
+  const finishPress = useCallback(
+    (event: React.PointerEvent<HTMLButtonElement>, commitHold = false) => {
+      const press = touch.current;
+      if (!press || press.pointerId !== event.pointerId) {
+        return;
+      }
+      touch.current = null;
+      window.clearTimeout(press.timer);
+      if (press.started) {
+        onStopRecording(commitHold);
+      }
+    },
+    [touch, onStopRecording],
+  );
+
+  const consumeTouchClick = useCallback((detail: number) => {
+    if (detail <= 0 || !suppressTouchClick.current) {
+      return false;
+    }
     suppressTouchClick.current = false;
-    onCaptureIntent?.();
-    if (event.pointerType !== 'touch' || disabled || isRecording) return;
-    const button = event.currentTarget;
-    const press = {
-      pointerId: event.pointerId,
-      started: false,
-      timer: window.setTimeout(() => {
-        if (button.disabled || document.hidden) return;
-        press.started = true;
-        suppressTouchClick.current = true;
-        onStartRecording(true);
-      }, touchHoldDelayMs),
-    };
-    touch.current = press;
-  };
-
-  const finishPress = (event: React.PointerEvent<HTMLButtonElement>, commitHold = false) => {
-    const press = touch.current;
-    if (!press || press.pointerId !== event.pointerId) return;
-    touch.current = null;
-    window.clearTimeout(press.timer);
-    if (press.started) onStopRecording(commitHold);
-  };
-
+    return true;
+  }, []);
+  return { touch, suppressTouchClick, startPress, finishPress, consumeTouchClick };
+}
+function RecordButton(props: RecordButtonProps) {
+  const { disabled, isRecording, onStartRecording, onStopRecording, onCaptureIntent, classLabel } =
+    props;
+  const { touch, suppressTouchClick, startPress, finishPress, consumeTouchClick } =
+    useRecordPress(props);
+  const label = isRecording ? 'Aufnahme stoppen' : 'Aufnehmen';
   return (
     <Button
       variant={isRecording ? 'destructive' : 'default'}
@@ -85,33 +122,46 @@ function RecordButton({
       onPointerEnter={onCaptureIntent}
       onFocus={onCaptureIntent}
       onPointerDown={startPress}
-      onPointerUp={(event) => {
-        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-        const { clientX, clientY } = event;
-        finishPress(
-          event,
-          clientX >= left && clientX <= right && clientY >= top && clientY <= bottom,
-        );
-      }}
+      onPointerUp={useCallback(
+        (event) => {
+          const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+          const { clientX, clientY } = event;
+          finishPress(
+            event,
+            clientX >= left && clientX <= right && clientY >= top && clientY <= bottom,
+          );
+        },
+        [finishPress],
+      )}
       onPointerCancel={finishPress}
       onLostPointerCapture={finishPress}
-      onContextMenu={(event) => {
-        if (touch.current || suppressTouchClick.current) event.preventDefault();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && event.repeat) event.preventDefault();
-      }}
-      onClick={(event) => {
-        if (event.detail > 0 && suppressTouchClick.current) {
-          suppressTouchClick.current = false;
-          return;
+      onContextMenu={useCallback(
+        (event) => {
+          if (touch.current || suppressTouchClick.current) {
+            event.preventDefault();
+          }
+        },
+        [touch, suppressTouchClick],
+      )}
+      onKeyDown={useCallback((event) => {
+        if (event.key === 'Enter' && event.repeat) {
+          event.preventDefault();
         }
-        if (isRecording) onStopRecording();
-        else {
-          onCaptureIntent?.();
-          onStartRecording();
-        }
-      }}
+      }, [])}
+      onClick={useCallback(
+        (event) => {
+          if (consumeTouchClick(event.detail)) {
+            return;
+          }
+          if (isRecording) {
+            onStopRecording();
+          } else {
+            onCaptureIntent?.();
+            onStartRecording();
+          }
+        },
+        [consumeTouchClick, isRecording, onStopRecording, onCaptureIntent, onStartRecording],
+      )}
     >
       {isRecording ? (
         <Square data-icon="inline-start" className="fill-current" aria-hidden="true" />
@@ -127,7 +177,9 @@ function usePreviewVisibility(previewRef: React.RefObject<HTMLDivElement | null>
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const preview = previewRef.current;
-    if (!preview) return;
+    if (!preview) {
+      return;
+    }
     let inViewport = false;
     const updateVisibility = () => setVisible(inViewport && !document.hidden);
     const observer = new IntersectionObserver((entries) => {
@@ -160,10 +212,14 @@ function CameraVideo({
 
   useLayoutEffect(() => {
     const video = videoRef.current;
-    if (!video || !attachedStream) return;
+    if (!video || !attachedStream) {
+      return;
+    }
     video.srcObject = attachedStream;
     return () => {
-      if (video.srcObject === attachedStream) video.srcObject = null;
+      if (video.srcObject === attachedStream) {
+        video.srcObject = null;
+      }
     };
   }, [attachedStream, videoRef]);
 
@@ -228,12 +284,18 @@ export default function CameraPreview(props: CameraPreviewProps) {
   const capacityId = useId();
   const endCapture = useEffectEvent(onStopRecording);
   useEffect(() => {
-    if (stream) return () => endCapture();
+    if (stream) {
+      return () => endCapture();
+    }
   }, [stream]);
   useEffect(() => {
-    if (!isRecording) return;
+    if (!isRecording) {
+      return;
+    }
     const stopWhenHidden = () => {
-      if (document.hidden) endCapture();
+      if (document.hidden) {
+        endCapture();
+      }
     };
     document.addEventListener('visibilitychange', stopWhenHidden);
     return () => document.removeEventListener('visibilitychange', stopWhenHidden);
@@ -250,10 +312,10 @@ export default function CameraPreview(props: CameraPreviewProps) {
           onPointerEnter={onCaptureIntent}
           onFocus={onCaptureIntent}
           onPointerDown={onCaptureIntent}
-          onClick={() => {
+          onClick={useCallback(() => {
             onCaptureIntent?.();
             fileInputRef.current?.click();
-          }}
+          }, [onCaptureIntent, fileInputRef])}
           disabled={disabled}
           aria-label={classLabel ? `Bilder auswählen für ${classLabel}` : undefined}
           aria-describedby={remainingCapacity === undefined ? undefined : capacityId}
@@ -272,10 +334,15 @@ export default function CameraPreview(props: CameraPreviewProps) {
           type="file"
           disabled={disabled}
           ref={fileInputRef}
-          onChange={(event) => {
-            if (event.currentTarget.files?.length) onCaptureIntent?.();
-            onFileUpload(event);
-          }}
+          onChange={useCallback(
+            (event) => {
+              if (event.currentTarget.files?.length) {
+                onCaptureIntent?.();
+              }
+              onFileUpload(event);
+            },
+            [onCaptureIntent, onFileUpload],
+          )}
           accept={IMAGE_INPUT_ACCEPT}
           multiple
           className="hidden"

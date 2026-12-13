@@ -1,16 +1,16 @@
-import { getImageProps, type StaticImageData } from 'next/image';
-import digitsDesktop from '@/assets/hero/error-glass-404.webp';
-import digitsMobile from '@/assets/hero/error-glass-404-mobile.webp';
-import ringDesktop from '@/assets/hero/hero-glass.webp';
-import ringMobile from '@/assets/hero/hero-glass-mobile.webp';
-
-import { reducedMotionMedia } from '@/lib/media-queries';
 import {
-  contourMedia,
-  preloadContourPoster,
   type ContourSources,
   type PosterVariants,
+  contourMedia,
+  preloadContourPoster,
 } from './contour-poster';
+import { type StaticImageData, getImageProps } from 'next/image';
+import digitsDesktop from '@/assets/hero/error-glass-404.webp';
+import digitsMobile from '@/assets/hero/error-glass-404-mobile.webp';
+import { reducedMotionMedia } from '@/lib/media-queries';
+
+import ringDesktop from '@/assets/hero/hero-glass.webp';
+import ringMobile from '@/assets/hero/hero-glass-mobile.webp';
 
 type PosterSource = { src: StaticImageData; width: number; height: number };
 

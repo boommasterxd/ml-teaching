@@ -164,7 +164,7 @@ retain the same file, function, complexity and duplication gates.
 
 ## Local interfaces and limits
 
-`npm run ci:quality` runs formatting, ESLint, Next.js route type generation and
+`npm run ci:quality` runs formatting, type-aware Oxlint, Next.js route type generation and
 TypeScript, source boundaries, file limits, Knip, duplication and the production
 dependency audit. `npm run ci` also runs the full unit suite. These checks remain
 available individually in `package.json`. The production audit blocks high/critical production vulnerabilities
@@ -181,12 +181,12 @@ cyclomatic complexity 20, cognitive complexity 25, six parameters and nesting de
 four. Declarative callbacks passed directly to an imported Vitest `describe` are
 exempt from function length only: their size groups separate test cases. Individual
 test callbacks, nested helpers and lifecycle hooks retain the same limits. The
-wrapper delegates the installed ESLint core rule and fails closed if that rule's
-listener interface changes; fixtures protect the narrow exception.
+local Oxlint rule counts token-bearing lines and checks the lexical binding of
+the suite import. Fixtures cover aliases, shadowing and nested callbacks.
 
 Duplication covers application source, tests, own tooling and declared root
 configurations; it may not exceed 5% with a minimum matching token length of 50. Inline
-ESLint configuration cannot suppress the architecture rules.
+lint configuration cannot suppress the architecture rules.
 
 Own CI, boundary, quality and Lighthouse scripts are TypeScript, included in the
 strict application typecheck and executed with Node.js 26's native type stripping.
@@ -194,14 +194,14 @@ Root configurations also enter lint, size and duplication checks. `.npmrc` enfor
 the approved engine range for npm operations.
 
 Upstream skills under `.agents/` are vendored tooling documentation and do not enter
-application lint or formatting. The registry's unchanged
+application lint or formatting. The registry's
 `src/components/animate-ui/icons/smartphone.tsx` retains its static SVG geometry with
 an exact-file exception to function length only; the other lint and security rules
 still apply. Duplication excludes only the official generated registry icons under
 `src/components/animate-ui/icons/`: repeated SVG/motion scaffolding belongs to that
 upstream implementation. Handwritten adapters and application components retain
-the 5% duplication limit. React Compiler is not enabled, so its incompatible-library adoption
-rule is disabled. Hook ordering and dependency rules remain enforced. Knip checks
+the 5% duplication limit. React Compiler is disabled. Only the TanStack Virtual call site in
+`src/components/ImageGalleryRows.tsx` is exempt from `react/incompatible-library`. Hook ordering and dependency rules remain enforced. Knip checks
 exports in the CSP runtime, including the nonce-policy module used by the
 development Proxy.
 
@@ -209,10 +209,11 @@ The syntax-aware source boundary gate discovers root and nested App Router
 `page`/`layout` modules. They remain Server Components. Native metadata/API entries
 and the static Pages Router error bridge are additional server roots. Ordinary
 helpers are not independently classified as server code. It follows runtime imports,
-re-exports and literal dynamic imports through TypeScript's alias resolution, stops
+re-exports and literal dynamic imports through Oxc with the aliases from `tsconfig.json`, stops
 at explicit client boundaries, and rejects browser ML imports from the server tree.
 It also rejects transitive server-only imports from client components. Type-only
-imports do not load runtime modules.
+imports do not load runtime modules. Syntax errors, unresolved local aliases and
+computed imports along traced paths fail the gate.
 Tests live under `test/unit/` and `test/e2e/`. Test files under `src/`, application
 imports from `test/` (including type-only imports), and application runtime imports
 of local modules outside `src/` fail the boundary gate. Native root configuration

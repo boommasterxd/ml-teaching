@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 type Goal = 'star' | 'treasure';
 const routes = {
@@ -19,7 +19,7 @@ const cells = Array.from({ length: 20 }, (_, index) => ({
   x: 12 + (index % 5) * 68,
   y: 12 + Math.floor(index / 5) * 68,
 }));
-const barriers = [5, 8, 18];
+const barriers = new Set([5, 8, 18]);
 const cellSize = 56;
 const cellRadius = 12;
 export const rewardPreviewDescription = `Der Agent startet links unten. Er nimmt ${routes.star.steps} Schritte zum Stern rechts oben oder ${routes.treasure.steps} Schritte zum Schatz rechts unten und weicht den Hindernissen aus.`;
@@ -75,14 +75,14 @@ export function RewardBoard({
       </defs>
       {cells.map(({ x, y }, index) => (
         <rect
-          key={index}
+          key={`${x}-${y}`}
           x={x}
           y={y}
           width={cellSize}
           height={cellSize}
           rx={cellRadius}
-          fill={barriers.includes(index) ? `url(#${barrierPattern})` : undefined}
-          className={barriers.includes(index) ? 'reward-experiment-wall' : 'reward-experiment-cell'}
+          fill={barriers.has(index) ? `url(#${barrierPattern})` : undefined}
+          className={barriers.has(index) ? 'reward-experiment-wall' : 'reward-experiment-cell'}
         />
       ))}
       <g className="reward-route-guides" aria-hidden="true">

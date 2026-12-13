@@ -1,6 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
-import siteConfig from '../../csp.config.mjs';
 import { learningPaths } from '../../src/lib/learning-paths';
+import siteConfig from '../../csp.config.mjs';
 
 const modelDirectory = 'https://tfhub.dev/google/imagenet/mobilenet_v2_100_224/classification/2/';
 const weightsFile = 'synthetic-weights.bin';
@@ -64,8 +64,12 @@ const assets =
 const publicRoutes = new Set<string>(siteConfig.routes);
 
 function blockedDestination(url: URL, origin: string) {
-  if (url.origin !== origin) return 'external';
-  if (publicRoutes.has(url.pathname) || url.pathname === '/_next/image') return url.pathname;
+  if (url.origin !== origin) {
+    return 'external';
+  }
+  if (publicRoutes.has(url.pathname) || url.pathname === '/_next/image') {
+    return url.pathname;
+  }
   return assets.test(url.pathname) ? 'static asset' : 'unlisted local path';
 }
 
@@ -73,11 +77,15 @@ function isExpectedLocalRead(url: URL, request: Request) {
   const resourceType = request.resourceType();
   const query = url.searchParams;
   const isFlowDocument = flowDocuments.has(url.pathname);
-  if (request.isNavigationRequest()) return isFlowDocument && query.size === 0;
+  if (request.isNavigationRequest()) {
+    return isFlowDocument && query.size === 0;
+  }
   const isHubPrefetch =
     url.pathname === learningPaths.hub && request.headers()['next-router-prefetch'] === '1';
   if (isFlowDocument || isHubPrefetch) {
-    if (request.headers().rsc !== '1') return false;
+    if (request.headers().rsc !== '1') {
+      return false;
+    }
     return query.size === 0 || (query.size === 1 && /^[\w-]{1,16}$/.test(query.get('_rsc') ?? ''));
   }
   if (assets.test(url.pathname)) {
@@ -85,7 +93,9 @@ function isExpectedLocalRead(url: URL, request: Request) {
       query.size === 0 && ['script', 'stylesheet', 'font', 'image', 'other'].includes(resourceType)
     );
   }
-  if (url.pathname !== '/_next/image' || resourceType !== 'image') return false;
+  if (url.pathname !== '/_next/image' || resourceType !== 'image') {
+    return false;
+  }
   return (
     query.size === 3 &&
     /^\/_next\/static\/media\/[\w.-]+\.webp$/.test(query.get('url') ?? '') &&
@@ -118,7 +128,9 @@ export async function routeSyntheticModel(
     const file = modelFiles.get(request.url());
     if (readsOnly && request.method() === 'GET' && file) {
       modelRequests.push(file);
-      if (modelUnavailable()) return route.fulfill({ status: 503, headers: cors });
+      if (modelUnavailable()) {
+        return route.fulfill({ status: 503, headers: cors });
+      }
       return fulfillModelFile(route, file);
     }
     // Report public route names and request metadata without URLs or bodies.
