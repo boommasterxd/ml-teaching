@@ -859,12 +859,16 @@ transition to avoid a second Suspense reveal. With OffscreenCanvas support, a
 same-origin worker checks for a WebGL context with standard derivatives before
 importing its shader renderer.
 The caller keeps one draw in flight and coalesces pending resizes. Browsers
-without canvas transfer use the same context requirements on the main thread.
+without canvas transfer use the same context requirements on the main thread. A
+worker that fails before its first draw gets one main-thread attempt on a fresh
+canvas.
 
-A renderer failure or the two-second active first-frame deadline ends startup
-and shows the still. Pausing before the first draw also shows the still until
-playback draws a frame. Static error pages reuse the preloaded still on narrow
-viewports and request it on wider viewports as needed. Page exit, reduced
+After two seconds of active startup the still takes over while the renderer
+continues preparing. The first successful draw reveals the interactive artwork.
+If startup fails or the mounted renderer produces no frame within fifteen seconds
+of active waiting, the still remains. Pausing before the first draw also shows the
+still until playback draws a frame. Static error pages reuse the preloaded still on
+narrow viewports and request it on wider viewports as needed. Page exit, reduced
 motion, a hidden tab or a lost context releases the renderer. If the
 light-impulse button has focus, its removal returns focus to the adjacent
 playback control, including when the control is disabled.

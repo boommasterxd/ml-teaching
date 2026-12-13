@@ -13,7 +13,8 @@ type FirstFrame = { phase: GlassReveal | 'loading'; startupPoster: boolean };
 
 const prepareField = createRetryableLoader(() => import('./TopographyField'));
 const loadingDelayMs = 500;
-const firstFrameDeadlineMs = 2_000;
+const posterDelayMs = 2_000;
+const firstFrameDeadlineMs = 15_000;
 
 function afterFirstPaint(prepare: () => void) {
   let frame = requestAnimationFrame(() => {
@@ -22,7 +23,13 @@ function afterFirstPaint(prepare: () => void) {
   return () => cancelAnimationFrame(frame);
 }
 
-function useFirstFrame(active: boolean, paused: boolean, onUnavailable: () => void) {
+function useFirstFrame(
+  active: boolean,
+  paused: boolean,
+  fieldLoaded: boolean,
+  onUnavailable: () => void,
+) {
+  const firstFrameDrawn = useRef(false);
   const [{ phase, startupPoster }, setFirstFrame] = useState<FirstFrame>({
     phase: 'waiting',
     startupPoster: false,
@@ -34,6 +41,7 @@ function useFirstFrame(active: boolean, paused: boolean, onUnavailable: () => vo
   }
 
   const onRendered = useCallback((ready: boolean) => {
+    firstFrameDrawn.current = ready;
     setFirstFrame((current) => {
       if (!ready) return { ...current, phase: 'waiting' };
       const fade = current.phase === 'waiting' && !current.startupPoster;
@@ -45,15 +53,29 @@ function useFirstFrame(active: boolean, paused: boolean, onUnavailable: () => vo
     if (!pending) return;
     const loading = window.setTimeout(() => {
       setFirstFrame((current) =>
-        current.phase === 'waiting' ? { ...current, phase: 'loading' } : current,
+        current.phase === 'waiting' && !current.startupPoster
+          ? { ...current, phase: 'loading' }
+          : current,
       );
     }, loadingDelayMs);
-    const deadline = window.setTimeout(onUnavailable, firstFrameDeadlineMs);
+    const poster = window.setTimeout(() => {
+      setFirstFrame((current) =>
+        current.phase === 'loading' ? { phase: 'waiting', startupPoster: true } : current,
+      );
+    }, posterDelayMs);
     return () => {
       window.clearTimeout(loading);
-      window.clearTimeout(deadline);
+      window.clearTimeout(poster);
     };
-  }, [onUnavailable, pending]);
+  }, [pending]);
+
+  useEffect(() => {
+    if (!pending || !fieldLoaded) return;
+    const deadline = window.setTimeout(() => {
+      if (!firstFrameDrawn.current) onUnavailable();
+    }, firstFrameDeadlineMs);
+    return () => window.clearTimeout(deadline);
+  }, [fieldLoaded, onUnavailable, pending]);
 
   const reveal: GlassReveal = phase === 'loading' ? 'waiting' : phase;
   return { rendered, startupPoster, loading: pending && phase === 'loading', reveal, onRendered };
@@ -74,6 +96,7 @@ export function useGlassField(paused: boolean, viewportReady: boolean, deferStar
   const { rendered, startupPoster, loading, reveal, onRendered } = useFirstFrame(
     active,
     paused,
+    Field !== null,
     onUnavailable,
   );
   const available = enabled && (inView || rendered) && (!paused || rendered);
