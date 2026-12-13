@@ -15,7 +15,7 @@ and merge revisions. Consumers require the current checkout and event revisions.
 | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Regular Markdown files under root `docs/` only                                                                   | Successful final gate on Slim                             |
 | Local Lighthouse scripts or the Dependabot schedule, optionally with docs                                        | Quality, production audit and build                       |
-| Known learning or training modules, or core test files                                                           | Quality, production audit, build and affected core groups |
+| Known learning, training or architecture modules, or core test files                                             | Quality, production audit, build and affected core groups |
 | Shared inputs, fixtures, test deletions, configuration, dependencies, empty diffs or uncertain history or impact | Quality, production audit, build and all core groups      |
 
 The affected groups accumulate across the diff. New and modified unit test files
@@ -23,7 +23,8 @@ select their own group. Changes to `test/e2e/training.spec.ts` or
 `test/e2e/delivery.spec.ts` select the matching group. The explicit source mapping
 in the [planner](../.github/scripts/plan-ci.ts) covers the quiz data and logic
 (`learning`) plus owned image import, model embedding and consent storage modules
-(`training` and `training-browser`). A shared or unclassified input selects the
+(`training` and `training-browser`). Changes to `scripts/architecture.ts` or
+`scripts/check-source-boundaries.ts` select `tooling`. A shared or unclassified input selects the
 full suite. Only the standalone Lighthouse scripts and Dependabot schedule are
 allowlisted for code-bearing changes without test impact. The docs-only path uses
 the same Markdown predicate as the Vercel build filter.
@@ -205,13 +206,23 @@ the 5% duplication limit. React Compiler is disabled. Only the TanStack Virtual 
 exports in the CSP runtime, including the nonce-policy module used by the
 development Proxy.
 
-The syntax-aware source boundary gate discovers root and nested App Router
+The blocking `npm run check:boundaries` step in `ci:quality` analyzes all of
+`src/` with dependency-cruiser, independently of Oxlint. The
+[architecture rules](../scripts/architecture.ts) reject cycles and layer
+violations, including type-only dependencies. An empty graph, a missing source
+module or a missing literal import fails the check. The inventory comes from
+the filesystem, including files unreachable from routes. See the
+[compiler decision](decisions/oxlint-typescript.md) for parser isolation.
+
+The [Next.js checks](../scripts/check-source-boundaries.ts) discover root and nested App Router
 `page`/`layout` modules. They remain Server Components. Native metadata/API entries
 and the static Pages Router error bridge are additional server roots. Ordinary
-helpers are not independently classified as server code. It follows runtime imports,
-re-exports and literal dynamic imports through Oxc with the aliases from `tsconfig.json`, stops
-at explicit client boundaries, and rejects browser ML imports from the server tree.
-It also rejects transitive server-only imports from client components. Type-only
+helpers are not independently classified as server code. Oxc checks source syntax, directives
+and runtime import forms against the resolved graph. This distinguishes erased
+types from runtime edges even for mixed declarations. The server traversal follows
+runtime imports, re-exports and literal dynamic imports with `tsconfig.json`
+aliases, stops at explicit client boundaries and rejects browser ML imports.
+The client traversal rejects transitive server-only imports. Type-only
 imports do not load runtime modules. Syntax errors, unresolved local aliases and
 computed imports along traced paths fail the gate.
 Tests live under `test/unit/` and `test/e2e/`. Test files under `src/`, application

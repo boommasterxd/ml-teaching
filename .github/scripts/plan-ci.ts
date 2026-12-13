@@ -51,6 +51,9 @@ interface Work {
 export type CiPlan = CiRevisions & Work & { version: typeof ciPlanVersion };
 
 function affectedGroups(path: string): TestGroup[] | undefined {
+  if (path === 'scripts/architecture.ts' || path === 'scripts/check-source-boundaries.ts') {
+    return ['tooling'];
+  }
   if (localTools.has(path)) {
     return [];
   }

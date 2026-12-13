@@ -47,6 +47,10 @@ it('skips substantive checks only for docs and skips tests only for proven no-im
 });
 
 it('selects each affected group once and falls back when the merge tree or impact is uncertain', () => {
+  expect(planFor(['scripts/architecture.ts', 'scripts/check-source-boundaries.ts'])).toMatchObject({
+    reason: 'affected',
+    tests: ['tooling'],
+  });
   const paths = [
     'docs/guide.md',
     'src/lib/knn.ts',
