@@ -1,9 +1,10 @@
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
+import { checkQualityLimits } from '../../../scripts/check-quality-limits.ts';
 import { checkSourceBoundaries } from '../../../scripts/check-source-boundaries.ts';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 
 function writeSources(root: string, files: Record<string, string>) {
   for (const [name, source] of Object.entries(files)) {
@@ -57,4 +58,26 @@ it('rejects browser code reaching a server-only module and production code impor
       expect.stringContaining('Production source imports test code'),
     ]),
   );
+});
+
+it('rejects broken aliases, dynamic server imports and syntax errors without accepting lint directives', () => {
+  using fixture = mkdtempDisposableSync(join(tmpdir(), 'ml-teaching-boundaries-'));
+  writeSources(fixture.path, {
+    'tsconfig.json': '{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}',
+    'src/app/page.tsx':
+      "// oxlint-disable\nimport {} from '@/missing'; export const load = (name:string) => import(name);",
+    'src/invalid.ts': 'export const value = ;',
+    'src/value.ts': "export const literal = '// oxlint-disable';",
+  });
+  const errors = checkSourceBoundaries(fixture.path);
+  expect(errors).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining('Unresolved local import'),
+      expect.stringContaining('Cannot parse source'),
+      expect.stringContaining('import(name)'),
+    ]),
+  );
+  expect(checkQualityLimits(fixture.path)).toEqual([
+    expect.stringContaining('Inline lint configuration'),
+  ]);
 });

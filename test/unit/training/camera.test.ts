@@ -6,12 +6,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 function camera() {
   const track = Object.assign(new EventTarget(), { stop: vi.fn(), readyState: 'live' });
-  const stream = { getTracks: () => [track] } as unknown as MediaStream;
+  const stream = { getTracks: () => [track] };
   return { stream, track };
 }
 
 it('stops a late permission result and releases the camera obtained on reentry', async () => {
-  const pending = Promise.withResolvers<MediaStream>();
+  const pending = Promise.withResolvers<ReturnType<typeof camera>['stream']>();
   const late = camera();
   const current = camera();
   const getUserMedia = vi

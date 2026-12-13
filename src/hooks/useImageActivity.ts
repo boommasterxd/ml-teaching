@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 /** Synchronous guards cover the interval before React publishes the next UI state. */
 export function useImageActivity(

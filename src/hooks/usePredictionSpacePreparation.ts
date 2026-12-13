@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import type { FeatureProjection } from '@/lib/feature-projection';
 import type { MLClass } from '@/types/ml';
+import { createRetryableLoader } from '@/lib/create-retryable-loader';
 
 type SpaceModule = typeof import('@/components/PredictionSpace');
 export type PredictionSpaceResult =
@@ -35,12 +35,17 @@ export function usePredictionSpacePreparation(
 ) {
   const [job, setJob] = useState<ProjectionJob>();
   const current = job && classes && matchesDataset(job, classes) ? job : undefined;
-  if (job && !current) setJob(undefined);
-  else if (!job && classes && automatic) setJob({ classes });
+  if (job && !current) {
+    setJob(undefined);
+  } else if (!job && classes && automatic) {
+    setJob({ classes });
+  }
   const pending = current && !current.result ? current : undefined;
 
   useEffect(() => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     const finish = (result: PredictionSpaceResult) => {
@@ -59,7 +64,9 @@ export function usePredictionSpacePreparation(
   }, [pending]);
 
   const prepare = () => {
-    if (!classes) return;
+    if (!classes) {
+      return;
+    }
     setJob((existing) => {
       const failed = existing?.result && 'failed' in existing.result;
       return existing && matchesDataset(existing, classes) && !failed ? existing : { classes };

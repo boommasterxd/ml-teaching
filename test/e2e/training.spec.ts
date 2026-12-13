@@ -1,7 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import sharp from 'sharp';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 import { learningPaths } from '../../src/lib/learning-paths';
 import { routeSyntheticModel } from './synthetic-model';
+import sharp from 'sharp';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -67,7 +67,9 @@ async function installCameraProbe(page: Page) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 224;
       const pixels = canvas.getContext('2d');
-      if (!pixels) throw new Error('Cannot create a synthetic camera frame.');
+      if (!pixels) {
+        throw new Error('Cannot create a synthetic camera frame.');
+      }
       const stream = canvas.captureStream();
       const video = constraints?.video;
       pixels.fillStyle =
@@ -82,7 +84,9 @@ async function installCameraProbe(page: Page) {
 function cameraTrackStates(page: Page) {
   return page.evaluate(() => {
     const tracks = (window as CameraProbeWindow).trainingTestTracks;
-    if (!tracks) throw new Error('The camera probe did not start.');
+    if (!tracks) {
+      throw new Error('The camera probe did not start.');
+    }
     return tracks.map((track) => track.readyState);
   });
 }
@@ -172,11 +176,13 @@ test('the full static consent remains visible and keeps its controls through hyd
     scripts.resolve();
     await expect(dialog.and(page.locator('dialog:modal'))).toBeVisible();
     expect(await dialog.evaluate((current, initial) => current === initial, original)).toBe(true);
-    for (const [index, choice] of (await choices.all()).entries()) {
-      expect(
-        await choice.evaluate((current, initial) => current === initial, originalChoices[index]),
-      ).toBe(true);
-    }
+    await Promise.all(
+      (await choices.all()).map(async (choice, index) => {
+        expect(
+          await choice.evaluate((current, initial) => current === initial, originalChoices[index]),
+        ).toBe(true);
+      }),
+    );
     await expect(await prepareModelConsent(page)).toBeEnabled();
     expect(network.modelRequests).toEqual([]);
     expect(network.unexpectedRequests).toEqual([]);
@@ -224,7 +230,9 @@ async function finishCaptureHold(
 ) {
   await record.tap({ trial: true });
   const bounds = await record.boundingBox();
-  if (!bounds) throw new Error('The capture button is outside the viewport.');
+  if (!bounds) {
+    throw new Error('The capture button is outside the viewport.');
+  }
   const before = await encodedFrames();
   const page = record.page();
   const session = await page.context().newCDPSession(page);
@@ -267,10 +275,18 @@ test.describe('touch camera capture', () => {
     await record.scrollIntoViewIfNeeded();
     const counter = await page.evaluateHandle(() => {
       const state = { count: 0 };
-      const encode = HTMLCanvasElement.prototype.toDataURL;
+      const encode = Object.getOwnPropertyDescriptor(
+        HTMLCanvasElement.prototype,
+        'toDataURL',
+      )?.value;
+      if (typeof encode !== 'function') {
+        throw new Error('Missing canvas encoder');
+      }
       HTMLCanvasElement.prototype.toDataURL = function (type, quality) {
         const image = encode.call(this, type, quality);
-        if (type === 'image/jpeg') state.count++;
+        if (type === 'image/jpeg') {
+          state.count++;
+        }
         return image;
       };
       return state;
@@ -400,7 +416,9 @@ test('a genuine back-forward cache restore requires fresh consent and clears imp
   await page.goto(learningPaths.imagePractice);
   await page.evaluate(() => {
     window.addEventListener('pageshow', (event) => {
-      if (event.persisted) document.documentElement.dataset.restoredTrainingDocument = 'true';
+      if (event.persisted) {
+        document.documentElement.dataset.restoredTrainingDocument = 'true';
+      }
     });
   });
   await (await prepareModelConsent(page, true)).click();

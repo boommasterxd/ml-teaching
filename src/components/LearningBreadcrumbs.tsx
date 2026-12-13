@@ -1,4 +1,3 @@
-import JsonLd from '@/components/JsonLd';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -7,8 +6,10 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import JsonLd from '@/components/JsonLd';
 import { learningPaths } from '@/lib/learning-paths';
 import { siteConfig } from '@/lib/site';
+const breadcrumbLinkTransitionTypes = ['nav-back'];
 
 const imageLearningTrail = [
   { name: 'Lernlabor', path: learningPaths.hub },
@@ -18,7 +19,7 @@ const imageLearningTrail = [
 
 type ImageLearningPath = typeof learningPaths.images | typeof learningPaths.imagePractice;
 
-export default function LearningBreadcrumbs({ currentPath }: { currentPath: ImageLearningPath }) {
+function trail(currentPath: ImageLearningPath) {
   const items = imageLearningTrail.slice(0, currentPath === learningPaths.images ? 2 : 3);
   const structuredData = {
     '@context': 'https://schema.org',
@@ -31,6 +32,14 @@ export default function LearningBreadcrumbs({ currentPath }: { currentPath: Imag
     })),
   };
 
+  return { items, structuredData };
+}
+const trails = {
+  [learningPaths.images]: trail(learningPaths.images),
+  [learningPaths.imagePractice]: trail(learningPaths.imagePractice),
+};
+export default function LearningBreadcrumbs({ currentPath }: { currentPath: ImageLearningPath }) {
+  const { items, structuredData } = trails[currentPath];
   return (
     <>
       <JsonLd data={structuredData} />
@@ -44,7 +53,7 @@ export default function LearningBreadcrumbs({ currentPath }: { currentPath: Imag
                   <BreadcrumbPage>{name}</BreadcrumbPage>
                 ) : (
                   <>
-                    <BreadcrumbLink href={path} transitionTypes={['nav-back']}>
+                    <BreadcrumbLink href={path} transitionTypes={breadcrumbLinkTransitionTypes}>
                       {name}
                     </BreadcrumbLink>
                     <BreadcrumbSeparator />

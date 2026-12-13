@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
-import Button from './Button';
-import { Dog } from './icons/dog';
-import { Cat } from './icons/cat';
-import { NetworkScene } from './network/NetworkScene';
 import { Alert, AlertDescription } from './ui/alert';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from './ui/card';
+import { type ReactNode, useMemo } from 'react';
+import Button from './Button';
+import { Cat } from './icons/cat';
+import { Dog } from './icons/dog';
+import { NetworkScene } from './network/NetworkScene';
 
 const DEMO_SIGNALS = [
   { signal: 'dog', Icon: Dog, label: 'Hundebild zeigen' },
@@ -22,9 +22,24 @@ export function NetworkInputButtons({
   onTrigger?: (signal: 'dog' | 'cat') => void;
   onIntent?: (signal: 'dog' | 'cat') => void;
 }) {
+  const controls = useMemo(
+    () =>
+      DEMO_SIGNALS.map(({ signal, Icon, label }) => ({
+        signal,
+        Icon,
+        label,
+        prepare: () => onIntent?.(signal),
+        trigger: () => {
+          if (!busy) {
+            onTrigger?.(signal);
+          }
+        },
+      })),
+    [onIntent, busy, onTrigger],
+  );
   return (
     <div className="grid grid-cols-2 gap-2">
-      {DEMO_SIGNALS.map(({ signal, Icon, label }) => (
+      {controls.map(({ signal, Icon, label, prepare, trigger }) => (
         <Button
           key={signal}
           variant={activeSignal === signal ? 'default' : 'outline'}
@@ -34,12 +49,10 @@ export function NetworkInputButtons({
           data-signal={signal}
           data-active={activeSignal === signal}
           aria-disabled={busy || undefined}
-          onPointerEnter={() => onIntent?.(signal)}
-          onFocus={() => onIntent?.(signal)}
-          onPointerDown={() => onIntent?.(signal)}
-          onClick={() => {
-            if (!busy) onTrigger?.(signal);
-          }}
+          onPointerEnter={prepare}
+          onFocus={prepare}
+          onPointerDown={prepare}
+          onClick={trigger}
         >
           <Icon data-icon="inline-start" aria-hidden="true" />
           <span className="hidden sm:inline">{label}</span>

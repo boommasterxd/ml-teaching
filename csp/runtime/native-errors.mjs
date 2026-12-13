@@ -1,7 +1,7 @@
-import { glob } from 'node:fs/promises';
-import { join } from 'node:path';
 import { readArtifact, readJson } from './artifacts.mjs';
 import { digest } from './html.mjs';
+import { glob } from 'node:fs/promises';
+import { join } from 'node:path';
 
 /**
  * Native App Router adapters can expose /404 while next start uses the owned _not-found seed.
@@ -11,14 +11,17 @@ import { digest } from './html.mjs';
  */
 export async function nativeErrorCopies(context, documents) {
   const document = documents.find((item) => item.pathname === '/404');
-  if (!document || !context.outputs.appPages?.some((item) => item.pathname === '/_not-found'))
+  if (!document || !context.outputs.appPages?.some((item) => item.pathname === '/_not-found')) {
     return [];
+  }
   /** @type {import('./types.js').PreparedOutput[]} */
   const copies = [];
   for await (const file of glob('server/route-cache/APP_PAGE/*/$/_not-found.html', {
     cwd: context.distDir,
   })) {
-    if (copies.length >= 16) throw new Error('Unexpected number of native error copies');
+    if (copies.length >= 16) {
+      throw new Error('Unexpected number of native error copies');
+    }
     const filePath = join(context.distDir, file);
     const meta = await readJson(context.distDir, filePath.replace(/\.html$/u, '.meta'));
     if (
@@ -32,6 +35,8 @@ export async function nativeErrorCopies(context, documents) {
     }
     copies.push({ ...document, filePath, fallback: { filePath } });
   }
-  if (copies.length !== 1) throw new Error('Missing or ambiguous native 404 seed');
+  if (copies.length !== 1) {
+    throw new Error('Missing or ambiguous native 404 seed');
+  }
   return copies;
 }

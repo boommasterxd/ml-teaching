@@ -1,13 +1,13 @@
 'use client';
 
-import { motion, type Variants } from 'motion/react';
-import { glyphs } from './animated-icon-glyphs';
 import {
-  getVariants,
-  IconWrapper,
-  useAnimateIconContext,
   type IconProps,
+  IconWrapper,
+  getVariants,
+  useAnimateIconContext,
 } from '@animate-ui/react/icons';
+import { type Variants, motion } from 'motion/react';
+import { glyphs } from './animated-icon-glyphs';
 
 type ProjectIconProps = IconProps<'default'>;
 type GlyphNode = readonly [
@@ -56,6 +56,9 @@ function projectIcon(nodes: readonly GlyphNode[], gesture: Variants) {
       </motion.svg>
     );
   }
+  return wrapGlyph(Glyph);
+}
+function wrapGlyph(Glyph: React.ComponentType<ProjectIconProps>) {
   return function ProjectIcon(props: ProjectIconProps) {
     return <IconWrapper icon={Glyph} {...props} />;
   };

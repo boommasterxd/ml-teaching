@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefCallback } from 'react';
-import { useInView } from 'motion/react';
-import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
+import { type RefCallback, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
-import { useMotionStart } from '../ui/use-motion-start';
+import { useInView } from 'motion/react';
 import { useMotionPreference } from '../ui/use-motion-preference';
+import { useMotionStart } from '../ui/use-motion-start';
+import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
 
 type FieldComponent = typeof import('./TopographyField').default;
 export type GlassReveal = 'waiting' | 'fade' | 'ready';
@@ -43,14 +43,18 @@ function useFirstFrame(
   const onRendered = useCallback((ready: boolean) => {
     firstFrameDrawn.current = ready;
     setFirstFrame((current) => {
-      if (!ready) return { ...current, phase: 'waiting' };
+      if (!ready) {
+        return { ...current, phase: 'waiting' };
+      }
       const fade = current.phase === 'waiting' && !current.startupPoster;
       return { phase: fade ? 'fade' : 'ready', startupPoster: false };
     });
   }, []);
 
   useEffect(() => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const loading = window.setTimeout(() => {
       setFirstFrame((current) =>
         current.phase === 'waiting' && !current.startupPoster
@@ -70,9 +74,13 @@ function useFirstFrame(
   }, [pending]);
 
   useEffect(() => {
-    if (!pending || !fieldLoaded) return;
+    if (!pending || !fieldLoaded) {
+      return;
+    }
     const deadline = window.setTimeout(() => {
-      if (!firstFrameDrawn.current) onUnavailable();
+      if (!firstFrameDrawn.current) {
+        onUnavailable();
+      }
     }, firstFrameDeadlineMs);
     return () => window.clearTimeout(deadline);
   }, [fieldLoaded, onUnavailable, pending]);
@@ -104,7 +112,9 @@ export function useGlassField(paused: boolean, viewportReady: boolean, deferStar
   const playbackControl = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const fieldRef = useCallback<RefCallback<HTMLDivElement>>((node) => {
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     return () => {
       // React detaches this ref before removing the focused field.
       restoreFocus.current = node.contains(node.ownerDocument.activeElement);
@@ -112,23 +122,32 @@ export function useGlassField(paused: boolean, viewportReady: boolean, deferStar
   }, []);
 
   useLayoutEffect(() => {
-    if (showField || !restoreFocus.current) return;
+    if (showField || !restoreFocus.current) {
+      return;
+    }
     restoreFocus.current = false;
     const control = playbackControl.current;
-    if (control && control.ownerDocument.activeElement === control.ownerDocument.body)
+    if (control && control.ownerDocument.activeElement === control.ownerDocument.body) {
       control.focus({ preventScroll: true });
+    }
   }, [showField]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      return;
+    }
     let current = true;
     const prepared = prepareField().catch(() => {
-      if (current) onUnavailable();
+      if (current) {
+        onUnavailable();
+      }
     });
     // Load the code while waiting for paint. GPU setup starts only on mount.
     const cancel = afterFirstPaint(() => {
       void prepared.then((module) => {
-        if (current && module) setField(() => module.default);
+        if (current && module) {
+          setField(() => module.default);
+        }
       });
     });
     return () => {
@@ -138,8 +157,12 @@ export function useGlassField(paused: boolean, viewportReady: boolean, deferStar
   }, [active, onUnavailable]);
 
   const prepare = () => {
-    if (reduce || failed) return;
-    if (deferStartup) setInterested(true);
+    if (reduce || failed) {
+      return;
+    }
+    if (deferStartup) {
+      setInterested(true);
+    }
     void prepareField().catch(() => {});
   };
   return {

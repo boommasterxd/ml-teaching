@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type SyntheticEvent } from 'react';
+import { type ContourSources, preloadContourPoster } from './contour-poster';
+import { type SyntheticEvent, useState } from 'react';
 import { Spinner } from '../ui/spinner';
-import { preloadContourPoster, type ContourSources } from './contour-poster';
 import StaticContourPoster from './StaticContourPoster';
 
 export default function GlassArtworkPlaceholder({
@@ -20,21 +20,29 @@ export default function GlassArtworkPlaceholder({
 }) {
   const [posterReady, setPosterReady] = useState(false);
   const showFallback = fallback || (shaderFirst && loading);
-  if (!showFallback && posterReady) setPosterReady(false);
+  if (!showFallback && posterReady) {
+    setPosterReady(false);
+  }
 
   function markPosterReady(event: SyntheticEvent<HTMLImageElement>) {
     const image = event.currentTarget;
-    if (image.naturalWidth <= 1) return;
+    if (image.naturalWidth <= 1) {
+      return;
+    }
     const source = image.currentSrc;
     void image.decode().then(
       () => {
-        if (image.isConnected && image.currentSrc === source) setPosterReady(true);
+        if (image.isConnected && image.currentSrc === source) {
+          setPosterReady(true);
+        }
       },
       () => {},
     );
   }
 
-  if (preloadMobile && !shaderFirst) preloadContourPoster(sources, 'mobile');
+  if (preloadMobile && !shaderFirst) {
+    preloadContourPoster(sources, 'mobile');
+  }
   return (
     <>
       <StaticContourPoster

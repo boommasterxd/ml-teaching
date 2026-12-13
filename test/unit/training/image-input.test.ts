@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { waitFor } from '@testing-library/react';
-import { processImageFiles } from '@/lib/image-upload';
 import { IMAGE_INPUT_LIMITS } from '@/lib/image-input-policy';
+import { processImageFiles } from '@/lib/image-upload';
+import { waitFor } from '@testing-library/react';
 
 const images: Array<{
   src: string;
@@ -31,7 +31,11 @@ async function loaded(index: number) {
   images[index].onload?.();
 }
 
+const createObjectURL = vi.fn((image: File) => `blob:${image.name}`);
+const revokeObjectURL = vi.fn();
 beforeEach(() => {
+  createObjectURL.mockClear();
+  revokeObjectURL.mockClear();
   images.length = 0;
   controllers.length = 0;
   vi.stubGlobal(
@@ -48,8 +52,8 @@ beforeEach(() => {
     },
   );
   vi.stubGlobal('URL', {
-    createObjectURL: vi.fn((file: File) => `blob:${file.name}`),
-    revokeObjectURL: vi.fn(),
+    createObjectURL,
+    revokeObjectURL,
   });
 });
 
@@ -72,8 +76,8 @@ it('waits for feature extraction before decoding the next image and releases eac
   await loaded(1);
   await processing;
   expect(onImage).toHaveBeenCalledTimes(2);
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:first.png');
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:second.png');
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:first.png');
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:second.png');
   expect(onError).not.toHaveBeenCalled();
 });
 
@@ -87,7 +91,7 @@ it('cancels pending decoding on navigation and does not process remaining files'
   await processing;
   expect(images).toHaveLength(1);
   expect(images[0].src).toBe('');
-  expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+  expect(revokeObjectURL).toHaveBeenCalledOnce();
   expect(onImage).not.toHaveBeenCalled();
   expect(onError).not.toHaveBeenCalled();
 });
@@ -103,7 +107,7 @@ it('rejects oversized headers, oversized files and disguised SVG before browser 
   const onError = vi.fn();
   await processImageFiles([oversized, huge, svg], onImage, onError, controller().signal);
   expect(images).toHaveLength(0);
-  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  expect(createObjectURL).not.toHaveBeenCalled();
   expect(onImage).not.toHaveBeenCalled();
   expect(onError).toHaveBeenCalledTimes(3);
   const recovered = processImageFiles([file()], onImage, onError, controller().signal);
@@ -127,5 +131,5 @@ it('bounds queued originals and removes cancelled batches before they allocate b
   await active;
   expect(images).toHaveLength(1);
   expect(onImage).toHaveBeenCalledOnce();
-  expect(URL.createObjectURL).toHaveBeenCalledOnce();
+  expect(createObjectURL).toHaveBeenCalledOnce();
 });

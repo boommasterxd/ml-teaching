@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
-import { pathToFileURL } from 'node:url';
 import { isDocumentationPath } from './docs-path.ts';
+import { pathToFileURL } from 'node:url';
 
 const revision = /^[a-f0-9]{40}$/;
 const qualityScripts = new Set([
@@ -71,11 +71,17 @@ function git(args: string[]) {
 function qualityManifest(before: string, after: string) {
   const previous: unknown = JSON.parse(before);
   const current: unknown = JSON.parse(after);
-  if (!isRecord(previous) || !isRecord(current)) return false;
+  if (!isRecord(previous) || !isRecord(current)) {
+    return false;
+  }
   const { scripts: oldScripts, ...oldFields } = previous;
   const { scripts: newScripts, ...newFields } = current;
-  if (!isDeepStrictEqual(oldFields, newFields)) return false;
-  if (!isRecord(oldScripts) || !isRecord(newScripts)) return false;
+  if (!isDeepStrictEqual(oldFields, newFields)) {
+    return false;
+  }
+  if (!isRecord(oldScripts) || !isRecord(newScripts)) {
+    return false;
+  }
   const names = new Set([...Object.keys(oldScripts), ...Object.keys(newScripts)]);
   return [...names].every(
     (name) =>
@@ -91,19 +97,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function classifyBuild(previous: string, current: string, readGit: ReadGit) {
-  if (!previous) return 'previous-revision-missing';
-  if (!current) return 'current-revision-missing';
-  if (!revision.test(previous) || !revision.test(current)) return 'invalid-revision';
+  if (!previous) {
+    return 'previous-revision-missing';
+  }
+  if (!current) {
+    return 'current-revision-missing';
+  }
+  if (!revision.test(previous) || !revision.test(current)) {
+    return 'invalid-revision';
+  }
 
   let failureReason = 'checkout-read-failed';
   try {
-    if (readGit(['rev-parse', 'HEAD']).trim() !== current) return 'checkout-mismatch';
+    if (readGit(['rev-parse', 'HEAD']).trim() !== current) {
+      return 'checkout-mismatch';
+    }
     failureReason = 'ancestry-check-failed';
     readGit(['merge-base', '--is-ancestor', previous, current]);
     failureReason = 'diff-read-failed';
     const output = readGit(['diff', '--name-only', '--no-renames', '-z', previous, current]);
-    if (!output) return 'empty-diff';
-    if (!output.endsWith('\0')) return 'invalid-diff';
+    if (!output) {
+      return 'empty-diff';
+    }
+    if (!output.endsWith('\0')) {
+      return 'invalid-diff';
+    }
 
     failureReason = 'manifest-check-failed';
     const paths = output.slice(0, -1).split('\0');

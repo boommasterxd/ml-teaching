@@ -1,12 +1,12 @@
-import { useId, type MouseEventHandler, type ReactNode, type Ref } from 'react';
-import { ArrowRight } from './icons/arrow-right';
-import { Plus } from './icons/plus';
-import { ML } from '../constants';
-import Button from './Button';
-import PageHeader from './PageHeader';
-import { Badge } from './ui/badge';
-import type { TrainingStep } from './training-panel-loading';
 import { Heading, Text } from './ui/typography';
+import { type MouseEventHandler, type ReactNode, type Ref, useId, useMemo } from 'react';
+import { ArrowRight } from './icons/arrow-right';
+import { Badge } from './ui/badge';
+import Button from './Button';
+import { ML } from '../constants';
+import PageHeader from './PageHeader';
+import { Plus } from './icons/plus';
+import type { TrainingStep } from './training-panel-loading';
 import { cn } from '@/lib/utils';
 
 interface CollectionContinueProps {
@@ -168,56 +168,66 @@ export function TrainingWorkspaceHeader({
   onSelect?: (step: TrainingStep) => void;
   onPrepare?: (step: TrainingStep) => void;
 }) {
+  const controls = useMemo(
+    () =>
+      trainingSteps.map(({ step, label }) => ({
+        step,
+        label,
+        select: () => onSelect?.(step),
+        prepare: () => onPrepare?.(step),
+      })),
+    [onSelect, onPrepare],
+  );
+  const pageHeaderRightSlot = useMemo(
+    () => (
+      <nav aria-label="Trainingsablauf" className="max-sm:@container/training-steps" inert={!ready}>
+        <ol className="flex flex-wrap justify-between gap-1 sm:justify-start">
+          {controls.map(({ step, label, select, prepare }, index) => (
+            <li key={step} className="sm:grow lg:grow-0">
+              <Button
+                id={`training-step-${step}`}
+                variant="ghost"
+                size="sm"
+                className="training-step transition-none hover:bg-transparent dark:hover:bg-transparent"
+                aria-current={step === currentStep ? 'step' : undefined}
+                disabled={step === 'training' ? !canTrain : step === 'prediction' && !canPredict}
+                onClick={select}
+                onPointerEnter={prepare}
+                onFocus={prepare}
+                onPointerDown={prepare}
+              >
+                <span className="training-step-content">
+                  <Badge
+                    variant={step === currentStep ? 'default' : 'secondary'}
+                    className="training-step-number p-0 tabular-nums max-sm:pt-px max-sm:leading-none"
+                    aria-hidden="true"
+                  >
+                    {index + 1}
+                  </Badge>
+                  {index === 0 ? (
+                    <>
+                      <span aria-hidden="true" className="sm:hidden">
+                        Bilder
+                      </span>
+                      <span className="sr-only sm:not-sr-only">{label}</span>
+                    </>
+                  ) : (
+                    label
+                  )}
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    ),
+    [ready, controls, currentStep, canTrain, canPredict],
+  );
   return (
     <PageHeader
       title="Dein Bildmodell"
       description="Benenne die Klassen nach den Motiven, zum Beispiel „Tasse“ und „Stift“."
-      rightSlot={
-        <nav
-          aria-label="Trainingsablauf"
-          className="max-sm:@container/training-steps"
-          inert={!ready}
-        >
-          <ol className="flex flex-wrap justify-between gap-1 sm:justify-start">
-            {trainingSteps.map(({ step, label }, index) => (
-              <li key={step} className="sm:grow lg:grow-0">
-                <Button
-                  id={`training-step-${step}`}
-                  variant="ghost"
-                  size="sm"
-                  className="training-step transition-none hover:bg-transparent dark:hover:bg-transparent"
-                  aria-current={step === currentStep ? 'step' : undefined}
-                  disabled={step === 'training' ? !canTrain : step === 'prediction' && !canPredict}
-                  onClick={() => onSelect?.(step)}
-                  onPointerEnter={() => onPrepare?.(step)}
-                  onFocus={() => onPrepare?.(step)}
-                  onPointerDown={() => onPrepare?.(step)}
-                >
-                  <span className="training-step-content">
-                    <Badge
-                      variant={step === currentStep ? 'default' : 'secondary'}
-                      className="training-step-number p-0 tabular-nums max-sm:pt-px max-sm:leading-none"
-                      aria-hidden="true"
-                    >
-                      {index + 1}
-                    </Badge>
-                    {index === 0 ? (
-                      <>
-                        <span aria-hidden="true" className="sm:hidden">
-                          Bilder
-                        </span>
-                        <span className="sr-only sm:not-sr-only">{label}</span>
-                      </>
-                    ) : (
-                      label
-                    )}
-                  </span>
-                </Button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      }
+      rightSlot={pageHeaderRightSlot}
     />
   );
 }

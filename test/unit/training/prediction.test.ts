@@ -1,12 +1,15 @@
+import type { Classifier, FeatureExtractor } from '@/types/ml-models';
+import { type Rank, Tensor, browser } from '@tensorflow/tfjs-core';
 import { act, renderHook } from '@testing-library/react';
-import { browser } from '@tensorflow/tfjs-core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PREDICTION } from '@/constants';
-import { usePredictionLoop } from '@/hooks/usePredictionLoop';
 import { retireModel } from '@/lib/ml-runtime';
-import type { Classifier, FeatureExtractor } from '@/types/ml-models';
+import { usePredictionLoop } from '@/hooks/usePredictionLoop';
 
-vi.mock('@tensorflow/tfjs-core', () => ({ browser: { fromPixels: vi.fn() } }));
+vi.mock('@tensorflow/tfjs-core', async (original) => ({
+  ...(await original<typeof import('@tensorflow/tfjs-core')>()),
+  browser: { fromPixels: vi.fn() },
+}));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -14,9 +17,11 @@ afterEach(() => {
 });
 
 function predictionModels(classify: Classifier['predictClass']) {
-  const features = { dispose: vi.fn() };
+  const features = Object.assign(new Tensor<Rank.R3>([1, 1, 3], 'float32', {}, 1), {
+    dispose: vi.fn(),
+  });
   const model = {
-    infer: vi.fn(() => features as never),
+    infer: vi.fn(() => features),
     dispose: vi.fn(),
   } satisfies FeatureExtractor;
   const classifier = {
@@ -35,16 +40,22 @@ it('discards an in-flight prediction after model replacement and releases the re
   vi.stubGlobal('requestAnimationFrame', requestFrame);
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    setTransform: vi.fn(),
-    drawImage: vi.fn(),
-  } as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    value: vi.fn(() => ({
+      setTransform: vi.fn(),
+      drawImage: vi.fn(),
+    })),
+  });
 
-  const oldPixels = { dispose: vi.fn() };
-  const newPixels = { dispose: vi.fn() };
-  vi.mocked(browser.fromPixels)
-    .mockReturnValueOnce(oldPixels as never)
-    .mockReturnValueOnce(newPixels as never);
+  const oldPixels = Object.assign(new Tensor<Rank.R3>([1, 1, 3], 'float32', {}, 1), {
+    dispose: vi.fn(),
+  });
+  const newPixels = Object.assign(new Tensor<Rank.R3>([1, 1, 3], 'float32', {}, 1), {
+    dispose: vi.fn(),
+  });
+  vi.mocked(browser.fromPixels).mockReturnValueOnce(oldPixels).mockReturnValueOnce(newPixels);
   const pending = Promise.withResolvers<Awaited<ReturnType<Classifier['predictClass']>>>();
   const old = predictionModels(() => pending.promise);
   const nextPrediction = { label: 'current', confidences: { current: 1 } };

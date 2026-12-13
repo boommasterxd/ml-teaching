@@ -1,11 +1,12 @@
 'use client';
 
 import type { ComponentProps, ReactElement } from 'react';
+import { DialogExitObserver, useDialogExitCallback } from '../dialog-state';
+import { DialogViewport, dialogScrim, dialogSurface, renderDialogSurface } from './dialog';
+import { Button } from './button';
 import { AlertDialog as Primitive } from '@animate-ui/react/primitives/base-ui/alert-dialog';
 import { cn } from '@/lib/utils';
-import { DialogExitObserver, useDialogExitCallback } from '../dialog-state';
-import { Button } from './button';
-import { dialogScrim, dialogSurface, DialogViewport, renderDialogSurface } from './dialog';
+import { useMemo } from 'react';
 
 // Base Nova Alert Dialog with the shared glass surface and Animate UI's portal lifecycle.
 export const AlertDialog = Primitive.Root;
@@ -48,7 +49,12 @@ export function AlertDialogCancel(props: Omit<Primitive.Close.Props, 'render'>) 
   return (
     <Primitive.Close
       data-slot="alert-dialog-cancel"
-      render={<Button variant="secondary" />}
+      render={useMemo(
+        () => (
+          <Button variant="secondary" />
+        ),
+        [],
+      )}
       {...props}
     />
   );

@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils';
+import { type VariantProps, cva } from 'class-variance-authority';
 import { AnimateIcon } from '@animate-ui/react/icons';
+import { cn } from '@/lib/utils';
 
 const alertVariants = cva('relative grid w-full border text-sm', {
   variants: {
@@ -33,10 +33,16 @@ const alertVariants = cva('relative grid w-full border text-sm', {
 });
 
 function Alert({
+  as: Surface = 'div',
   className,
+  ref,
   variant,
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
+}: React.HTMLAttributes<HTMLElement> &
+  VariantProps<typeof alertVariants> & {
+    as?: 'div' | 'fieldset';
+    ref?: React.RefCallback<HTMLElement>;
+  }) {
   return (
     <AnimateIcon
       animateOnHover
@@ -44,10 +50,11 @@ function Alert({
       asChild={variant === 'result'}
       className={variant === 'result' ? undefined : 'contents'}
     >
-      <div
+      <Surface
+        ref={ref}
         data-slot="alert"
         data-variant={variant}
-        role="alert"
+        role={Surface === 'fieldset' ? undefined : 'alert'}
         className={cn(alertVariants({ variant }), className)}
         {...props}
       />

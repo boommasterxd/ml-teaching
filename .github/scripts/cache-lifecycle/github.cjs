@@ -59,7 +59,9 @@ function parseJson(output, operation) {
 /** @param {string} endpoint */
 function hasWorkflowRunFilters(endpoint) {
   const separator = endpoint.indexOf("?");
-  if (separator === -1) return false;
+  if (separator === -1) {
+    return false;
+  }
   const query = new URLSearchParams(endpoint.slice(separator + 1));
   return workflowRunFilters.some((filter) => query.has(filter));
 }
@@ -67,29 +69,38 @@ function hasWorkflowRunFilters(endpoint) {
 /** @param {unknown} total @param {string} field @param {string} endpoint */
 function inventoryTotal(total, field, endpoint) {
   const count = Number(total);
-  if (!Number.isSafeInteger(total) || count < 0)
+  if (!Number.isSafeInteger(total) || count < 0) {
     throw new Error("GitHub list inventory failed (invalid total count)");
+  }
   // Filtered workflow-run searches can report only the first 1,000 matches.
-  if (field === "workflow_runs" && count >= 1000 && hasWorkflowRunFilters(endpoint))
+  if (field === "workflow_runs" && count >= 1000 && hasWorkflowRunFilters(endpoint)) {
     throw new Error("GitHub list inventory failed (workflow run search limit reached)");
+  }
   return count;
 }
 
 /** @param {unknown} pages @param {string} field @param {string} endpoint */
 function completeInventory(pages, field, endpoint) {
-  if (!Array.isArray(pages) || pages.length === 0 || pages.length > 50)
+  if (!Array.isArray(pages) || pages.length === 0 || pages.length > 50) {
     throw new Error("GitHub list inventory failed (invalid page count)");
+  }
   const total = inventoryTotal(object(pages[0]).total_count, field, endpoint);
   const ids = new Set();
   let countChanged = false;
   const rows = pages.flatMap((raw) => {
     const page = object(raw);
     const items = page[field];
-    if (!Array.isArray(items)) throw new Error("GitHub list inventory failed (invalid page)");
-    if (inventoryTotal(page.total_count, field, endpoint) !== total) countChanged = true;
+    if (!Array.isArray(items)) {
+      throw new Error("GitHub list inventory failed (invalid page)");
+    }
+    if (inventoryTotal(page.total_count, field, endpoint) !== total) {
+      countChanged = true;
+    }
     for (const item of items) {
       const id = identifier(object(item).id);
-      if (ids.has(id)) throw new Error("GitHub list inventory failed (duplicate ID)");
+      if (ids.has(id)) {
+        throw new Error("GitHub list inventory failed (duplicate ID)");
+      }
       ids.add(id);
     }
     return items;
@@ -110,16 +121,21 @@ function completeInventory(pages, field, endpoint) {
  * @returns {import('./types').Api}
  */
 function createGhApi(repository, runCommand = runGh, wait = waitForInventoryRetry) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error("Invalid repository");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error("Invalid repository");
+  }
   const base = `repos/${repository}/`;
   /** @type {Invoke} */
   const invoke = (operation, args) => {
     try {
       return runCommand(args);
     } catch (error) {
-      const code = /** @type {NodeJS.ErrnoException} */ (error)?.code;
+      const code =
+        error && typeof error === "object" && "code" in error && typeof error.code === "string"
+          ? error.code
+          : undefined;
       const reason = cliFailures.get(code ?? "") ?? "command failed";
-      throw new Error(`GitHub ${operation} failed (${reason})`);
+      throw new Error(`GitHub ${operation} failed (${reason})`, { cause: error });
     }
   };
   /** @param {Operation} operation @param {string} endpoint @param {string[]} flags */
@@ -150,7 +166,9 @@ function createGhApi(repository, runCommand = runGh, wait = waitForInventoryRetr
         try {
           return readPages();
         } catch (error) {
-          if (!(error instanceof InventoryCountDrift)) throw error;
+          if (!(error instanceof InventoryCountDrift)) {
+            throw error;
+          }
           wait(milliseconds);
         }
       }
@@ -194,9 +212,11 @@ function downloadReceipts(api, repository, origin, invoke) {
       `repos/${repository}/actions/runs/${identifier(runId)}/artifacts?per_page=100`,
       "artifacts",
     )
-    .map((item) => /** @type {Record<string, unknown>} */ (item))
+    .map(object)
     .filter((item) => item.name === name);
-  if (!artifacts.length) return [];
+  if (!artifacts.length) {
+    return [];
+  }
   if (
     artifacts.length !== 1 ||
     typeof artifacts[0].expired !== "boolean" ||
@@ -206,7 +226,9 @@ function downloadReceipts(api, repository, origin, invoke) {
   ) {
     throw new Error("Invalid or ambiguous producer receipt artifact");
   }
-  if (artifacts[0].expired) return [];
+  if (artifacts[0].expired) {
+    return [];
+  }
   if (!matchesReceiptOrigin(artifacts[0], origin)) {
     throw new Error("Untrusted producer receipt artifact origin");
   }
@@ -237,7 +259,9 @@ function downloadReceipts(api, repository, origin, invoke) {
     }
     const output = receiptStorage(() => fs.readFileSync(file, "utf8"), "receipt file unreadable");
     const value = parseJson(output, "download producer receipts");
-    if (!Array.isArray(value) || value.length > 20) throw new Error("Invalid producer receipts");
+    if (!Array.isArray(value) || value.length > 20) {
+      throw new Error("Invalid producer receipts");
+    }
     return value;
   } finally {
     receiptStorage(

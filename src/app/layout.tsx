@@ -1,15 +1,16 @@
+import '../index.css';
 import type { Metadata, Viewport } from 'next';
-import { PageTransition } from '@/components/animate-ui/components/page-transition';
+import { THEME_BOOTSTRAP_SCRIPT, supportedColorSchemes } from '@/lib/theme';
 import ErrorRecoveryTransitionStyles from '@/components/ErrorRecoveryTransitionStyles';
 import Footer from '@/components/Footer';
+import { PageTransition } from '@/components/animate-ui/components/page-transition';
 import SiteHeader from '@/components/SiteHeader';
+import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import ToastHost from '@/components/ToastHost';
 import TrainingEntryProvider from '@/components/training/TrainingEntryProvider';
-import { ThemeProvider } from '@/components/theme/ThemeProvider';
-import { supportedColorSchemes, THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme';
 import { geist } from '@/lib/fonts';
 import { siteConfig } from '@/lib/site';
-import '../index.css';
+const scriptDangerouslySetInnerHTML = { __html: THEME_BOOTSTRAP_SCRIPT } as const;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="de" suppressHydrationWarning>
       <head>
         <ErrorRecoveryTransitionStyles />
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+        <script dangerouslySetInnerHTML={scriptDangerouslySetInnerHTML} />
       </head>
       <body className={[geist.variable, 'app-body'].join(' ')}>
         <ThemeProvider>

@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useDeferredModule } from '@/hooks/use-deferred-module';
-import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import ErrorGlassFrame from './ErrorGlassFrame';
+import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { errorRingPosterImages } from './poster-assets';
+import { useDeferredModule } from '@/hooks/use-deferred-module';
+import { useEffect } from 'react';
 
 const loadErrorArtwork = createRetryableLoader(() => import('./ErrorGlassArtwork'));
 

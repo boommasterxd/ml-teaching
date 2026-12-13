@@ -10,7 +10,6 @@
     ".github/scripts",
     "next.config.mjs",
     "csp.config.mjs",
-    "eslint.config.mjs",
     "postcss.config.mjs",
     "playwright.config.ts",
     "vitest.config.ts"

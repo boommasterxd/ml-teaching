@@ -1,4 +1,4 @@
-import { nearestNeighbors, type ExampleSignal, type KnnPoint, type KnnPosition } from '@/lib/knn';
+import { type ExampleSignal, type KnnPoint, type KnnPosition, nearestNeighbors } from '@/lib/knn';
 
 export const KNN_MIN_NEIGHBORS = 1;
 export const KNN_MAX_NEIGHBORS = 10;
@@ -67,12 +67,14 @@ export function createKnnRound(random: () => number = Math.random): KnnRound {
     signal,
     ...shuffled([signal, signal, signal, other, other, other, other], random),
   ];
-  const labeled = RANKED_POSITIONS.map((point, index) => ({
-    ...transform(point),
-    signal: signals[index],
-  }));
-  const points = shuffled(labeled, random).map((point, index) => ({
-    ...point,
+  const labeled = RANKED_POSITIONS.map((point, index) => {
+    const { x, y } = transform(point);
+    return { x, y, signal: signals[index] };
+  });
+  const points = shuffled(labeled, random).map(({ x, y, signal: label }, index) => ({
+    x,
+    y,
+    signal: label,
     id: `point-${index + 1}`,
   }));
   return { points, ranked: nearestNeighbors(points, query, points.length), query, input: signal };

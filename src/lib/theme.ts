@@ -6,11 +6,14 @@ export type ResolvedTheme = Exclude<ThemeSelection, 'system'>;
 const themeColors = { light: '#faf9fa', dark: '#000000' } as const;
 
 export function parseTheme(value: unknown): ThemeSelection | null {
-  return THEME_SELECTIONS.includes(value as ThemeSelection) ? (value as ThemeSelection) : null;
+  return THEME_SELECTIONS.find((option) => option === value) ?? null;
 }
 
 export function resolveTheme(selection: ThemeSelection, systemDark: boolean): ResolvedTheme {
-  return selection === 'system' ? (systemDark ? 'dark' : 'light') : selection;
+  if (selection !== 'system') {
+    return selection;
+  }
+  return systemDark ? 'dark' : 'light';
 }
 
 export function systemPrefersDark(): boolean {
@@ -20,7 +23,9 @@ export function systemPrefersDark(): boolean {
 export function applyTheme(selection: ThemeSelection, resolved: ResolvedTheme): void {
   const root = document.documentElement;
   root.classList.toggle('dark', resolved === 'dark');
-  if (root.dataset.theme !== selection) root.dataset.theme = selection;
+  if (root.dataset.theme !== selection) {
+    root.dataset.theme = selection;
+  }
   const color = document.getElementById('site-theme-color');
   if (color && color.getAttribute('content') !== themeColors[resolved]) {
     color.setAttribute('content', themeColors[resolved]);
@@ -37,10 +42,15 @@ export function readRememberedTheme(): ThemeSelection | null {
 
 /** Only explicit preference handlers call this; default/system/storage events never write. */
 export function rememberTheme(selection: ThemeSelection | null): boolean {
-  if (selection !== null && parseTheme(selection) === null) return false;
+  if (selection !== null && parseTheme(selection) === null) {
+    return false;
+  }
   try {
-    if (selection) window.localStorage.setItem(THEME_STORAGE_KEY, selection);
-    else window.localStorage.removeItem(THEME_STORAGE_KEY);
+    if (selection) {
+      window.localStorage.setItem(THEME_STORAGE_KEY, selection);
+    } else {
+      window.localStorage.removeItem(THEME_STORAGE_KEY);
+    }
     return true;
   } catch {
     return false;

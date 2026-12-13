@@ -1,25 +1,26 @@
 'use client';
 
+import { Alert, AlertDescription } from '../components/ui/alert';
 import {
-  addTransitionType,
-  startTransition,
-  useLayoutEffect,
-  useRef,
-  useState,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
+  addTransitionType,
+  startTransition,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
 } from 'react';
-import { useTrainingWorkspace } from '../hooks/useTrainingWorkspace';
+import { type TrainingStep, useTrainingPanelLoading } from '../components/training-panel-loading';
+import { TrainingWorkspaceHeader, trainingSteps } from '@/components/TrainingCollectionFrame';
 import Button from '../components/Button';
-import { Alert, AlertDescription } from '../components/ui/alert';
 import { Spinner } from '../components/ui/spinner';
 import TrainingPanels from '../components/TrainingPanels';
-import { useTrainingPanelLoading, type TrainingStep } from '../components/training-panel-loading';
 import { useDeferredTrainingDialogs } from '../components/DeferredTrainingDialogs';
-import { useTrainingSession } from '@/components/training/TrainingEntryContext';
 import { useMotionPreference } from '@/components/ui/use-motion-preference';
-import { TrainingWorkspaceHeader, trainingSteps } from '@/components/TrainingCollectionFrame';
+import { useTrainingSession } from '@/components/training/TrainingEntryContext';
+import { useTrainingWorkspace } from '../hooks/useTrainingWorkspace';
 
 function useTrainingNavigation(
   canTrain: boolean,
@@ -34,21 +35,26 @@ function useTrainingNavigation(
   );
   const previous = useRef(selection);
   const moveFocus = useRef(true);
-  const current = !canTrain
-    ? 'images'
-    : selection === 'prediction' && !canPredict
-      ? 'training'
-      : selection;
-  if (selection !== current) setSelection(current);
+  const available = selection === 'prediction' && !canPredict ? 'training' : selection;
+  const current = canTrain ? available : 'images';
+  if (selection !== current) {
+    setSelection(current);
+  }
   useLayoutEffect(() => {
-    if (previous.current === current) return;
+    if (previous.current === current) {
+      return;
+    }
     previous.current = current;
     const shouldMoveFocus = moveFocus.current;
     moveFocus.current = true;
-    if (!shouldMoveFocus) return;
+    if (!shouldMoveFocus) {
+      return;
+    }
     const headingId = trainingSteps.find(({ step }) => step === current)?.id;
     const heading = headingId && document.getElementById(headingId);
-    if (!heading) return;
+    if (!heading) {
+      return;
+    }
     heading.focus({ preventScroll: true });
     heading.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   }, [current]);
@@ -59,7 +65,9 @@ function useTrainingNavigation(
     open(
       step,
       (focusOnCommit) => {
-        if (step !== current) moveFocus.current = focusOnCommit;
+        if (step !== current) {
+          moveFocus.current = focusOnCommit;
+        }
         setSelection(step);
       },
       reduce || from === to
@@ -72,7 +80,9 @@ function useTrainingNavigation(
     );
   };
   const onPrepare = (step: TrainingStep) => {
-    if (step !== 'images' && step !== current) prepare(step);
+    if (step !== 'images' && step !== current) {
+      prepare(step);
+    }
   };
   return { current, select, onPrepare, modules, prepared, status };
 }
@@ -84,13 +94,21 @@ function TrainingPanelFeedback({
   status: ReturnType<typeof useTrainingNavigation>['status'];
   retry: (step: TrainingStep) => void;
 }) {
-  if (!status) return null;
-  if (status.state === 'loading')
+  const buttonOnClick = useCallback(() => {
+    if (status) {
+      retry(status.step);
+    }
+  }, [retry, status]);
+  if (!status) {
+    return null;
+  }
+  if (status.state === 'loading') {
     return (
-      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+      <p aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground">
         <Spinner aria-hidden="true" /> Ansicht wird geladen …
       </p>
     );
+  }
   return (
     <Alert variant="destructive">
       <AlertDescription>
@@ -98,7 +116,7 @@ function TrainingPanelFeedback({
         {status.needsReload ? (
           <p>Lade die Seite neu. Dabei gehen deine Trainingsdaten verloren.</p>
         ) : (
-          <Button variant="outline" size="sm" onClick={() => retry(status.step)}>
+          <Button variant="outline" size="sm" onClick={buttonOnClick}>
             Erneut versuchen
           </Button>
         )}
@@ -128,13 +146,35 @@ export default function TrainingWorkspace({
   const focusedRequest = useRef(0);
   const { mainHeadingRef } = resources;
   useLayoutEffect(() => {
-    if (!ready || focusRequest === 0 || focusRequest === focusedRequest.current) return;
+    if (!ready || focusRequest === 0 || focusRequest === focusedRequest.current) {
+      return;
+    }
     const heading = mainHeadingRef.current;
-    if (!heading) return;
+    if (!heading) {
+      return;
+    }
     focusedRequest.current = focusRequest;
     heading.focus({ preventScroll: true });
   }, [ready, focusRequest, mainHeadingRef]);
 
+  const dialogsRemoveClass = useCallback<
+    NonNullable<React.ComponentProps<NonNullable<typeof Dialogs>>['removeClass']>
+  >(
+    (id) => {
+      cardActions.onUploadResult(id, null);
+      data.classes.removeClass(id);
+    },
+    [cardActions, data],
+  );
+  const dialogsClearClass = useCallback<
+    NonNullable<React.ComponentProps<NonNullable<typeof Dialogs>>['clearClass']>
+  >(
+    (id) => {
+      cardActions.onUploadResult(id, null);
+      data.classes.clearClass(id);
+    },
+    [cardActions, data],
+  );
   return (
     <>
       <TrainingWorkspaceHeader
@@ -148,10 +188,13 @@ export default function TrainingWorkspace({
       {notice}
       <TrainingPanelFeedback
         status={flow.status}
-        retry={(step) => {
-          document.getElementById(`training-step-${step}`)?.focus({ preventScroll: true });
-          flow.select(step);
-        }}
+        retry={useCallback(
+          (step) => {
+            document.getElementById(`training-step-${step}`)?.focus({ preventScroll: true });
+            flow.select(step);
+          },
+          [flow],
+        )}
       />
       <TrainingPanels
         workspace={workspace}
@@ -164,7 +207,7 @@ export default function TrainingWorkspace({
         onSelect={flow.select}
         onPrepare={flow.onPrepare}
       />
-      <span role="status" className="sr-only">
+      <span aria-live="polite" className="sr-only">
         {pendingDialog ? 'Dialog wird geladen.' : ''}
       </span>
       {Dialogs && (
@@ -173,14 +216,8 @@ export default function TrainingWorkspace({
           classes={data.classes.classes}
           closeModal={dialogs.closeModal}
           removeImage={data.classes.removeImage}
-          clearClass={(id) => {
-            cardActions.onUploadResult(id, null);
-            data.classes.clearClass(id);
-          }}
-          removeClass={(id) => {
-            cardActions.onUploadResult(id, null);
-            data.classes.removeClass(id);
-          }}
+          clearClass={dialogsClearClass}
+          removeClass={dialogsRemoveClass}
         />
       )}
     </>

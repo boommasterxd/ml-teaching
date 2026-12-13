@@ -1,7 +1,7 @@
 'use client';
 
+import { type Transition, useIsPresent } from 'motion/react';
 import type { ComponentProps } from 'react';
-import { useIsPresent, type Transition } from 'motion/react';
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { useTempoTransition } from '@animate-ui/react/utils/motion';
 

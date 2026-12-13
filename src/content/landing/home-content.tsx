@@ -1,12 +1,16 @@
-import AnimatedLink from '@/components/AnimatedLink';
-import { AlertTriangle } from '@/components/icons/alert-triangle';
-import { ArrowRight } from '@/components/icons/arrow-right';
-import ScrollReveal from '@/components/hero/ScrollReveal';
-import PurposeWaveform from '@/components/home/PurposeWaveform';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heading, Text } from '@/components/ui/typography';
+import { AlertTriangle } from '@/components/icons/alert-triangle';
+import AnimatedLink from '@/components/AnimatedLink';
+import { ArrowRight } from '@/components/icons/arrow-right';
+import PurposeWaveform from '@/components/home/PurposeWaveform';
+import ScrollReveal from '@/components/hero/ScrollReveal';
 import { learningPaths } from '@/lib/learning-paths';
+const animatedLinkNavigationIcon = {
+  content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
+  position: 'end',
+} as const;
 
 export function HomeIntroduction() {
   return (
@@ -210,10 +214,7 @@ export function HomeCallToAction() {
               href={learningPaths.hub}
               size="lg"
               className="home-cta-action mobile-action"
-              navigationIcon={{
-                content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
-                position: 'end',
-              }}
+              navigationIcon={animatedLinkNavigationIcon}
             >
               Zum Lernlabor
             </AnimatedLink>

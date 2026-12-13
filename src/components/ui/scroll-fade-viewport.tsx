@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef } from 'react';
-import { useScrollFade } from '@animate-ui/react/primitives/effects/scroll-fade';
 import { useRender } from '@base-ui/react/use-render';
+import { useScrollFade } from '@animate-ui/react/primitives/effects/scroll-fade';
 
 const edgeSize = 11;
 

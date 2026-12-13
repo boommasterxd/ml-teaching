@@ -1,5 +1,5 @@
-import type { FieldFrame } from './topography-renderer';
 import type { RenderRequest, RenderResponse } from './topography-renderer.worker';
+import type { FieldFrame } from './topography-renderer';
 import type { GlassShape } from './topography-gl';
 
 export function createTopographyWorker(
@@ -7,8 +7,9 @@ export function createTopographyWorker(
   shape: GlassShape,
   onUnavailable: () => void,
 ) {
-  if (typeof Worker !== 'function' || typeof canvas.transferControlToOffscreen !== 'function')
+  if (typeof Worker !== 'function' || typeof canvas.transferControlToOffscreen !== 'function') {
     return null;
+  }
 
   let worker: Worker | undefined;
   try {
@@ -28,7 +29,9 @@ export function createTopographyWorker(
   let failed = false;
   let queuedFrame: FieldFrame | undefined;
   function fail() {
-    if (failed) return;
+    if (failed) {
+      return;
+    }
     failed = true;
     onUnavailable();
   }
@@ -48,7 +51,9 @@ export function createTopographyWorker(
       return;
     }
     inFlight = false;
-    if (data.result === false) return fail();
+    if (data.result === false) {
+      return fail();
+    }
     painted ||= data.result === true;
     if (queuedFrame) {
       const frame = queuedFrame;
@@ -67,10 +72,15 @@ export function createTopographyWorker(
       return ready?.rippleCapacity ?? 0;
     },
     draw(frame: FieldFrame) {
-      if (failed) return false;
+      if (failed) {
+        return false;
+      }
       if (ready) {
-        if (inFlight) queuedFrame = frame;
-        else sendFrame(frame);
+        if (inFlight) {
+          queuedFrame = frame;
+        } else {
+          sendFrame(frame);
+        }
       }
       return painted ? true : ('pending' as const);
     },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, type RefObject } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useRef } from 'react';
 
 export { useDeferredModule as useMenuModule } from '@/hooks/use-deferred-module';
 
@@ -15,7 +15,9 @@ export function useMenuActivationFocus(trigger: RefObject<HTMLButtonElement | nu
   }
 
   function focusFirstHighlightedItem(item: HTMLElement | undefined) {
-    if (!focusOnOpen.current || !item) return;
+    if (!focusOnOpen.current || !item) {
+      return;
+    }
     focusOnOpen.current = false;
     // Focus the first native highlight once the deferred menu items exist.
     if (item.ownerDocument.activeElement === trigger.current) {
@@ -44,20 +46,30 @@ export function usePendingMenuDismissal({
   const dismiss = useEffectEvent(onDismiss);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      return;
+    }
 
     function escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
       event.preventDefault();
       dismiss();
-      if (restoreFocus) trigger.current?.focus({ preventScroll: true });
+      if (restoreFocus) {
+        trigger.current?.focus({ preventScroll: true });
+      }
     }
 
     function outside(event: Event) {
-      const target = event.target;
-      if (!(target instanceof Element) || area.current?.contains(target)) return;
+      const { target } = event;
+      if (!(target instanceof Element) || area.current?.contains(target)) {
+        return;
+      }
       // Base UI may focus the portal before the pending listeners are removed.
-      if (!target.closest(popupSelector)) dismiss();
+      if (!target.closest(popupSelector)) {
+        dismiss();
+      }
     }
 
     document.addEventListener('keydown', escape);

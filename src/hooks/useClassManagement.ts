@@ -4,28 +4,30 @@
  * Hook for managing the list of ML classification classes and their training images.
  * Provides CRUD operations for classes and exposes model invalidation on destructive changes.
  */
-import { useState, useCallback, useMemo } from 'react';
 import {
+  type Control,
+  type FieldError,
+  type Resolver,
   useController,
   useFieldArray,
   useForm,
   useWatch,
-  type Control,
-  type FieldError,
-  type Resolver,
 } from 'react-hook-form';
-import { toNestErrors } from '@hookform/resolvers';
-import { createInitialTrainingClasses } from '@/lib/training-class-defaults';
-import { createClassNameValidator, type TrainingClassNames } from '@/lib/training-class-names';
 import type { MLClass, MLImage } from '../types/ml';
+import { type TrainingClassNames, createClassNameValidator } from '@/lib/training-class-names';
+import { useCallback, useMemo, useState } from 'react';
 import { COLORS } from '../types/ml';
 import { ML } from '../constants';
+import { createInitialTrainingClasses } from '@/lib/training-class-defaults';
+import { toNestErrors } from '@hookform/resolvers';
 
 /** A collection with N names always leaves a free default number among the first N + 1. */
 function getNextClassNumber(classes: TrainingClassNames['names']): number {
   const names = new Set(classes.map(({ name }) => name.trim()));
   for (let number = 1; number <= classes.length; number += 1) {
-    if (!names.has(`Klasse ${number}`)) return number;
+    if (!names.has(`Klasse ${number}`)) {
+      return number;
+    }
   }
   return classes.length + 1;
 }
@@ -47,10 +49,16 @@ function appendClassImages(
   images: readonly MLImage[],
   expectedVersion?: number,
 ): ClassExamples[] {
-  if (!images.length) return classes;
+  if (!images.length) {
+    return classes;
+  }
   return classes.map((cls) => {
-    if (cls.id !== classId || cls.images.length >= ML.MAX_IMAGES_PER_CLASS) return cls;
-    if (expectedVersion !== undefined && (cls.captureVersion ?? 0) !== expectedVersion) return cls;
+    if (cls.id !== classId || cls.images.length >= ML.MAX_IMAGES_PER_CLASS) {
+      return cls;
+    }
+    if (expectedVersion !== undefined && (cls.captureVersion ?? 0) !== expectedVersion) {
+      return cls;
+    }
     const capacity = ML.MAX_IMAGES_PER_CLASS - cls.images.length;
     return { ...cls, images: [...cls.images, ...images.slice(0, capacity)] };
   });
@@ -61,7 +69,9 @@ function createNameResolver(
 ): Resolver<TrainingClassNames> {
   return (values, _context, options) => {
     const { parsed } = validate(values);
-    if (parsed.success) return { values: parsed.data, errors: {} };
+    if (parsed.success) {
+      return { values: parsed.data, errors: {} };
+    }
 
     const errors: Record<string, FieldError> = {};
     for (const issue of parsed.error.issues) {
@@ -118,7 +128,9 @@ function useClassNames(onWarning?: (message: string) => void) {
   const removeName = useCallback(
     (id: string) => {
       const index = getValues('names').findIndex(({ classId }) => classId === id);
-      if (index === -1) return false;
+      if (index === -1) {
+        return false;
+      }
       remove(index);
       validateNames();
       return true;
@@ -143,7 +155,9 @@ function useNamedClasses(examples: ClassExamples[], names: TrainingClassNames['n
     names: TrainingClassNames['names'];
     classes: MLClass[];
   }>();
-  if (snapshot?.examples === examples && snapshot.names === names) return snapshot.classes;
+  if (snapshot?.examples === examples && snapshot.names === names) {
+    return snapshot.classes;
+  }
 
   const namesById = new Map(names.map(({ classId, name }) => [classId, name]));
   const previousClasses = new Map(
@@ -170,14 +184,18 @@ export function useClassManagement(
 
   const addClass = useCallback(() => {
     const entry = addName();
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
     setExamples((prev) => [...prev, entry]);
     onInvalidate();
   }, [addName, onInvalidate]);
 
   const removeClass = useCallback(
     (id: string) => {
-      if (!removeName(id)) return;
+      if (!removeName(id)) {
+        return;
+      }
       setExamples((prev) => prev.filter((c) => c.id !== id));
       onInvalidate();
     },

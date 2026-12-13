@@ -1,14 +1,6 @@
 'use client';
 
-import { memo, useMemo, useState, type Ref } from 'react';
-import { motion } from 'motion/react';
-import { spring, useTempoTransition } from '@animate-ui/react/utils/motion';
-import { classColorClasses } from '@/lib/class-colors';
-import type { ProjectedExample, ProjectedPosition } from '@/lib/feature-projection';
-import { cn } from '@/lib/utils';
-import type { MLClass } from '@/types/ml';
-import { KnnQuery } from './network/KnnArtwork';
-import { getMarkerStyles, markerPath, type ClassMarker } from './prediction-class-markers';
+import { type ClassMarker, getMarkerStyles, markerPath } from './prediction-class-markers';
 import {
   PredictionLegend,
   PredictionPlot,
@@ -16,7 +8,16 @@ import {
   plotViewBox,
   plotWidth as width,
 } from './PredictionDiagram';
+import type { ProjectedExample, ProjectedPosition } from '@/lib/feature-projection';
+import { type Ref, memo, useMemo, useState } from 'react';
+import { spring, useTempoTransition } from '@animate-ui/react/utils/motion';
+import { KnnQuery } from './network/KnnArtwork';
+import type { MLClass } from '@/types/ml';
+import { classColorClasses } from '@/lib/class-colors';
+import { cn } from '@/lib/utils';
+import { motion } from 'motion/react';
 import { useMotionPreference } from './ui/use-motion-preference';
+const motionGTransition = { duration: 0 } as const;
 
 const padding = 12;
 
@@ -63,8 +64,11 @@ function getSeries(
   for (const { classId, x, y } of points) {
     const mapped = toPlot({ x, y }, scale);
     const group = byClass.get(classId);
-    if (group) group.push(mapped);
-    else byClass.set(classId, [mapped]);
+    if (group) {
+      group.push(mapped);
+    } else {
+      byClass.set(classId, [mapped]);
+    }
   }
   return markers.map(({ id, color, shape }) => ({
     id,
@@ -105,8 +109,8 @@ function CameraPoint({ x, y, outside }: CameraMarker) {
     <motion.g
       data-slot="prediction-live-point"
       initial={false}
-      animate={{ x, y }}
-      transition={reduce ? { duration: 0 } : move}
+      animate={useMemo(() => ({ x, y }), [x, y])}
+      transition={reduce ? motionGTransition : move}
     >
       <KnnQuery x={0} y={0} />
       {outside && <circle r="9" fill="none" className="stroke-primary" strokeDasharray="2 2" />}

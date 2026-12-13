@@ -1,6 +1,6 @@
-import { execFile } from 'node:child_process';
-import { readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
 import process from 'node:process';
 import { promisify } from 'node:util';
 
@@ -23,7 +23,9 @@ async function activeNpm(): Promise<Command> {
   const cli = process.env.npm_execpath;
   if (cli && isAbsolute(cli) && cli.endsWith('/bin/npm-cli.js')) {
     const metadata = JSON.parse(await readFile(resolve(cli, '../../package.json'), 'utf8'));
-    if (metadata.name === 'npm') return [process.execPath, cli];
+    if (metadata.name === 'npm') {
+      return [process.execPath, cli];
+    }
   }
   return ['npm'];
 }
@@ -33,21 +35,29 @@ async function exists(path: string) {
     await stat(path);
     return true;
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false;
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return false;
+    }
     throw error;
   }
 }
 
 /** Fail closed on engine syntax outside Lighthouse's supported minimum-version contract. */
 function assertNodeEngine(range: unknown, nodeVersion: string) {
-  const minimum = typeof range === 'string' && /^>=(\d+)\.(\d+)(?:\.(\d+))?$/.exec(range);
-  if (!minimum) throw new Error(`Unsupported Lighthouse Node engine range: ${String(range)}`);
+  const minimum =
+    typeof range === 'string' && /^>=(?<major>\d+)\.(?<minor>\d+)(?:\.(?<patch>\d+))?$/.exec(range);
+  if (!minimum) {
+    throw new Error(`Unsupported Lighthouse Node engine range: ${String(range)}`);
+  }
   const required = minimum.slice(1).map((part) => Number(part ?? 0));
   const actual = nodeVersion.split('.').map(Number);
   for (let index = 0; index < required.length; index++) {
-    if (actual[index] > required[index]) return;
-    if (actual[index] < required[index])
+    if (actual[index] > required[index]) {
+      return;
+    }
+    if (actual[index] < required[index]) {
       throw new Error(`Lighthouse requires Node ${range}; current runtime is ${nodeVersion}.`);
+    }
   }
 }
 
@@ -62,15 +72,17 @@ async function fallbackVersion(npm: Command, projectRoot: string, lockedFallback
   if (lockedFallback) {
     const lock = JSON.parse(await readFile(join(projectRoot, 'package-lock.json'), 'utf8'));
     const version: unknown = lock.packages?.['node_modules/lighthouse']?.version;
-    if (typeof version !== 'string' || !stableVersion.test(version))
+    if (typeof version !== 'string' || !stableVersion.test(version)) {
       throw new Error('The lockfile does not specify a stable Lighthouse version.');
+    }
     return version;
   }
   const version: unknown = JSON.parse(
     await run(npm, ['view', 'lighthouse@latest', 'version', '--json']),
   );
-  if (typeof version !== 'string' || !stableVersion.test(version))
+  if (typeof version !== 'string' || !stableVersion.test(version)) {
     throw new Error('The registry did not return a stable Lighthouse version.');
+  }
   return version;
 }
 
@@ -83,7 +95,9 @@ export async function resolveLighthouse({
 }: ResolveOptions = {}) {
   const npm = npmCommand ?? (await activeNpm());
   const globalRoot = await run(npm, ['root', '--global']);
-  if (!isAbsolute(globalRoot)) throw new Error('npm returned a nonabsolute global package root.');
+  if (!isAbsolute(globalRoot)) {
+    throw new Error('npm returned a nonabsolute global package root.');
+  }
   let packageRoot = join(globalRoot, 'lighthouse');
   let source = 'global';
   let expectedVersion: string | undefined;
@@ -91,14 +105,16 @@ export async function resolveLighthouse({
     expectedVersion = await fallbackVersion(npm, projectRoot, lockedFallback);
     source = 'local';
     packageRoot = join(projectRoot, 'node_modules/lighthouse');
-    if (!(await exists(packageRoot)))
+    if (!(await exists(packageRoot))) {
       throw new Error(
         `Lighthouse ${expectedVersion} is missing. Prepare an authorized local fallback first.`,
       );
+    }
   }
   const metadata = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
-  if (metadata.name !== 'lighthouse' || !stableVersion.test(metadata.version))
+  if (metadata.name !== 'lighthouse' || !stableVersion.test(metadata.version)) {
     throw new Error('Invalid Lighthouse package identity.');
+  }
   if (expectedVersion && metadata.version !== expectedVersion) {
     const origin = lockedFallback ? 'the lockfile version' : 'latest stable';
     throw new Error(
@@ -108,7 +124,8 @@ export async function resolveLighthouse({
   assertNodeEngine(metadata.engines?.node, nodeVersion);
   const cli = join(packageRoot, 'cli/index.js');
   const cliVersion = await run([process.execPath], [cli, '--version']);
-  if (cliVersion !== metadata.version)
+  if (cliVersion !== metadata.version) {
     throw new Error('Lighthouse package and CLI versions differ.');
+  }
   return { cli, version: cliVersion, source, nodeVersion };
 }

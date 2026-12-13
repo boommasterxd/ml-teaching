@@ -1,16 +1,17 @@
-import { memo, useId, useState, type ReactNode, type Ref } from 'react';
+import { type ClassMarker, getMarkerStyles, markerPath } from './prediction-class-markers';
+import { DropdownMenu, DropdownMenuTrigger } from './ui/dropdown-menu-trigger';
+import { type ReactNode, type Ref, memo, useCallback, useId, useState } from 'react';
+import { useMenuActivationFocus, useMenuModule, usePendingMenuDismissal } from './use-menu-module';
+import { Button } from './ui/button';
+import { ChevronDown } from './icons/chevron-down';
+import { DeferredMenuLoadError } from './DeferredMenuLoadError';
+import { Heading } from './ui/typography';
+import { KnnQuery } from './network/KnnArtwork';
+import type { MLClass } from '@/types/ml';
+import { Spinner } from './ui/spinner';
 import { classColorClasses } from '@/lib/class-colors';
 import { cn } from '@/lib/utils';
-import type { MLClass } from '@/types/ml';
-import { KnnQuery } from './network/KnnArtwork';
-import { DeferredMenuLoadError } from './DeferredMenuLoadError';
-import { ChevronDown } from './icons/chevron-down';
-import { getMarkerStyles, markerPath, type ClassMarker } from './prediction-class-markers';
-import { Button } from './ui/button';
-import { DropdownMenu, DropdownMenuTrigger } from './ui/dropdown-menu-trigger';
-import { Spinner } from './ui/spinner';
-import { Heading } from './ui/typography';
-import { useMenuActivationFocus, useMenuModule, usePendingMenuDismissal } from './use-menu-module';
+const dropdownMenuTriggerRender = <Button variant="outline" size="sm" />;
 
 export const plotWidth = 320;
 export const plotHeight = 168;
@@ -118,16 +119,21 @@ function PredictionClassFilter({
       <DropdownMenu
         modal={false}
         open={open}
-        onOpenChange={(next, { event }) => {
-          trackMenuActivation(next, event);
-          setOpen(next);
-          if (next) prepare();
-        }}
+        onOpenChange={useCallback(
+          (next, { event }) => {
+            trackMenuActivation(next, event);
+            setOpen(next);
+            if (next) {
+              prepare();
+            }
+          },
+          [trackMenuActivation, setOpen, prepare],
+        )}
         onItemHighlighted={focusFirstHighlightedItem}
       >
         <DropdownMenuTrigger
           ref={trigger}
-          render={<Button variant="outline" size="sm" />}
+          render={dropdownMenuTriggerRender}
           className="h-auto min-h-11 max-w-full whitespace-normal"
           aria-label={`Klassenfilter: ${summary}`}
           aria-busy={pending || undefined}
@@ -154,7 +160,7 @@ function PredictionClassFilter({
         )}
       </DropdownMenu>
       {pending && (
-        <span role="status" className="sr-only">
+        <span aria-live="polite" className="sr-only">
           Klassenfilter wird geladen.
         </span>
       )}
@@ -190,7 +196,6 @@ export const PredictionLegend = memo(function PredictionLegend({
   }
   return (
     <ul
-      role="list"
       aria-label="Legende"
       className="flex min-w-0 flex-wrap items-start justify-center gap-1 text-xs leading-4 text-muted-foreground sm:gap-x-2"
     >

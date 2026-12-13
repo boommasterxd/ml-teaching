@@ -1,8 +1,8 @@
-import { isAbsolute } from 'node:path';
-import { pathToFileURL, fileURLToPath } from 'node:url';
-import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHashCspAdapter } from './runtime/adapter.mjs';
+import { isAbsolute } from 'node:path';
 import options from '../csp.config.mjs';
+import process from 'node:process';
 
 // Compose the already installed provider adapter. Never import the CSP adapter into itself.
 const providerPath = process.env.CSP_PROVIDER_ADAPTER || process.env.NEXT_ADAPTER_PATH;

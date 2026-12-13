@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { TrainingResources } from '@/components/training/TrainingResourceHost';
-import { useDeferredModule } from './use-deferred-module';
 import { useAppError } from './useAppError';
 import { useConsentFlow } from './useConsentFlow';
+import { useDeferredModule } from './use-deferred-module';
 
 const initialResources: TrainingResources = {
   visible: true,
@@ -39,13 +39,17 @@ export function useTrainingEngine(active: boolean, canRestoreCamera: boolean) {
   const { module, failed, prepare } = useDeferredModule(loadResourceHost);
   const resourcesActive = active && consent.hasConsented;
   useEffect(() => {
-    if (resourcesActive) prepare();
+    if (resourcesActive) {
+      prepare();
+    }
   }, [resourcesActive, prepare]);
 
   const { saveCameraPermission, revokeCameraConsent } = consent;
   const cameraHasError = error?.category === 'camera';
   const onCameraReady = useCallback(() => {
-    if (cameraHasError) clearError();
+    if (cameraHasError) {
+      clearError();
+    }
     saveCameraPermission();
   }, [cameraHasError, clearError, saveCameraPermission]);
   const clearResources = useCallback(() => setResources(initialResources), []);
@@ -74,7 +78,9 @@ export function useTrainingEngine(active: boolean, canRestoreCamera: boolean) {
     },
     revokeCamera: () => {
       revokeCameraConsent();
-      if (cameraHasError) clearError();
+      if (cameraHasError) {
+        clearError();
+      }
     },
   };
 

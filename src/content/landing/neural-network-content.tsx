@@ -1,9 +1,4 @@
-import DeferredNetworkDemo from '@/components/hero/DeferredNetworkDemo';
-import ScrollReveal from '@/components/hero/ScrollReveal';
-import { EntryReveal } from '@/components/ui/entry-reveal';
-import { Brain } from '@/components/icons/brain';
-import { Users } from '@/components/icons/users';
-import { Card } from '@/components/ui/card';
+import { Heading, Text } from '@/components/ui/typography';
 import {
   Item,
   ItemContent,
@@ -12,7 +7,12 @@ import {
   ItemMedia,
   ItemTitle,
 } from '@/components/ui/item';
-import { Heading, Text } from '@/components/ui/typography';
+import { Brain } from '@/components/icons/brain';
+import { Card } from '@/components/ui/card';
+import DeferredNetworkDemo from '@/components/hero/DeferredNetworkDemo';
+import { EntryReveal } from '@/components/ui/entry-reveal';
+import ScrollReveal from '@/components/hero/ScrollReveal';
+import { Users } from '@/components/icons/users';
 
 const techniques = [
   {
@@ -108,7 +108,7 @@ export function ImageTechniqueSection() {
         <ItemGroup aria-label="Bausteine des Modells" className="landing-technique-items">
           {techniques.map(({ title, Icon, descriptions, source }, index) => (
             <ScrollReveal key={title} kind="reading" index={index} asChild>
-              <div role="listitem" className="landing-technique-item">
+              <li className="landing-technique-item">
                 <Item className="p-0">
                   <ItemContent className="gap-3">
                     <ItemTitle>
@@ -129,7 +129,7 @@ export function ImageTechniqueSection() {
                     </ItemDescription>
                   </ItemContent>
                 </Item>
-              </div>
+              </li>
             </ScrollReveal>
           ))}
         </ItemGroup>

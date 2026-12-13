@@ -1,9 +1,9 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { CAMERA, ML } from '../constants';
-import { IMAGE_INPUT_LIMITS } from '../lib/image-input-policy';
-import { processImageFiles } from '../lib/image-upload';
 import type { MLClass, MLImage } from '../types/ml';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { IMAGE_INPUT_LIMITS } from '../lib/image-input-policy';
 import type React from 'react';
+import { processImageFiles } from '../lib/image-upload';
 
 export interface CaptureTarget {
   signal: AbortSignal;
@@ -63,11 +63,45 @@ function cancelUpload(batch: UploadBatch | null) {
 }
 
 function endRecording(recording: CameraRecording | null) {
-  if (!recording) return;
+  if (!recording) {
+    return;
+  }
   clearInterval(recording.interval);
   recording.held?.controller.abort();
 }
 
+function canCaptureFrame(
+  current: CaptureState['current'],
+  video: HTMLVideoElement | null,
+  recording: CameraRecording,
+  stopRecording: () => void,
+): video is HTMLVideoElement {
+  const { held } = recording;
+  const stream = video?.srcObject;
+  if (current.actions.captureDisabled || (held?.stream && held.stream !== stream)) {
+    stopRecording();
+    return false;
+  }
+  if (current.cls.images.length + (held?.images.length ?? 0) >= ML.MAX_IMAGES_PER_CLASS) {
+    if (held) {
+      clearInterval(recording.interval);
+    } else {
+      stopRecording();
+    }
+    return false;
+  }
+  if (!video || !stream) {
+    return false;
+  }
+  if (held) {
+    // Keep the first attached stream, even while waiting for its first frame.
+    held.stream ??= stream;
+    if (video.readyState < video.HAVE_CURRENT_DATA) {
+      return false;
+    }
+  }
+  return true;
+}
 function useCameraCapture(latest: CaptureState, captureVersion: number) {
   const [recordingVersion, setRecordingVersion] = useState<number | null>(null);
   const isRecording = recordingVersion !== null && recordingVersion === captureVersion;
@@ -100,41 +134,36 @@ function useCameraCapture(latest: CaptureState, captureVersion: number) {
         actions.captureDisabled ||
         recordingRef.current ||
         cls.images.length >= ML.MAX_IMAGES_PER_CLASS
-      )
+      ) {
         return;
+      }
       const held: CameraRecording['held'] = hold
         ? { controller: new AbortController(), images: [], stream: null, version: captureVersion }
         : null;
       const target = held && {
         signal: held.controller.signal,
         receive: (image: MLImage) => {
-          if (!held.controller.signal.aborted) held.images.push(image);
+          if (!held.controller.signal.aborted) {
+            held.images.push(image);
+          }
         },
       };
       async function capture() {
-        const current = latest.current;
+        const { current } = latest;
         const video = videoRef.current;
-        const stream = video?.srcObject;
-        if (current.actions.captureDisabled || (held?.stream && held.stream !== stream)) {
-          stopRecording();
+        if (!canCaptureFrame(current, video, recording, stopRecording)) {
           return;
-        }
-        if (current.cls.images.length + (held?.images.length ?? 0) >= ML.MAX_IMAGES_PER_CLASS) {
-          if (held) clearInterval(recording.interval);
-          else stopRecording();
-          return;
-        }
-        if (!video || !stream) return;
-        if (held) {
-          // Keep the first attached stream, even while waiting for its first frame.
-          held.stream ??= stream;
-          if (video.readyState < video.HAVE_CURRENT_DATA) return;
         }
         try {
-          if (target) await current.actions.onAddExample(cls.id, video, target);
-          else await current.actions.onAddExample(cls.id, video);
+          if (target) {
+            await current.actions.onAddExample(cls.id, video, target);
+          } else {
+            await current.actions.onAddExample(cls.id, video);
+          }
         } catch {
-          if (recordingRef.current !== recording) return;
+          if (recordingRef.current !== recording) {
+            return;
+          }
           stopRecording();
           latest.current.actions.onError(
             'Das Kamerabild konnte nicht verarbeitet werden. Bitte starte die Aufnahme erneut.',
@@ -182,7 +211,9 @@ export function useClassCapture(cls: MLClass, actions: CaptureActions) {
         )
       : [];
     event.target.value = '';
-    if (!selectedCount || !latest.current.actions.onUploadStart()) return;
+    if (!selectedCount || !latest.current.actions.onUploadStart()) {
+      return;
+    }
     cancelUpload(uploadRef.current);
     const controller = new AbortController();
     const version = current.captureVersion ?? 0;
@@ -195,13 +226,19 @@ export function useClassCapture(cls: MLClass, actions: CaptureActions) {
       batchSkipped: selectedCount - files.length,
     };
     function reportFailure(message: string) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       report.total++;
-      if (report.details.length < uploadFailureDetailLimit) report.details.push(message);
+      if (report.details.length < uploadFailureDetailLimit) {
+        report.details.push(message);
+      }
     }
     let finished = false;
     const finish = () => {
-      if (finished) return;
+      if (finished) {
+        return;
+      }
       finished = true;
       latest.current.actions.onUploadEnd();
     };
@@ -212,11 +249,11 @@ export function useClassCapture(cls: MLClass, actions: CaptureActions) {
       reportFailure,
       controller.signal,
       () => {
-        const { cls } = latest.current;
+        const { cls: activeClass } = latest.current;
         return (
-          cls.id === current.id &&
-          (cls.captureVersion ?? 0) === version &&
-          cls.images.length < ML.MAX_IMAGES_PER_CLASS
+          activeClass.id === current.id &&
+          (activeClass.captureVersion ?? 0) === version &&
+          activeClass.images.length < ML.MAX_IMAGES_PER_CLASS
         );
       },
     )
@@ -229,11 +266,11 @@ export function useClassCapture(cls: MLClass, actions: CaptureActions) {
       .finally(() => {
         if (!controller.signal.aborted) {
           uploadRef.current = null;
-          const { cls, actions } = latest.current;
-          if ((cls.captureVersion ?? 0) === version) {
-            report.className = cls.name;
+          const { cls: activeClass, actions: activeActions } = latest.current;
+          if ((activeClass.captureVersion ?? 0) === version) {
+            report.className = activeClass.name;
             const hasIssues = report.total + report.capacitySkipped + report.batchSkipped > 0;
-            actions.onUploadResult(current.id, hasIssues ? report : null);
+            activeActions.onUploadResult(current.id, hasIssues ? report : null);
           }
           setUploadingVersion(null);
         }

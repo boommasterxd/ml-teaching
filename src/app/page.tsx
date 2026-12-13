@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
+import { siteConfig, sitePublisherName, webApplicationId, webSiteId } from '@/lib/site';
 import JsonLd from '@/components/JsonLd';
 import LandingPage from '@/screens/LandingPage';
-import { siteConfig, sitePublisherName, webApplicationId, webSiteId } from '@/lib/site';
+import type { Metadata } from 'next';
 
 export const dynamic = 'error';
 export const metadata: Metadata = {
@@ -24,40 +24,40 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+const publisherUrl = `${siteConfig.url}/impressum`;
+const publisherId = `${publisherUrl}#publisher`;
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': webSiteId,
+      name: siteConfig.name,
+      url: siteConfig.url,
+      inLanguage: siteConfig.language,
+      publisher: { '@id': publisherId },
+    },
+    {
+      '@type': 'WebApplication',
+      '@id': webApplicationId,
+      name: siteConfig.name,
+      url: siteConfig.url,
+      description: siteConfig.description,
+      applicationCategory: 'EducationalApplication',
+      browserRequirements: 'Webbrowser erforderlich',
+      inLanguage: siteConfig.language,
+      isAccessibleForFree: true,
+      isPartOf: { '@id': webSiteId },
+    },
+    {
+      '@type': 'Person',
+      '@id': publisherId,
+      name: sitePublisherName,
+      url: publisherUrl,
+    },
+  ],
+};
 export default function HomePage() {
-  const publisherUrl = `${siteConfig.url}/impressum`;
-  const publisherId = `${publisherUrl}#publisher`;
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'WebSite',
-        '@id': webSiteId,
-        name: siteConfig.name,
-        url: siteConfig.url,
-        inLanguage: siteConfig.language,
-        publisher: { '@id': publisherId },
-      },
-      {
-        '@type': 'WebApplication',
-        '@id': webApplicationId,
-        name: siteConfig.name,
-        url: siteConfig.url,
-        description: siteConfig.description,
-        applicationCategory: 'EducationalApplication',
-        browserRequirements: 'Webbrowser erforderlich',
-        inLanguage: siteConfig.language,
-        isAccessibleForFree: true,
-        isPartOf: { '@id': webSiteId },
-      },
-      {
-        '@type': 'Person',
-        '@id': publisherId,
-        name: sitePublisherName,
-        url: publisherUrl,
-      },
-    ],
-  };
   return (
     <>
       <JsonLd data={structuredData} />

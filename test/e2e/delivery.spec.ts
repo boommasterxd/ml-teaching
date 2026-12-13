@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse } from '@playwright/test';
+import { type APIResponse, expect, test } from '@playwright/test';
 import { learningPaths } from '../../src/lib/learning-paths';
 
 function expectStrictPolicy(response: APIResponse) {
@@ -46,12 +46,16 @@ test('native error documents keep strict CSP and /404 forbids storage', async ({
     { path: '/missing-delivery-test-page', status: 404, title: 'Seite nicht gefunden' },
     { path: '/500', status: 500, title: 'Diese Seite konnte nicht geladen werden' },
   ];
-  for (const { path, status, title } of errors) {
-    const response = await request.get(path, { maxRedirects: 0 });
-    expect(response.status(), path).toBe(status);
-    if (path === '/404') expect(response.headers()['cache-control']).toBe('no-store');
-    expect(response.headers()['content-type']).toContain('text/html');
-    expectStrictPolicy(response);
-    expect(await response.text()).toContain(title);
-  }
+  await Promise.all(
+    errors.map(async ({ path, status, title }) => {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(status);
+      if (path === '/404') {
+        expect(response.headers()['cache-control']).toBe('no-store');
+      }
+      expect(response.headers()['content-type']).toContain('text/html');
+      expectStrictPolicy(response);
+      expect(await response.text()).toContain(title);
+    }),
+  );
 });

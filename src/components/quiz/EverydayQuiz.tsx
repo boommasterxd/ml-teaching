@@ -1,20 +1,20 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import {
-  QUIZ_CORRECT_COUNT,
   INITIAL_QUIZ_ROUND,
-  createQuizRound,
+  QUIZ_CORRECT_COUNT,
   type QuizExample,
   type QuizId,
+  createQuizRound,
 } from '@/lib/recognition-quiz';
-import Button from '@/components/Button';
-import { RotateCcw } from '@/components/icons/rotate-ccw';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Badge } from '@/components/ui/badge';
+import Button from '@/components/Button';
 import { EntryReveal } from '@/components/ui/entry-reveal';
 import QuizChoice from './QuizChoice';
+import { RotateCcw } from '@/components/icons/rotate-ccw';
+import { createRetryableLoader } from '@/lib/create-retryable-loader';
 
 type Feedback = typeof import('./quiz-feedback');
 const prepareFeedback = createRetryableLoader(() => import('./quiz-feedback'));
@@ -24,7 +24,9 @@ function useQuizFeedback() {
   const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
   const prepare = () => {
-    if (feedback || inFlight.current) return;
+    if (feedback || inFlight.current) {
+      return;
+    }
     inFlight.current = true;
     setFailed(false);
     void prepareFeedback().then(
@@ -53,38 +55,44 @@ export default function EverydayQuiz() {
   const round = state.round ?? INITIAL_QUIZ_ROUND;
   const choices = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (state.round)
+    if (state.round) {
       choices.current?.querySelector<HTMLButtonElement>('button[data-quiz-choice]')?.focus();
+    }
   }, [state.round]);
   const correctCount = round.filter(
     (example) => example.correct && state.answers.includes(example.id),
   ).length;
-  const answer = (example: QuizExample) => {
-    prepare();
-    setState((current) => {
-      if (current.answers.includes(example.id)) return current;
-      const answers = [...current.answers, example.id];
-      const found = round.filter((item) => item.correct && answers.includes(item.id)).length;
-      const completed = example.correct && found === QUIZ_CORRECT_COUNT;
-      return {
-        ...current,
-        answers,
-        announcement:
-          example.title +
-          ': ' +
-          (example.correct ? 'Richtig! ' : 'Hier nicht. ') +
-          example.explanation +
-          (completed ? ' Alle drei gefunden.' : ''),
-      };
-    });
-  };
-  const reset = () => {
+  const answer = useCallback(
+    (example: QuizExample) => {
+      prepare();
+      setState((current) => {
+        if (current.answers.includes(example.id)) {
+          return current;
+        }
+        const answers = [...current.answers, example.id];
+        const found = round.filter((item) => item.correct && answers.includes(item.id)).length;
+        const completed = example.correct && found === QUIZ_CORRECT_COUNT;
+        return {
+          ...current,
+          answers,
+          announcement:
+            example.title +
+            ': ' +
+            (example.correct ? 'Richtig! ' : 'Hier nicht. ') +
+            example.explanation +
+            (completed ? ' Alle drei gefunden.' : ''),
+        };
+      });
+    },
+    [prepare, setState, round],
+  );
+  const reset = useCallback(() => {
     setState({
       round: createQuizRound(round),
       answers: [],
       announcement: 'Neue Runde. 0 von 3 gefunden.',
     });
-  };
+  }, [setState, round]);
   const QuizCompletion = feedback?.QuizCompletion;
 
   return (
@@ -130,9 +138,9 @@ export default function EverydayQuiz() {
           )}
         </AnimatePresence>
       </div>
-      <p role="status" aria-atomic="true" className="sr-only">
+      <output aria-live="polite" aria-atomic="true" className="sr-only">
         {state.announcement}
-      </p>
+      </output>
       <noscript>Aktiviere JavaScript, um deine Auswahl zu prüfen.</noscript>
     </div>
   );

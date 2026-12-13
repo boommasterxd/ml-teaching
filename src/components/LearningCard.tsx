@@ -1,6 +1,6 @@
+import { Card, CardDescription, CardHeader, CardTitle } from './ui/card';
 import type { ComponentType, ReactNode } from 'react';
 import { Badge } from './ui/badge';
-import { Card, CardDescription, CardHeader, CardTitle } from './ui/card';
 
 /** One standard Card composition keeps educational headings, icons and descriptions aligned. */
 export default function LearningCard({

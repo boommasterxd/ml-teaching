@@ -1,21 +1,27 @@
 'use client';
 
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
+import { ANIMATION, NETWORK_STAGES } from '@/constants';
+import { type ExampleSignal, KNN_EXAMPLES } from '@/lib/network-demo';
+import { KNN_RING_RADIUS, KnnPlot, KnnQuery } from './KnnArtwork';
 import {
   motionTokens,
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import { ANIMATION, NETWORK_STAGES } from '@/constants';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import type { KnnPosition } from '@/lib/knn';
-import { KNN_EXAMPLES, type ExampleSignal } from '@/lib/network-demo';
-import { KNN_RING_RADIUS, KnnPlot, KnnQuery } from './KnnArtwork';
+const effectAnimatepathLength = { pathLength: 1 } as const;
+const effectInitialpathLength = { pathLength: 0 } as const;
+const effectAnimate = { pathLength: 1 } as const;
+const effectInitial = { pathLength: 0 } as const;
 
 function connectionToRing(query: KnnPosition, point: KnnPosition) {
   const dx = point.x - query.x;
   const dy = point.y - query.y;
   const distance = Math.hypot(dx, dy);
-  if (distance <= KNN_RING_RADIUS) return undefined;
+  if (distance <= KNN_RING_RADIUS) {
+    return undefined;
+  }
 
   const inset = KNN_RING_RADIUS / distance;
   return `M${query.x} ${query.y}L${point.x - dx * inset} ${point.y - dy * inset}`;
@@ -44,8 +50,8 @@ export default function KnnEngine({
           <g key={`${sequence}-${point.id}`}>
             <Effect
               asChild
-              initial={reduce ? false : { pathLength: 0 }}
-              animate={{ pathLength: 1 }}
+              initial={reduce ? false : effectInitial}
+              animate={effectAnimate}
               transition={transition}
             >
               <path
@@ -56,8 +62,8 @@ export default function KnnEngine({
             </Effect>
             <Effect
               asChild
-              initial={reduce ? false : { pathLength: 0 }}
-              animate={{ pathLength: 1 }}
+              initial={reduce ? false : effectInitialpathLength}
+              animate={effectAnimatepathLength}
               transition={transition}
             >
               <circle

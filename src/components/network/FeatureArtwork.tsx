@@ -7,11 +7,16 @@ const FEATURE_LABELS = [
   ['Muster', 'Formen kombinieren'],
   ['Zahlen', 'Merkmalsvektor'],
 ] as const;
+function mapCells(rows: string[]) {
+  return rows.flatMap((row, y) =>
+    Array.from(row, (value, x) => ({ x: 6 + x * 8, y: 4 + y * 8, value })),
+  );
+}
 const EDGE_MAPS = {
-  dog: ['011110', '110011', '100001', '101101', '010010', '001100'],
-  cat: ['100001', '110011', '101101', '100001', '010010', '001100'],
+  dog: mapCells(['011110', '110011', '100001', '101101', '010010', '001100']),
+  cat: mapCells(['100001', '110011', '101101', '100001', '010010', '001100']),
 };
-const PATTERN_MAP = ['100001', '110011', '011110', '001100', '011110', '001100'];
+const PATTERN_MAP = mapCells(['100001', '110011', '011110', '001100', '011110', '001100']);
 const VECTOR = [0.8, 0.25, 0.65, 0.95, 0.3, 0.55];
 
 /** Conceptual feature maps, not measured MobileNet activations. */
@@ -26,12 +31,13 @@ export function FeatureLayer({
 }) {
   const color = signal ? 'var(--primary)' : 'var(--muted-foreground)';
   const rows = layer === 0 ? EDGE_MAPS[example] : PATTERN_MAP;
+  const activeOpacity = signal ? 1 : 0.45;
   return (
     <g transform={`translate(12 ${10 + layer * 64})`}>
       {layer === 2
         ? VECTOR.map((value, index) => (
             <rect
-              key={index}
+              key={value}
               x={5 + index * 8}
               y={46 - value * 36}
               width="5"
@@ -41,20 +47,18 @@ export function FeatureLayer({
               fillOpacity={signal ? 1 : 0.35}
             />
           ))
-        : rows.flatMap((row, y) =>
-            [...row].map((value, x) => (
-              <rect
-                key={`${x}-${y}`}
-                x={6 + x * 8}
-                y={4 + y * 8}
-                width="6"
-                height="6"
-                rx="1"
-                fill={color}
-                fillOpacity={value === '1' ? (signal ? 1 : 0.45) : 0.06}
-              />
-            )),
-          )}
+        : rows.map(({ value, x, y }) => (
+            <rect
+              key={`${x}-${y}`}
+              x={x}
+              y={y}
+              width="6"
+              height="6"
+              rx="1"
+              fill={color}
+              fillOpacity={value === '1' ? activeOpacity : 0.06}
+            />
+          ))}
     </g>
   );
 }

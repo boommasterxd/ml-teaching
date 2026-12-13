@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { expect, it } from 'vitest';
 import { createPlan, testGroups } from '../../../.github/scripts/plan-ci';
+import { expect, it } from 'vitest';
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { validateResults } from '../../../.github/scripts/validate-ci';
 
 const base = '1'.repeat(40);
@@ -89,7 +89,7 @@ it('includes paths renamed out of docs in an earlier PR commit', () => {
   writeFileSync(join(directory.path, 'docs/guide.md'), 'Initial guide.');
   git(['add', '.']);
   git(['commit', '-qm', 'Add guide']);
-  const base = git(['rev-parse', 'HEAD']);
+  const localBase = git(['rev-parse', 'HEAD']);
   git(['switch', '-qc', 'feature']);
   git(['mv', 'docs/guide.md', 'guide.md']);
   git(['commit', '-qm', 'Rename guide']);
@@ -97,11 +97,11 @@ it('includes paths renamed out of docs in an earlier PR commit', () => {
   writeFileSync(join(directory.path, 'docs/new.md'), 'New guide.');
   git(['add', '.']);
   git(['commit', '-qm', 'Add documentation']);
-  const head = git(['rev-parse', 'HEAD']);
+  const localHead = git(['rev-parse', 'HEAD']);
   git(['switch', '-q', 'main']);
   git(['merge', '-q', '--no-ff', 'feature', '-m', 'Simulated PR merge']);
-  const merge = git(['rev-parse', 'HEAD']);
-  expect(createPlan({ base, head, merge }, git)).toMatchObject({
+  const localMerge = git(['rev-parse', 'HEAD']);
+  expect(createPlan({ base: localBase, head: localHead, merge: localMerge }, git)).toMatchObject({
     reason: 'full',
     tests: [...testGroups],
   });

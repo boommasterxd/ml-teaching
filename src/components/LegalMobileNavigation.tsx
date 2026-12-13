@@ -1,16 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { LegalPage } from '@/content/site-navigation';
-import { createRetryableLoader } from '@/lib/create-retryable-loader';
-import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
-import { DeferredMenuLoadError } from './DeferredMenuLoadError';
-import { ChevronDown } from './icons/chevron-down';
 import { Alert, AlertDescription } from './ui/alert';
-import { Button } from './ui/button';
 import { DropdownMenu, DropdownMenuTrigger } from './ui/dropdown-menu-trigger';
-import { Spinner } from './ui/spinner';
+import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
+import { useCallback, useEffect, useState } from 'react';
 import { useMenuActivationFocus, useMenuModule, usePendingMenuDismissal } from './use-menu-module';
+import { Button } from './ui/button';
+import { ChevronDown } from './icons/chevron-down';
+import { DeferredMenuLoadError } from './DeferredMenuLoadError';
+import type { LegalPage } from '@/content/site-navigation';
+import { Spinner } from './ui/spinner';
+import { createRetryableLoader } from '@/lib/create-retryable-loader';
+const dropdownMenuTriggerRender = <Button variant="outline" />;
 
 const loadMenu = createRetryableLoader(async () => (await import('./LegalMobileMenu')).default);
 
@@ -23,8 +24,9 @@ function isSameTabPageChange(event: KeyboardEvent | MouseEvent) {
     event.shiftKey ||
     (event instanceof MouseEvent && event.button !== 0) ||
     !(event.target instanceof Element)
-  )
+  ) {
     return false;
+  }
 
   const link = event.target.closest<HTMLAnchorElement>('a[href]');
   return (
@@ -38,8 +40,9 @@ function isSameTabPageChange(event: KeyboardEvent | MouseEvent) {
 
 function transferMenuFocus(area: HTMLDivElement | null) {
   const focused = area?.ownerDocument.activeElement;
-  if (!(focused instanceof HTMLAnchorElement) || !focused.closest('[data-legal-mobile-menu]'))
+  if (!(focused instanceof HTMLAnchorElement) || !focused.closest('[data-legal-mobile-menu]')) {
     return;
+  }
   const desktopLinks = area
     ?.closest('.legal-sidebar')
     ?.querySelectorAll<HTMLAnchorElement>('.legal-navigation a[href]');
@@ -51,7 +54,9 @@ function transferMenuFocus(area: HTMLDivElement | null) {
 export default function LegalMobileNavigation({ selectedValue }: { selectedValue: LegalPage }) {
   const [openPage, setOpenPage] = useState<LegalPage | null>(null);
   const open = openPage === selectedValue;
-  if (openPage !== null && !open) setOpenPage(null);
+  if (openPage !== null && !open) {
+    setOpenPage(null);
+  }
 
   const { module: Menu, failed, prepare } = useMenuModule(loadMenu, loadMenu.getLoaded());
   const pending = open && !Menu && !failed;
@@ -61,9 +66,13 @@ export default function LegalMobileNavigation({ selectedValue }: { selectedValue
     onDismiss: () => setOpenPage(null),
   });
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     return subscribeToLargeViewport(() => {
-      if (!isLargeViewport()) return;
+      if (!isLargeViewport()) {
+        return;
+      }
       transferMenuFocus(area.current);
       setOpenPage(null);
     });
@@ -71,27 +80,35 @@ export default function LegalMobileNavigation({ selectedValue }: { selectedValue
 
   const { trackMenuActivation, focusFirstHighlightedItem } = useMenuActivationFocus(trigger);
 
+  const dropdownMenuOnOpenChange = useCallback<
+    NonNullable<React.ComponentProps<typeof DropdownMenu>['onOpenChange']>
+  >(
+    (next, details) => {
+      const { event, reason } = details;
+      if (!next && reason === 'item-press' && isSameTabPageChange(event)) {
+        // Keep the activated link available until the new page replaces this menu.
+        details.cancel();
+        return;
+      }
+      trackMenuActivation(next, event);
+      setOpenPage(next ? selectedValue : null);
+      if (next) {
+        prepare();
+      }
+    },
+    [trackMenuActivation, setOpenPage, selectedValue, prepare],
+  );
   return (
     <div ref={area} className="legal-mobile-navigation relative">
       <DropdownMenu
         modal={false}
         open={open}
-        onOpenChange={(next, details) => {
-          const { event, reason } = details;
-          if (!next && reason === 'item-press' && isSameTabPageChange(event)) {
-            // Keep the activated link available until the new page replaces this menu.
-            details.cancel();
-            return;
-          }
-          trackMenuActivation(next, event);
-          setOpenPage(next ? selectedValue : null);
-          if (next) prepare();
-        }}
+        onOpenChange={dropdownMenuOnOpenChange}
         onItemHighlighted={focusFirstHighlightedItem}
       >
         <DropdownMenuTrigger
           ref={trigger}
-          render={<Button variant="outline" />}
+          render={dropdownMenuTriggerRender}
           aria-busy={pending || undefined}
           onPointerEnter={prepare}
           onFocus={prepare}
@@ -102,7 +119,7 @@ export default function LegalMobileNavigation({ selectedValue }: { selectedValue
         </DropdownMenuTrigger>
         {Menu && <Menu selectedValue={selectedValue} />}
       </DropdownMenu>
-      <div className="absolute top-full right-0 z-30 mt-2 w-60" role="status">
+      <div className="absolute top-full right-0 z-30 mt-2 w-60" aria-live="polite">
         {pending && (
           <Alert role="presentation">
             <Spinner aria-hidden="true" />

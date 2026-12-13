@@ -26,13 +26,17 @@ export function nearestNeighbors<T extends KnnPosition>(
 
 export function countVotes(points: readonly KnnPoint[]) {
   const votes = { dog: 0, cat: 0 };
-  for (const point of points) votes[point.signal] += 1;
+  for (const point of points) {
+    votes[point.signal] += 1;
+  }
   return votes;
 }
 
 export function winningSignal(
   votes: Readonly<Record<ExampleSignal, number>>,
 ): ExampleSignal | null {
-  if (votes.dog === votes.cat) return null;
+  if (votes.dog === votes.cat) {
+    return null;
+  }
   return votes.dog > votes.cat ? 'dog' : 'cat';
 }

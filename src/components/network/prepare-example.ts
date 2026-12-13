@@ -1,4 +1,4 @@
-import { exampleImageProps, type ExampleSignal } from './examples';
+import { type ExampleSignal, exampleImageProps } from './examples';
 
 const prepared: Partial<Record<ExampleSignal, Promise<void>>> = {};
 
@@ -9,13 +9,18 @@ export function prepareExample(signal: ExampleSignal) {
     const props = exampleImageProps(signal);
     let settled = false;
     const finish = (error?: Error) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       clearTimeout(deadline);
       image.onload = null;
       image.onerror = null;
-      if (error) reject(error);
-      else resolve();
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
     };
     const deadline = setTimeout(() => {
       image.removeAttribute('srcset');

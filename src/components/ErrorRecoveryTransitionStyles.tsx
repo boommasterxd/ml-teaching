@@ -1,7 +1,7 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
 import { ERROR_RECOVERY_STYLES } from '@/lib/view-transition-styles';
+import { usePathname } from 'next/navigation';
 
 const allowMotion = '(prefers-reduced-motion: no-preference)';
 

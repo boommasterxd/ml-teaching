@@ -1,13 +1,13 @@
-import { execFile } from 'node:child_process';
+import { type Browser, chromium } from '@playwright/test';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import process from 'node:process';
-import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs, promisify } from 'node:util';
 import type { Result } from 'lighthouse/types/lh.js';
-import { chromium, type Browser } from '@playwright/test';
 import config from '../csp.config.mjs';
+import { execFile } from 'node:child_process';
+import process from 'node:process';
+import { resolve } from 'node:path';
 import { resolveLighthouse } from './lighthouse-runtime.ts';
+import { setTimeout as wait } from 'node:timers/promises';
 
 const execute = promisify(execFile);
 const origin = 'http://127.0.0.1:3100';
@@ -17,16 +17,21 @@ const profiles = ['mobile', 'desktop'] as const;
 type Profile = (typeof profiles)[number];
 type LighthouseRuntime = Awaited<ReturnType<typeof resolveLighthouse>>;
 
-async function readActivePort(path: string) {
+async function readActivePort(path: string, attempt = 0): Promise<string> {
   // The browser CDP session can open before Chromium publishes its TCP endpoint.
-  for (let attempt = 0; attempt < 80; attempt++) {
+  if (attempt < 80) {
     try {
       const data = await readFile(path, 'utf8');
-      if (data.trim()) return data;
+      if (data.trim()) {
+        return data;
+      }
     } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+        throw error;
+      }
     }
     await wait(25);
+    return readActivePort(path, attempt + 1);
   }
   throw new Error('The owned Chromium did not publish its CDP port.');
 }
@@ -37,13 +42,16 @@ async function debuggingPort(browser: Browser) {
   try {
     const command = await session.send('Browser.getBrowserCommandLine');
     const profile = command.arguments.find((argument) => argument.startsWith('--user-data-dir='));
-    if (!profile) throw new Error('The owned Chromium profile could not be identified.');
+    if (!profile) {
+      throw new Error('The owned Chromium profile could not be identified.');
+    }
     const activePort = await readActivePort(
       resolve(profile.slice('--user-data-dir='.length), 'DevToolsActivePort'),
     );
     const port = Number(activePort.split('\n')[0]);
-    if (!Number.isInteger(port) || port < 1 || port > 65535)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new Error('The owned Chromium did not expose a valid CDP port.');
+    }
     return port;
   } finally {
     await session.detach();
@@ -77,9 +85,23 @@ async function verifyDocument(url: URL, status: number) {
   }
 }
 
+function isReport(input: unknown): input is Result {
+  return (
+    input !== null &&
+    typeof input === 'object' &&
+    'audits' in input &&
+    'categories' in input &&
+    'configSettings' in input &&
+    'environment' in input &&
+    'fetchTime' in input &&
+    typeof input.fetchTime === 'string'
+  );
+}
 function verifyReport(report: Result, url: URL, profile: Profile, version: string) {
   const label = `${url.pathname} ${profile}`;
-  if (report.runtimeError) throw new Error(`${label}: ${report.runtimeError.message}`);
+  if (report.runtimeError) {
+    throw new Error(`${label}: ${report.runtimeError.message}`);
+  }
   if (
     report.gatherMode !== 'navigation' ||
     report.requestedUrl !== url.href ||
@@ -107,7 +129,9 @@ function lcpPhases(report: Result) {
 
 function longTasks(report: Result) {
   const details = report.audits['long-tasks']?.details;
-  if (details?.type !== 'table') return;
+  if (details?.type !== 'table') {
+    return;
+  }
   return details.items.slice(0, 5).map(({ url, duration }) => ({
     source: typeof url === 'string' && url.startsWith(`${origin}/`) ? new URL(url).pathname : null,
     durationMs: duration,
@@ -163,8 +187,9 @@ async function reportFailure(reportPath: string, label: string, error: unknown) 
   try {
     await unlink(reportPath);
   } catch (cleanupError) {
-    if (cleanupError instanceof Error && 'code' in cleanupError && cleanupError.code === 'ENOENT')
+    if (cleanupError instanceof Error && 'code' in cleanupError && cleanupError.code === 'ENOENT') {
       return;
+    }
     console.error(`${label}: Could not remove report at ${reportPath}.`, cleanupError);
   }
 }
@@ -191,7 +216,10 @@ async function auditProfile(
       ],
       { timeout: 120_000, maxBuffer: 24 * 1024 * 1024 },
     );
-    const report = JSON.parse(stdout) as Result;
+    const report: unknown = JSON.parse(stdout);
+    if (!isReport(report)) {
+      throw new Error('Invalid Lighthouse result');
+    }
     verifyReport(report, url, profile, runtime.version);
     await writeFile(reportPath, stdout);
     return reportScores(report, categories, profile, reportPath);
@@ -206,21 +234,21 @@ async function auditRoute(route: AuditRoute, options: AuditOptions) {
     await verifyDocument(route.url, route.status);
     await mkdir(route.directory, { recursive: true });
   } catch (error) {
-    for (const profile of profiles) {
-      await reportFailure(
-        resolve(route.directory, `${profile}.json`),
-        `${route.url.pathname} ${profile}`,
-        error,
-      );
-    }
+    await Promise.all(
+      profiles.map((profile) =>
+        reportFailure(
+          resolve(route.directory, `${profile}.json`),
+          `${route.url.pathname} ${profile}`,
+          error,
+        ),
+      ),
+    );
     return false;
   }
 
-  let passed = true;
-  for (const profile of profiles) {
-    if (!(await auditProfile(route, profile, options))) passed = false;
-  }
-  return passed;
+  const mobile = await auditProfile(route, 'mobile', options);
+  const desktop = await auditProfile(route, 'desktop', options);
+  return mobile && desktop;
 }
 
 async function main() {
@@ -240,10 +268,14 @@ async function main() {
   try {
     console.log('Chromium', browser.version());
     const port = await debuggingPort(browser);
-    if (!(await auditRoute(route, { runtime, port }))) process.exitCode = 1;
+    if (!(await auditRoute(route, { runtime, port }))) {
+      process.exitCode = 1;
+    }
   } finally {
     await browser.close();
   }
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  await main();
+}

@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
-import { Text, Heading } from '../ui/typography';
-import { Separator } from '../ui/separator';
 import { Empty, EmptyHeader } from '../ui/empty';
+import { type ExampleSignal, NETWORK_EXAMPLES } from './examples';
+import { Heading, Text } from '../ui/typography';
+import ExamplePhoto from './ExamplePhoto';
 import { FeatureArtwork } from './FeatureArtwork';
 import { KnnArtwork } from './KnnArtwork';
-import { NETWORK_EXAMPLES, type ExampleSignal } from './examples';
-import ExamplePhoto from './ExamplePhoto';
+import type { ReactNode } from 'react';
+import { Separator } from '../ui/separator';
 
 export const FLOW_PATHS = ['M10 50H110'];
 export const FLOW_HEAD_PATHS = ['M110 50L90 30', 'M110 50L90 70'];
@@ -86,10 +86,11 @@ interface SceneEffects {
   result?: ReactNode;
 }
 
+const staticEffects: SceneEffects = {};
 /** SSG and deferred playback share the same four ordered, explained stages. */
 export function NetworkScene({
   signal = null,
-  effects = {},
+  effects = staticEffects,
 }: {
   signal?: ExampleSignal | null;
   effects?: SceneEffects;

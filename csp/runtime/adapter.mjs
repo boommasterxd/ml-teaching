@@ -1,5 +1,3 @@
-import { readFile, rm, realpath } from 'node:fs/promises';
-import { join, relative } from 'node:path';
 import {
   artifactIdentity,
   buildDirectory,
@@ -11,6 +9,7 @@ import {
   verifyBuild,
   writeAtomic,
 } from './artifacts.mjs';
+import { assertCacheHeaders, browserCacheRoute, browserMaxAge } from './browser-cache.mjs';
 import {
   errorFallbackRegex,
   errorFallbackSource,
@@ -20,9 +19,11 @@ import {
   prepareOutputs,
   validateRoute,
 } from './outputs.mjs';
-import { policyFor } from './policy.mjs';
+import { join, relative } from 'node:path';
+import { readFile, realpath, rm } from 'node:fs/promises';
+import { inSequence } from './sequence.mjs';
 import { nativeErrorCopies } from './native-errors.mjs';
-import { assertCacheHeaders, browserCacheRoute, browserMaxAge } from './browser-cache.mjs';
+import { policyFor } from './policy.mjs';
 
 /** @param {import('./types.js').Options} options */
 function validateOptions(options) {
@@ -78,13 +79,17 @@ function assertNoPolicy(headers, pathname) {
 async function persistDocument(context, document, options, routingOwnsErrorPolicy = false) {
   assertNoPolicy(document.fallback?.initialHeaders ?? {}, document.pathname);
   const normalPage = !options.errorRoutes?.includes(document.pathname);
-  if (normalPage) assertCacheHeaders(document.fallback?.initialHeaders ?? {}, document.pathname);
+  if (normalPage) {
+    assertCacheHeaders(document.fallback?.initialHeaders ?? {}, document.pathname);
+  }
   const files = [document.filePath];
   if (document.fallback) {
     const metaFile = document.filePath.replace(/\.html$/u, '.meta');
     const meta = await readJson(context.distDir, metaFile);
     assertNoPolicy(meta.headers ?? {}, document.pathname);
-    if (normalPage) assertCacheHeaders(meta.headers ?? {}, document.pathname);
+    if (normalPage) {
+      assertCacheHeaders(meta.headers ?? {}, document.pathname);
+    }
     // Next appends prerender headers to the policy already set by native routing.
     if (options.providerAdapter || (!normalPage && !routingOwnsErrorPolicy)) {
       meta.headers = { ...meta.headers, 'content-security-policy': document.policy };
@@ -115,7 +120,9 @@ async function buildPolicies(context, options) {
   const buildId = (
     await readFile(await containedFile(context.distDir, join(context.distDir, 'BUILD_ID')), 'utf8')
   ).trim();
-  if (buildId !== context.buildId) throw new Error('Adapter build ID differs from native output');
+  if (buildId !== context.buildId) {
+    throw new Error('Adapter build ID differs from native output');
+  }
   const { documents, assetIdentities } = await prepareOutputs(context, options);
   const errorCopies = await nativeErrorCopies(context, documents);
   assertNoProxy(context, documents);
@@ -130,18 +137,19 @@ async function buildPolicies(context, options) {
       )
     : undefined;
   const nativeFile = await persistNativeHeaders(context, documents, fallbackPolicy, options);
-  if (fallbackPolicy)
+  if (fallbackPolicy) {
     context.routing.beforeMiddleware.unshift({
       source: errorFallbackSource,
       sourceRegex: errorFallbackRegex,
       headers: { 'Content-Security-Policy': fallbackPolicy },
     });
+  }
   const files = [
     nativeFile,
     join(context.distDir, 'prerender-manifest.json'),
     join(context.distDir, 'server/middleware-manifest.json'),
   ];
-  for (const document of documents) {
+  await inSequence(documents, async (document) => {
     const cacheRoute = browserCacheRoute(document, options);
     if (cacheRoute) {
       for (const route of context.routing.beforeMiddleware) {
@@ -156,11 +164,13 @@ async function buildPolicies(context, options) {
       sourceRegex: outputPattern(document),
       headers: { 'Content-Security-Policy': document.policy },
     });
-    if (cacheRoute) context.routing.beforeMiddleware.push(cacheRoute);
-  }
-  for (const copy of errorCopies) {
+    if (cacheRoute) {
+      context.routing.beforeMiddleware.push(cacheRoute);
+    }
+  });
+  await inSequence(errorCopies, async (copy) => {
     files.push(...(await persistDocument(context, copy, options, Boolean(fallbackPolicy))));
-  }
+  });
   const identities = [
     ...assetIdentities,
     ...(await Promise.all(
@@ -191,15 +201,20 @@ export function createHashCspAdapter(options) {
     async modifyConfig(config, context) {
       const wrapperPath = config.adapterPath;
       const modified = (await options.providerAdapter?.modifyConfig?.(config, context)) ?? config;
-      if (modified.adapterPath !== wrapperPath)
+      if (modified.adapterPath !== wrapperPath) {
         throw new Error('Provider adapter replaced or removed the hash CSP adapterPath');
-      if (context.phase === 'phase-development-server') return modified;
+      }
+      if (context.phase === 'phase-development-server') {
+        return modified;
+      }
       assertOutputMode(modified);
       const root = await buildDirectory(context.projectDir, modified.distDir);
-      if (context.phase === 'phase-production-build')
+      if (context.phase === 'phase-production-build') {
         await rm(join(root, manifestName), { force: true });
-      if (context.phase === 'phase-production-server')
+      }
+      if (context.phase === 'phase-production-server') {
         await verifyBuild(root, context.nextVersion, options);
+      }
       return modified;
     },
     /** @param {import('./types.js').BuildContext} context */
@@ -208,19 +223,21 @@ export function createHashCspAdapter(options) {
         context.projectDir,
         relative(context.projectDir, context.distDir),
       );
-      if ((await realpath(root)) !== (await realpath(context.distDir)))
+      if ((await realpath(root)) !== (await realpath(context.distDir))) {
         throw new Error('Build directory mismatch');
+      }
       const marker = join(root, manifestName);
       await rm(marker, { force: true });
       try {
         const manifest = await buildPolicies(context, options);
         await options.providerAdapter?.onBuildComplete(context);
         // Providers may package assets but must not change the authorized native document bytes.
-        for (const [file, expected] of Object.entries(manifest.files)) {
+        await inSequence(Object.entries(manifest.files), async ([file, expected]) => {
           const identity = await artifactIdentity(root, join(root, file));
-          if (identity.hash !== expected)
+          if (identity.hash !== expected) {
             throw new Error(`Provider changed authorized output: ${file}`);
-        }
+          }
+        });
         await writeAtomic(marker, JSON.stringify(manifest, null, 2));
       } catch (error) {
         await rm(marker, { force: true });

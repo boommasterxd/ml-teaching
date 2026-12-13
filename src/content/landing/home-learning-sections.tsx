@@ -1,8 +1,3 @@
-import LearningPracticeAction from '@/components/LearningPracticeAction';
-import ScrollReveal from '@/components/hero/ScrollReveal';
-import { DeferredHomePreviews, HomePreview } from '@/components/home/DeferredHomePreviews';
-import { RewardBoard, rewardPreviewDescription } from '@/components/home/RewardBoard';
-import { InputPreviewStill } from '@/components/home/SignalArtwork';
 import {
   Card,
   CardContent,
@@ -11,7 +6,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { DeferredHomePreviews, HomePreview } from '@/components/home/DeferredHomePreviews';
 import { Heading, Text } from '@/components/ui/typography';
+import { RewardBoard, rewardPreviewDescription } from '@/components/home/RewardBoard';
+import { InputPreviewStill } from '@/components/home/SignalArtwork';
+import LearningPracticeAction from '@/components/LearningPracticeAction';
+import ScrollReveal from '@/components/hero/ScrollReveal';
 import { learningAreas } from '@/content/learning-areas';
 import { rewardPreviewId } from '@/lib/learning-paths';
 

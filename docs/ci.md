@@ -164,7 +164,7 @@ retain the same file, function, complexity and duplication gates.
 
 ## Local interfaces and limits
 
-`npm run ci:quality` runs formatting, ESLint, Next.js route type generation and
+`npm run ci:quality` runs formatting, type-aware Oxlint, Next.js route type generation and
 TypeScript, source boundaries, file limits, Knip, duplication and the production
 dependency audit. `npm run ci` also runs the full unit suite. These checks remain
 available individually in `package.json`. The production audit blocks high/critical production vulnerabilities
@@ -181,12 +181,12 @@ cyclomatic complexity 20, cognitive complexity 25, six parameters and nesting de
 four. Declarative callbacks passed directly to an imported Vitest `describe` are
 exempt from function length only: their size groups separate test cases. Individual
 test callbacks, nested helpers and lifecycle hooks retain the same limits. The
-wrapper delegates the installed ESLint core rule and fails closed if that rule's
-listener interface changes; fixtures protect the narrow exception.
+local Oxlint rule counts token-bearing lines and checks the lexical binding of
+the suite import. Fixtures cover aliases, shadowing and nested callbacks.
 
 Duplication covers application source, tests, own tooling and declared root
 configurations; it may not exceed 5% with a minimum matching token length of 50. Inline
-ESLint configuration cannot suppress the architecture rules.
+lint configuration cannot suppress the architecture rules.
 
 Own CI, boundary, quality and Lighthouse scripts are TypeScript, included in the
 strict application typecheck and executed with Node.js 26's native type stripping.

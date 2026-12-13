@@ -1,27 +1,29 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { useLinkStatus } from 'next/link';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
 import { AnimatePresence } from 'motion/react';
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
-import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
 import { Spinner } from './ui/spinner';
+import { createPortal } from 'react-dom';
+import { useLinkStatus } from 'next/link';
 import { useMotionPreference } from './ui/use-motion-preference';
+const effectTransition = { duration: 0 } as const;
+const effectAnimate = { width: '1.5rem', opacity: 1 } as const;
 
 export type LinkIcon = { content: ReactNode; position: 'start' | 'end' };
 
 function SpinnerBeforeLabel() {
   const { reduce } = useMotionPreference();
   const fade = useTempoTransition(motionTokens.transition.fade);
-  const hidden = { width: 0, opacity: 0 };
+  const hidden = useMemo(() => ({ width: 0, opacity: 0 }), []);
   return (
     <Effect
       asChild
       initial={reduce ? false : hidden}
-      animate={{ width: '1.5rem', opacity: 1 }}
+      animate={effectAnimate}
       exit={hidden}
-      transition={reduce ? { duration: 0 } : fade}
+      transition={reduce ? effectTransition : fade}
     >
       <span
         data-icon="inline-start"
@@ -48,9 +50,13 @@ export function LinkNavigationContent({
   const linkStatus = useLinkStatus();
   const pending = !trainingPending && (linkStatus.pending || documentPending);
   const [delayed, setDelayed] = useState(false);
-  if (!pending && delayed) setDelayed(false);
+  if (!pending && delayed) {
+    setDelayed(false);
+  }
   useEffect(() => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const timer = window.setTimeout(() => setDelayed(true), 100);
     return () => window.clearTimeout(timer);
   }, [pending]);
@@ -59,12 +65,12 @@ export function LinkNavigationContent({
   const announcement =
     pending &&
     createPortal(
-      <span role="status" className="sr-only">
+      <span aria-live="polite" className="sr-only">
         {loading && 'Seite wird geladen …'}
       </span>,
       document.body,
     );
-  if (!icon)
+  if (!icon) {
     return (
       <span className="min-w-0">
         <AnimatePresence>{loading && <SpinnerBeforeLabel key="spinner" />}</AnimatePresence>
@@ -72,6 +78,7 @@ export function LinkNavigationContent({
         {announcement}
       </span>
     );
+  }
 
   const indicator = (
     <span

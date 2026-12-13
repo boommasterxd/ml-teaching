@@ -1,7 +1,9 @@
-import { Html, Head, Main, NextScript } from 'next/document';
-import { ErrorRecoveryStyle } from '@/components/ErrorRecoveryTransitionStyles';
+import { Head, Html, Main, NextScript } from 'next/document';
+import { THEME_BOOTSTRAP_SCRIPT, supportedColorSchemes } from '@/lib/theme';
 import { ERROR_RECOVERY_SPECULATION_RULES } from '@/lib/error-recovery-speculation';
-import { supportedColorSchemes, THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme';
+import { ErrorRecoveryStyle } from '@/components/ErrorRecoveryTransitionStyles';
+const scriptDangerouslySetInnerHTML__html = { __html: ERROR_RECOVERY_SPECULATION_RULES } as const;
+const scriptDangerouslySetInnerHTML = { __html: THEME_BOOTSTRAP_SCRIPT } as const;
 
 export default function ErrorDocument() {
   return (
@@ -11,11 +13,11 @@ export default function ErrorDocument() {
         <ErrorRecoveryStyle enabled />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+        <script dangerouslySetInnerHTML={scriptDangerouslySetInnerHTML} />
         <script
           id="error-recovery-speculation"
           type="speculationrules"
-          dangerouslySetInnerHTML={{ __html: ERROR_RECOVERY_SPECULATION_RULES }}
+          dangerouslySetInnerHTML={scriptDangerouslySetInnerHTML__html}
         />
       </Head>
       <body>

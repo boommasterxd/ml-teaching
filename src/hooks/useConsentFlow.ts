@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
 import {
+  type RememberedTrainingConsent,
   TRAINING_CONSENT_DURATION,
   writeRememberedTrainingConsent,
-  type RememberedTrainingConsent,
 } from '@/lib/training-consent-storage';
+import { useCallback, useState } from 'react';
 
 type CameraDecision = 'pending' | 'granted' | 'declined';
 
@@ -28,7 +28,9 @@ export function useConsentFlow() {
   const { accepted, camera, expiresAt, restored, cameraWork } = state;
   const grantConsent = useCallback((remember = false) => {
     const expiry = Date.now() + TRAINING_CONSENT_DURATION;
-    if (remember) writeRememberedTrainingConsent(expiry, 'pending');
+    if (remember) {
+      writeRememberedTrainingConsent(expiry, 'pending');
+    }
     setState({
       ...initialConsent,
       accepted: true,
@@ -59,12 +61,15 @@ export function useConsentFlow() {
     );
   }, []);
   const saveCameraPermission = useCallback(() => {
-    if (expiresAt !== null && camera === 'granted' && cameraWork?.signal.aborted === false)
+    if (expiresAt !== null && camera === 'granted' && cameraWork?.signal.aborted === false) {
       writeRememberedTrainingConsent(expiresAt, 'allowed', true);
+    }
   }, [camera, cameraWork, expiresAt]);
   const declineCameraConsent = useCallback(() => {
     cameraWork?.abort();
-    if (expiresAt !== null) writeRememberedTrainingConsent(expiresAt, 'declined', true);
+    if (expiresAt !== null) {
+      writeRememberedTrainingConsent(expiresAt, 'declined', true);
+    }
     setState((previous) => ({
       ...previous,
       camera: 'declined',

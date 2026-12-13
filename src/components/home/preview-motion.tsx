@@ -1,17 +1,22 @@
 'use client';
 
-import { useCallback, useState } from 'react';
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
+import { type Goal, RewardGoalMarker, cellRadius, cellSize, cells, routes } from './RewardBoard';
 import {
   motionTokens,
   scaleTransition,
   useMotionTokens,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
+import { useCallback, useState } from 'react';
 import { CheckCircle2 } from '../icons/check-circle2';
-import { RewardGoalMarker, routes, cells, cellSize, cellRadius, type Goal } from './RewardBoard';
-import RewardPath from './RewardPath';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { PreviewHighlight } from './PreviewHighlight';
+import RewardPath from './RewardPath';
+const effectAnimatepathLength = { pathLength: 1 } as const;
+const effectInitialpathLength = { pathLength: 0 } as const;
+const effectExit = {} as const;
+const effectAnimate = { pathLength: 1 } as const;
+const effectInitial = { pathLength: 0 } as const;
 
 export const signalPreviewFade = { duration: 0.45, ease: motionTokens.ease.color };
 export const rewardPreviewFade = { ...motionTokens.transition.fade, duration: 0.65 };
@@ -35,8 +40,8 @@ export function SignalHighlight({ connectors }: { connectors: readonly string[] 
         <Effect
           key={x}
           asChild
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
+          initial={effectInitial}
+          animate={effectAnimate}
           transition={scaleTransition({ duration: 0.52, ease, delay: index * stageSpacing }, tempo)}
         >
           <rect x={x} y="63" width={width} height="142" rx="20" />
@@ -46,8 +51,8 @@ export function SignalHighlight({ connectors }: { connectors: readonly string[] 
         <Effect
           key={d}
           asChild
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
+          initial={effectInitialpathLength}
+          animate={effectAnimatepathLength}
           transition={scaleTransition(
             { duration: 0.32, ease, delay: index * stageSpacing + 0.28 },
             tempo,
@@ -72,7 +77,7 @@ export function RewardPreviewTurn({ goal }: { goal: Goal }) {
       <RewardPath goal={goal} onArrival={onArrival} />
       {arrived && (
         <g transform={`translate(${x} ${y})`} className="reward-experiment-arrival">
-          <Effect asChild fade exit={{}} transition={fade}>
+          <Effect asChild fade exit={effectExit} transition={fade}>
             <g color="var(--success-on-scrim)">
               <rect
                 width={cellSize}

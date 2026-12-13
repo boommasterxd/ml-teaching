@@ -18,15 +18,21 @@ export function prepareTrainingDialogs() {
 export function useDeferredTrainingDialogs(modal: ModalState, closeModal: () => void) {
   const [Dialogs, setDialogs] = useState<DialogsComponent>();
   const prepared = loadTrainingDialogs.getLoaded();
-  if (!Dialogs && modal.type !== 'none' && prepared) setDialogs(() => prepared);
+  if (!Dialogs && modal.type !== 'none' && prepared) {
+    setDialogs(() => prepared);
+  }
   const pendingDialog = !Dialogs && modal.type !== 'none' ? modal : undefined;
 
   useEffect(() => {
-    if (!pendingDialog) return;
+    if (!pendingDialog) {
+      return;
+    }
     let active = true;
     let opener = document.activeElement;
     const cancel = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
       event.preventDefault();
       active = false;
       closeModal();
@@ -36,7 +42,9 @@ export function useDeferredTrainingDialogs(modal: ModalState, closeModal: () => 
         opener = event.target instanceof HTMLElement ? event.target : null;
         return;
       }
-      if (event.target === opener) return;
+      if (event.target === opener) {
+        return;
+      }
       active = false;
       closeModal();
     };
@@ -44,13 +52,17 @@ export function useDeferredTrainingDialogs(modal: ModalState, closeModal: () => 
     document.addEventListener('focusin', dismissOnFocusChange);
     void loadTrainingDialogs().then(
       (loaded) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         // The existing dialog owns focus as soon as it mounts.
         document.removeEventListener('focusin', dismissOnFocusChange);
         setDialogs(() => loaded);
       },
       () => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         closeModal();
         toast.error('Der Dialog konnte nicht geladen werden. Versuche es erneut.');
       },

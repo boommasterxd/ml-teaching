@@ -1,11 +1,11 @@
 'use client';
 
 import type { ComponentProps } from 'react';
-import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
-import { LoaderPlayback } from '@/components/icons/animated-loader-circle';
 import { Loader2 } from '@/components/icons/loader2';
+import { LoaderPlayback } from '@/components/icons/animated-loader-circle';
 import { cn } from '@/lib/utils';
 import { useMotionPreference } from './use-motion-preference';
+import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
 
 function Spinner({
   className,
@@ -19,7 +19,7 @@ function Spinner({
     <LoaderPlayback value={pageVisible && playback}>
       <Loader2
         data-slot="spinner"
-        role="status"
+        aria-live="polite"
         aria-label="Wird geladen"
         className={cn('size-4', className)}
         {...props}

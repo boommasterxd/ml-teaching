@@ -1,6 +1,6 @@
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { buildDirectory, manifestName, verifyBuild } from './artifacts.mjs';
+import { join } from 'node:path';
+import { rm } from 'node:fs/promises';
 
 /** Invalidate success before native Next.js can skip or ignore an adapter hook.
  * @param {string} projectDir @param {string} distDir

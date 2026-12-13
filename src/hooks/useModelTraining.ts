@@ -5,14 +5,14 @@
  * from collected image feature vectors. Exposes training state and derived
  * validation flags so the UI can reflect readiness and progress.
  */
-import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import type { Tensor2D } from '@tensorflow/tfjs-core';
 import { createClassifier, loadTensorFlow, retainBackendWork } from '../lib/ml-runtime';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClassNameValidity } from '@/lib/training-class-names';
-import type { MLClass } from '../types/ml';
-import { ML } from '../constants';
-import type { ErrorCategory } from '../types/errors';
 import type { Classifier } from '../types/ml-models';
+import type { ErrorCategory } from '../types/errors';
+import { ML } from '../constants';
+import type { MLClass } from '../types/ml';
+import type { Tensor2D } from '@tensorflow/tfjs-core';
 
 /**
  * Grouped callbacks passed to {@link useModelTraining} to report results
@@ -64,24 +64,31 @@ async function trainClassifier(
   let processed = 0;
   let yieldAt = performance.now() + ML.TRAINING_SLICE_MS;
   try {
-    for (const cls of classes) {
-      signal.throwIfAborted();
-      const rowCount = cls.images.length;
-      const rows = new Float32Array(rowCount * featureCount);
-      for (const [row, { featureArray }] of cls.images.entries()) {
-        if (featureArray.length !== featureCount) throw new Error('Invalid feature vector size.');
-        rows.set(featureArray, row * featureCount);
-        if (performance.now() >= yieldAt) {
-          await waitForTrainingUi(0, signal);
-          yieldAt = performance.now() + ML.TRAINING_SLICE_MS;
+    async function* batches() {
+      for (const cls of classes) {
+        signal.throwIfAborted();
+        const rowCount = cls.images.length;
+        const rows = new Float32Array(rowCount * featureCount);
+        for (const [row, { featureArray }] of cls.images.entries()) {
+          if (featureArray.length !== featureCount) {
+            throw new Error('Invalid feature vector size.');
+          }
+          rows.set(featureArray, row * featureCount);
+          if (performance.now() >= yieldAt) {
+            yield waitForTrainingUi(0, signal).then(() => signal);
+            yieldAt = performance.now() + ML.TRAINING_SLICE_MS;
+          }
         }
+        dataset[cls.id] = tf.tidy(() => {
+          const examples = tf.tensor2d(rows, [rowCount, featureCount]);
+          return tf.div(examples, tf.norm(examples, 'euclidean', 1, true));
+        });
+        processed += rowCount;
+        onProgress(processed);
       }
-      dataset[cls.id] = tf.tidy(() => {
-        const examples = tf.tensor2d(rows, [rowCount, featureCount]);
-        return tf.div(examples, tf.norm(examples, 'euclidean', 1, true));
-      });
-      processed += rowCount;
-      onProgress(processed);
+    }
+    for await (const activeSignal of batches()) {
+      activeSignal.throwIfAborted();
     }
     newClassifier.setClassifierDataset(dataset);
   } catch (error) {
@@ -177,8 +184,12 @@ export function useModelTraining(
    */
   const trainModel = useCallback(
     async (completionFeedbackMs = 0) => {
-      if (trainingRef.current && !trainingRef.current.signal.aborted) return;
-      if (!validateClasses(classes, read(), onError)) return;
+      if (trainingRef.current && !trainingRef.current.signal.aborted) {
+        return;
+      }
+      if (!validateClasses(classes, read(), onError)) {
+        return;
+      }
       const controller = new AbortController();
       trainingRef.current = controller;
       const total = classes.reduce((count, cls) => count + cls.images.length, 0);
@@ -191,7 +202,9 @@ export function useModelTraining(
         await waitForTrainingUi(ML.TRAINING_UI_YIELD_MS, controller.signal);
         await trainClassifier(classes, newClassifier, controller.signal, (processed) => {
           const now = performance.now();
-          if (processed === total || now < nextProgressAt) return;
+          if (processed === total || now < nextProgressAt) {
+            return;
+          }
           nextProgressAt = now + progressIntervalMs;
           setProgress({ processed, total });
         });
@@ -205,7 +218,9 @@ export function useModelTraining(
         setHasTrainedModel(true);
       } catch {
         newClassifier?.dispose();
-        if (!controller.signal.aborted) onError('training', 'Fehler beim Training des Modells.');
+        if (!controller.signal.aborted) {
+          onError('training', 'Fehler beim Training des Modells.');
+        }
       } finally {
         releaseBackend?.();
         if (trainingRef.current === controller) {

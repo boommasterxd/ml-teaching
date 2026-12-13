@@ -1,21 +1,27 @@
 'use client';
 
+import type { ResolvedTheme, ThemeSelection } from '@/lib/theme';
 import { useCallback, useEffect, useRef } from 'react';
 import { useMotionPreference } from '@/components/ui/use-motion-preference';
-import type { ResolvedTheme, ThemeSelection } from '@/lib/theme';
 
 function skipThemeWipe(transition: ViewTransition | null) {
-  if (transition?.types.has('animate-ui-theme')) transition.skipTransition();
+  if (transition?.types.has('animate-ui-theme')) {
+    transition.skipTransition();
+  }
 }
 
 export function useThemeWipe(applyCurrent: () => void) {
   const { reduce } = useMotionPreference();
   const preparing = useRef(false);
   useEffect(() => {
-    if (reduce) skipThemeWipe(document.activeViewTransition);
+    if (reduce) {
+      skipThemeWipe(document.activeViewTransition);
+    }
   }, [reduce]);
   const finishWipe = useCallback(() => {
-    if (!preparing.current) applyCurrent();
+    if (!preparing.current) {
+      applyCurrent();
+    }
   }, [applyCurrent]);
 
   const startWipe = useCallback(

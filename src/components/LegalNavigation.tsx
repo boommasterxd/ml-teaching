@@ -1,18 +1,16 @@
-import { headerLegalLinks, type LegalPage } from '@/content/site-navigation';
 import AnimatedLink from './AnimatedLink';
-import LegalMobileNavigation from './LegalMobileNavigation';
+import { Card } from './ui/card';
+import { EntryReveal } from './ui/entry-reveal';
 import LegalBackLink from './LegalBackLink';
 import LegalDesktopNavigation from './LegalDesktopNavigation';
-import { legalPageIcons } from './site-navigation-icons';
-import { Card } from './ui/card';
+import LegalMobileNavigation from './LegalMobileNavigation';
+import { type LegalPage } from '@/content/site-navigation';
 import { Text } from './ui/typography';
-import { EntryReveal } from './ui/entry-reveal';
-
+import { legalNavigationItems as pages } from './legal-navigation-items';
 function InitialLegalLinks({ page }: { page: LegalPage }) {
   return (
     <ul className="flex list-none flex-col gap-1">
-      {headerLegalLinks.map(({ id, href, label }) => {
-        const Icon = legalPageIcons[id];
+      {pages.map(({ id, href, label, icon }) => {
         return (
           <li key={id}>
             <AnimatedLink
@@ -20,10 +18,7 @@ function InitialLegalLinks({ page }: { page: LegalPage }) {
               variant="ghost"
               aria-current={page === id ? 'page' : undefined}
               className="legal-page-link"
-              navigationIcon={{
-                content: <Icon data-icon="inline-start" aria-hidden="true" />,
-                position: 'start',
-              }}
+              navigationIcon={icon}
             >
               {label}
             </AnimatedLink>

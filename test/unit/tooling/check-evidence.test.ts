@@ -1,9 +1,9 @@
-import { expect, it, vi } from 'vitest';
-import { ciPlanVersion } from '../../../.github/scripts/plan-ci.ts';
 import {
   canReuseCheckEvidence,
   hasCheckEvidence as readCheckEvidence,
 } from '../../../.github/scripts/pr-check-evidence.ts';
+import { expect, it, vi } from 'vitest';
+import { ciPlanVersion } from '../../../.github/scripts/plan-ci.ts';
 import { validateResults } from '../../../.github/scripts/validate-ci.ts';
 
 const revisions = { base: 'a'.repeat(40), head: 'b'.repeat(40), merge: 'c'.repeat(40) };
@@ -62,12 +62,14 @@ function jobs(names: string | string[], completedAt = new Date().toISOString(), 
 }
 
 function hasCheckEvidence(
-  request: Parameters<typeof readCheckEvidence>[0],
+  input: Parameters<typeof readCheckEvidence>[0],
   get: Parameters<typeof readCheckEvidence>[1],
 ) {
-  return readCheckEvidence(request, async (path) => {
+  return readCheckEvidence(input, async (path) => {
     const response = await get(path);
-    if (!response || typeof response !== 'object' || 'total_count' in response) return response;
+    if (!response || typeof response !== 'object' || 'total_count' in response) {
+      return response;
+    }
     if ('workflow_runs' in response && Array.isArray(response.workflow_runs)) {
       return { total_count: response.workflow_runs.length, ...response };
     }

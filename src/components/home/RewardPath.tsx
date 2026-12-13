@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { type AnimationPlaybackControls, animate } from 'motion/react';
+import { type Goal, routes } from './RewardBoard';
 import {
   motionTokens,
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import { animate, type AnimationPlaybackControls } from 'motion/react';
-import { routes, type Goal } from './RewardBoard';
+import { useEffect, useRef } from 'react';
 
 export default function RewardPath({
   goal,
@@ -28,7 +28,9 @@ export default function RewardPath({
   useEffect(() => {
     const path = route.current;
     const agent = traveler.current;
-    if (!path || !agent || reduce || !path.getTotalLength) return;
+    if (!path || !agent || reduce || !path.getTotalLength) {
+      return;
+    }
     const length = path.getTotalLength();
     const draw = (progress: number) => {
       const point = path.getPointAtLength(progress * length);
@@ -54,8 +56,11 @@ export default function RewardPath({
   }, [duration, ease, goal, onArrival, reduce]);
 
   useEffect(() => {
-    if (playing) playback.current?.play();
-    else playback.current?.pause();
+    if (playing) {
+      playback.current?.play();
+    } else {
+      playback.current?.pause();
+    }
   }, [playing, goal, reduce]);
 
   return (

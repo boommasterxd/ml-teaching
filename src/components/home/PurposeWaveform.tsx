@@ -1,15 +1,17 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
-import { useInView } from 'motion/react';
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
-import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
 import {
   motionTokens,
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
+import { useCallback, useId, useRef, useState } from 'react';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { useHomePlayback } from './HomePlaybackProvider';
+import { useInView } from 'motion/react';
+import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
+const effectAnimate = { clipPath: 'inset(0% 0% 0% 0%)' } as const;
+const effectInitial = { clipPath: 'inset(0% 100% 0% 0%)' } as const;
 
 const wavePaths = Array.from({ length: 12 }, (_, i) => {
   const spread = i - 5.5;
@@ -34,9 +36,14 @@ export default function PurposeWaveform() {
   const timing = useTempoTransition({ duration: 1.3, ease: motionTokens.ease.draw });
   const visible = inView && pageVisible;
   const staticOnly = paused || reduce;
-  if (phase === 'waiting' && visible) setPhase(staticOnly ? 'finished' : 'playing');
-  if (phase === 'playing' && (!visible || staticOnly)) setPhase('finished');
+  if (phase === 'waiting' && visible) {
+    setPhase(staticOnly ? 'finished' : 'playing');
+  }
+  if (phase === 'playing' && (!visible || staticOnly)) {
+    setPhase('finished');
+  }
 
+  const effectOnAnimationComplete = useCallback(() => setPhase('finished'), [setPhase]);
   return (
     <svg
       ref={root}
@@ -58,10 +65,10 @@ export default function PurposeWaveform() {
       {phase === 'playing' && (
         <Effect
           asChild
-          initial={{ clipPath: 'inset(0% 100% 0% 0%)' }}
-          animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+          initial={effectInitial}
+          animate={effectAnimate}
           transition={timing}
-          onAnimationComplete={() => setPhase('finished')}
+          onAnimationComplete={effectOnAnimationComplete}
         >
           <g>
             <use href={`#${id}`} />

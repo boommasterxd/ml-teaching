@@ -25,7 +25,9 @@ const listeners = new Set<() => void>();
 
 function setPending(notifications: readonly Notification[]) {
   pending = notifications;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function enqueuePending(notification: Notification) {
@@ -40,8 +42,11 @@ function enqueuePending(notification: Notification) {
 function publish(type: ToastType, message: string, options: ToastOptions = {}) {
   const id = options.id ?? `notice-${++nextId}`;
   const notification = { ...options, id, message, type };
-  if (viewport) viewport.receive(notification);
-  else enqueuePending(notification);
+  if (viewport) {
+    viewport.receive(notification);
+  } else {
+    enqueuePending(notification);
+  }
 }
 
 export const toast = {
@@ -49,8 +54,9 @@ export const toast = {
   success: (message: string, options?: ToastOptions) => publish('success', message, options),
   info: (message: string, options?: ToastOptions) => publish('info', message, options),
   dismiss: (id: string) => {
-    if (viewport) viewport.close(id);
-    else if (pending.some((item) => item.id === id)) {
+    if (viewport) {
+      viewport.close(id);
+    } else if (pending.some((item) => item.id === id)) {
       setPending(pending.filter((item) => item.id !== id));
     }
   },
@@ -60,9 +66,13 @@ export function connectToasts(connection: NonNullable<typeof viewport>) {
   viewport = connection;
   const queued = pending;
   setPending(empty);
-  for (const notification of queued) connection.receive(notification);
+  for (const notification of queued) {
+    connection.receive(notification);
+  }
   return () => {
-    if (viewport === connection) viewport = undefined;
+    if (viewport === connection) {
+      viewport = undefined;
+    }
   };
 }
 

@@ -1,20 +1,20 @@
-import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
-import { Trash2 } from './icons/trash2';
-import { RotateCcw } from './icons/rotate-ccw';
-import { CheckCircle2 } from './icons/check-circle2';
-import { cn } from '../lib/utils';
-import { classColorClasses } from '../lib/class-colors';
-import { IMAGE_UPLOAD_LIMIT_MESSAGE } from '../lib/image-input-policy';
+import { Card, CardContent, CardHeader } from './ui/card';
+import { type ComponentProps, type ReactNode, useMemo, useSyncExternalStore } from 'react';
+import { Field, FieldLabel } from './ui/field';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { isMediumViewport, subscribeToMediumViewport } from '../lib/media-queries';
+import { Badge } from './ui/badge';
+import Button from './Button';
+import { CheckCircle2 } from './icons/check-circle2';
+import { IMAGE_UPLOAD_LIMIT_MESSAGE } from '../lib/image-input-policy';
+import { Input } from './ui/input';
 import { ML } from '../constants';
 import type { MLClass } from '../types/ml';
-import Button from './Button';
-import { Input } from './ui/input';
-import { Card, CardContent, CardHeader } from './ui/card';
-import { Badge } from './ui/badge';
-import { Field, FieldLabel } from './ui/field';
+import { RotateCcw } from './icons/rotate-ccw';
 import { Spinner } from './ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { Trash2 } from './icons/trash2';
+import { classColorClasses } from '../lib/class-colors';
+import { cn } from '../lib/utils';
 
 export function TrainingClassNameField(props: ComponentProps<typeof Input>) {
   return (
@@ -52,33 +52,37 @@ function TrainingImageCount({
   const atLimit = count >= ML.MAX_IMAGES_PER_CLASS;
   const showLimitTooltip = atLimit && !wide;
 
+  const tooltipTriggerRender = useMemo(
+    () => (
+      <Badge
+        variant="secondary"
+        aria-live="polite"
+        aria-atomic="true"
+        aria-busy={collectingImages}
+        className="min-h-7 px-2.5 tabular-nums"
+      >
+        {enoughImages && <CheckCircle2 className="text-success" aria-hidden="true" />}
+        <span aria-hidden="true">
+          <span>
+            {enoughImages ? `${count} Bilder` : `${count} / ${ML.MIN_IMAGES_PER_CLASS} Bilder`}
+          </span>
+          {atLimit && <span className="hidden md:inline"> · Limit erreicht</span>}
+        </span>
+        <span className="sr-only">
+          {label}, {count === 1 ? '1 Bild' : `${count} Bilder`}
+          {!enoughImages && `, mindestens ${ML.MIN_IMAGES_PER_CLASS} nötig`}
+          {atLimit && `, ${IMAGE_UPLOAD_LIMIT_MESSAGE}`}
+        </span>
+      </Badge>
+    ),
+    [collectingImages, enoughImages, count, atLimit, label],
+  );
   return (
     <Tooltip open={showLimitTooltip} disabled={!showLimitTooltip}>
       <TooltipTrigger
         closeOnClick={false}
         aria-describedby={undefined}
-        render={
-          <Badge
-            variant="secondary"
-            role="status"
-            aria-atomic="true"
-            aria-busy={collectingImages}
-            className="min-h-7 px-2.5 tabular-nums"
-          >
-            {enoughImages && <CheckCircle2 className="text-success" aria-hidden="true" />}
-            <span aria-hidden="true">
-              <span>
-                {enoughImages ? `${count} Bilder` : `${count} / ${ML.MIN_IMAGES_PER_CLASS} Bilder`}
-              </span>
-              {atLimit && <span className="hidden md:inline"> · Limit erreicht</span>}
-            </span>
-            <span className="sr-only">
-              {label}, {count === 1 ? '1 Bild' : `${count} Bilder`}
-              {!enoughImages && `, mindestens ${ML.MIN_IMAGES_PER_CLASS} nötig`}
-              {atLimit && `, ${IMAGE_UPLOAD_LIMIT_MESSAGE}`}
-            </span>
-          </Badge>
-        }
+        render={tooltipTriggerRender}
       />
       <TooltipContent collisionPadding={12} aria-hidden="true">
         {IMAGE_UPLOAD_LIMIT_MESSAGE}
@@ -104,7 +108,7 @@ export default function TrainingClassFrame({
   const label = trainingClassLabel(cls, position);
   return (
     <Card
-      role="group"
+      as="fieldset"
       aria-label={label}
       data-training-class-id={cls.id}
       className="@container/training-class gap-4 py-4 lg:h-full"

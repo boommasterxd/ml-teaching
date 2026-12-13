@@ -1,5 +1,5 @@
-import { preload } from 'react-dom';
 import { exampleImageProps } from '@/components/network/examples';
+import { preload } from 'react-dom';
 
 export const imageHeroCatSizes = '(min-width: 1024px) 240px, (min-width: 640px) 200px, 45vw';
 

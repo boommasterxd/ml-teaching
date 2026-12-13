@@ -1,5 +1,5 @@
-import { preload } from 'react-dom';
 import { belowMediumViewport, mediumViewport } from '@/lib/media-queries';
+import { preload } from 'react-dom';
 
 export const contourMedia = {
   mobile: belowMediumViewport,

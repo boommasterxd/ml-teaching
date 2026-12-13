@@ -1,8 +1,8 @@
+import { prepareBuild, verifyBuildOutput } from './runtime/build-lifecycle.mjs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import process from 'node:process';
-import { prepareBuild, verifyBuildOutput } from './runtime/build-lifecycle.mjs';
 import options from '../csp.config.mjs';
+import process from 'node:process';
 
 const [phase, distDir = '.next'] = process.argv.slice(2);
 const projectDir = process.cwd();

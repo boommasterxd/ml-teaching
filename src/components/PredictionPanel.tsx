@@ -1,20 +1,20 @@
-import type React from 'react';
-import { useEffect, useMemo, useRef } from 'react';
-import type { SubscribePredictionFeatures } from '@/hooks/usePredictionLoop';
-import type { usePredictionSpacePreparation } from '@/hooks/usePredictionSpacePreparation';
-import { Camera } from './icons/camera';
 import CameraControls, { type CameraView } from './CameraControls';
-import { cn } from '../lib/utils';
-import type { MLClass, Prediction } from '../types/ml';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Badge } from './ui/badge';
-import { EntryReveal } from './ui/entry-reveal';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from './ui/empty';
-import { Progress } from './ui/progress';
-import { MessageSlot } from './ui/message-slot';
 import { Heading, Text } from './ui/typography';
+import type { MLClass, Prediction } from '../types/ml';
+import { useEffect, useMemo, useRef } from 'react';
+import { Badge } from './ui/badge';
+import { Camera } from './icons/camera';
 import { DeferredPredictionSpace } from './DeferredPredictionSpace';
+import { EntryReveal } from './ui/entry-reveal';
+import { MessageSlot } from './ui/message-slot';
 import PredictionDiagram from './PredictionDiagram';
+import { Progress } from './ui/progress';
+import type React from 'react';
+import type { SubscribePredictionFeatures } from '@/hooks/usePredictionLoop';
+import { cn } from '../lib/utils';
+import type { usePredictionSpacePreparation } from '@/hooks/usePredictionSpacePreparation';
 
 interface PredictionPanelProps {
   entryReady?: boolean;
@@ -41,14 +41,13 @@ function ConfidenceResults({
     () => [...new Set([pendingPrediction, unknownClass, ...classes.map(({ name }) => name)])],
     [classes],
   );
+  const placeholder = isPredicting ? pendingPrediction : '—';
   const result = prediction
     ? (classes.find((cls) => cls.id === prediction.label)?.name ?? unknownClass)
-    : isPredicting
-      ? pendingPrediction
-      : '—';
+    : placeholder;
   return (
     <div className="flex flex-col gap-4">
-      <div role="status" className="min-w-0">
+      <div aria-live="polite" className="min-w-0">
         <Text variant="muted">Ergebnis</Text>
         <Heading as="h3" className="max-w-full text-lg wrap-anywhere text-foreground">
           <MessageSlot messages={resultNames}>{result}</MessageSlot>
@@ -87,7 +86,9 @@ function CameraFeed({
   const { stream, facingMode } = camera;
   useEffect(() => {
     const video = predictVideoRef.current;
-    if (!video) return;
+    if (!video) {
+      return;
+    }
     video.srcObject = stream;
     return () => {
       video.srcObject = null;
@@ -138,13 +139,18 @@ function PredictionCamera({
         <CameraFeed camera={camera} predictVideoRef={predictVideoRef} />
       )}
       <CameraControls
-        camera={{
-          ...camera,
-          onToggle: () => {
-            if (!camera.active) onStartIntent();
-            camera.onToggle();
-          },
-        }}
+        camera={useMemo(
+          () => ({
+            ...camera,
+            onToggle: () => {
+              if (!camera.active) {
+                onStartIntent();
+              }
+              camera.onToggle();
+            },
+          }),
+          [camera, onStartIntent],
+        )}
         onStartIntent={onStartIntent}
       />
     </div>
@@ -162,7 +168,9 @@ function PredictionWorkspace({
   const surface = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = surface.current;
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     if (typeof IntersectionObserver === 'undefined') {
       onVisibilityChange(true);
       return () => onVisibilityChange(false);

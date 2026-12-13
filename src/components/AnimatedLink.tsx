@@ -1,8 +1,9 @@
 'use client';
 
+import { Button } from './ui/button';
 import type { ComponentProps } from 'react';
 import Link from './IntentLink';
-import { Button } from './ui/button';
+import { useMemo } from 'react';
 
 type AnimatedLinkProps = ComponentProps<typeof Link> &
   Pick<ComponentProps<typeof Button>, 'variant' | 'size'>;
@@ -15,8 +16,9 @@ export default function AnimatedLink({
   children,
   ...props
 }: AnimatedLinkProps) {
+  const buttonRender = useMemo(() => <Link {...props} />, [props]);
   return (
-    <Button variant={variant} size={size} className={className} render={<Link {...props} />}>
+    <Button variant={variant} size={size} className={className} render={buttonRender}>
       {children}
     </Button>
   );

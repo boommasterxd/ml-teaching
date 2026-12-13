@@ -1,6 +1,6 @@
+import RewardPracticePage from '@/screens/RewardPracticePage';
 import { learningPaths } from '@/lib/learning-paths';
 import { pageMetadata } from '@/lib/site';
-import RewardPracticePage from '@/screens/RewardPracticePage';
 
 export const dynamic = 'error';
 export const metadata = {

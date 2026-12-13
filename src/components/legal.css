@@ -165,7 +165,7 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .legal-mobile-navigation > :is([role='status'], [role='alert']) {
+  .legal-mobile-navigation > :is([aria-live='polite'], [role='alert']) {
     max-width: calc(100vw - 2 * var(--page-content-padding));
   }
 }

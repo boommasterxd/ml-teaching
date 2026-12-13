@@ -1,12 +1,4 @@
-import AnimatedLink from '@/components/AnimatedLink';
-import { ArrowRight } from '@/components/icons/arrow-right';
 import { Heading, Text } from '@/components/ui/typography';
-import HeroScene from '@/components/hero/HeroScene';
-import HeroAccent from '@/components/hero/HeroAccent';
-import { heroPosterImages } from '@/components/hero/poster-assets';
-import ExperimentsLink from '@/components/home/ExperimentsLink';
-import { HomePlaybackProvider } from '@/components/home/HomePlaybackProvider';
-import { learningPaths } from '@/lib/learning-paths';
 import {
   HomeCallToAction,
   HomeIntroduction,
@@ -14,8 +6,20 @@ import {
   HomePurpose,
   HomeQuestions,
 } from '@/content/landing/home-content';
-import HomeLearningSections from '@/content/landing/home-learning-sections';
 import { comingSoonLabel, rewardPracticeComingSoon } from '@/content/learning-areas';
+import AnimatedLink from '@/components/AnimatedLink';
+import { ArrowRight } from '@/components/icons/arrow-right';
+import ExperimentsLink from '@/components/home/ExperimentsLink';
+import HeroAccent from '@/components/hero/HeroAccent';
+import HeroScene from '@/components/hero/HeroScene';
+import HomeLearningSections from '@/content/landing/home-learning-sections';
+import { HomePlaybackProvider } from '@/components/home/HomePlaybackProvider';
+import { heroPosterImages } from '@/components/hero/poster-assets';
+import { learningPaths } from '@/lib/learning-paths';
+const animatedLinkNavigationIcon = {
+  content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
+  position: 'end',
+} as const;
 
 /** The introduction and learning choices remain complete in build-time HTML. */
 export default function LandingPage() {
@@ -38,10 +42,7 @@ export default function LandingPage() {
                 <AnimatedLink
                   href={learningPaths.hub}
                   size="lg"
-                  navigationIcon={{
-                    content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
-                    position: 'end',
-                  }}
+                  navigationIcon={animatedLinkNavigationIcon}
                 >
                   Lernlabor
                 </AnimatedLink>
