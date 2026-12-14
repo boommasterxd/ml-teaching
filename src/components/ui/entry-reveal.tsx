@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { MotionConfig, cancelFrame, frame } from 'motion/react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReducedMotionContext, motionTokens } from '@animate-ui/react/utils/motion';
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
-import { cancelFrame, frame, MotionConfig } from 'motion/react';
-import { motionTokens, ReducedMotionContext } from '@animate-ui/react/utils/motion';
-import { useEntryViewportReady } from './entry-policy';
 import { EntryTarget } from './entry-target';
+import { useEntryViewportReady } from './entry-policy';
 import { useMotionPreference } from './use-motion-preference';
 
 type EntryKind = 'text' | 'surface' | 'reading' | 'navigation' | 'shell';
@@ -54,13 +54,18 @@ export function EntryReveal({
   const [activationComplete, setActivationComplete] = useState(false);
   useEffect(() => {
     const element = target.current;
-    if (!element || !active || !viewportReady || configured.current) return;
+    if (!element || !active || !viewportReady || configured.current) {
+      return;
+    }
     const read = () => {
       configured.current = true;
       const rect = element.getBoundingClientRect();
       const visible = rect.bottom > 0 && rect.top < window.innerHeight;
-      if (visible && activation) setAdmission('activation');
-      else if (!visible && rect.bottom >= 0) setAdmission('scroll');
+      if (visible && activation) {
+        setAdmission('activation');
+      } else if (!visible && rect.bottom >= 0) {
+        setAdmission('scroll');
+      }
     };
     // Group geometry reads outside the hydration commit and before Motion writes.
     frame.read(read);
@@ -71,12 +76,14 @@ export function EntryReveal({
   const offset = distances[kind] * (kind === 'navigation' ? -1 : 1);
   const delay = moving ? Math.min(2, Math.max(0, index)) * (scroll ? 0.05 : 0.08) : 0;
   const scrollOffset = Math.max(14, Math.abs(offset));
-  const animate = !moving
-    ? { x: 0, y: 0, opacity: 1, transition: { duration: 0 } }
-    : admission === 'activation' && !activationComplete
-      ? activationTarget(kind, offset)
-      : undefined;
+  const motionTarget =
+    admission === 'activation' && !activationComplete ? activationTarget(kind, offset) : undefined;
+  const animate = moving ? motionTarget : restingTarget;
 
+  const effectSlide = useMemo(
+    () => ({ direction: kind === 'navigation' ? 'right' : 'up', offset: scrollOffset }) as const,
+    [kind, scrollOffset],
+  );
   return (
     <ReducedMotionContext value="never">
       <MotionConfig reducedMotion="never">
@@ -92,18 +99,22 @@ export function EntryReveal({
           inViewOnce
           inViewMargin="0px 0px -12px"
           fade={scroll && (kind === 'surface' || kind === 'navigation')}
-          slide={
-            scroll
-              ? { direction: kind === 'navigation' ? 'right' : 'up', offset: scrollOffset }
-              : false
-          }
+          slide={scroll ? effectSlide : false}
           {...(animate ? { animate } : {})}
-          transition={{ ...motionTokens.transition.reveal, delay }}
-          onFocusCapture={() => setFocused(true)}
-          onAnimationComplete={(definition) => {
-            if (admission === 'activation' && !activationComplete && typeof definition !== 'string')
-              setActivationComplete(true);
-          }}
+          transition={useMemo(() => ({ ...motionTokens.transition.reveal, delay }), [delay])}
+          onFocusCapture={useCallback(() => setFocused(true), [setFocused])}
+          onAnimationComplete={useCallback(
+            (definition) => {
+              if (
+                admission === 'activation' &&
+                !activationComplete &&
+                typeof definition !== 'string'
+              ) {
+                setActivationComplete(true);
+              }
+            },
+            [admission, activationComplete, setActivationComplete],
+          )}
         >
           <EntryTarget asChild={asChild} preference={preference}>
             {children}
@@ -113,3 +124,5 @@ export function EntryReveal({
     </ReducedMotionContext>
   );
 }
+
+const restingTarget = { x: 0, y: 0, opacity: 1, transition: { duration: 0 } };

@@ -1,29 +1,19 @@
-import AnimatedLink from '@/components/AnimatedLink';
-import RobotWorkspace from '@/components/q-learning/RobotWorkspace';
-import { ArrowLeft } from '@/components/icons/arrow-left';
-import { Lightbulb } from 'lucide-react';
-import { EntryReveal } from '@/components/ui/entry-reveal';
 import { Heading, Text } from '@/components/ui/typography';
+import AnimatedLink from '@/components/AnimatedLink';
+import { EntryReveal } from '@/components/ui/entry-reveal';
+import LearningHubLink from '@/components/LearningHubLink';
+import { Lightbulb } from 'lucide-react';
+import RobotWorkspace from '@/components/q-learning/RobotWorkspace';
 import { learningPaths } from '@/lib/learning-paths';
 
 export const simulationTitle = 'Q-Learning-Simulation';
+const back = ['nav-back'];
 
 export default function QLearningSimulationPage() {
   return (
     <div className="landing-container grid grid-cols-1 gap-6 py-4 [--page-content-max-width:108rem] [--page-content-padding:clamp(1.25rem,3vw,3rem)]">
       <header className="grid grid-cols-1 justify-items-start gap-2 border-b pb-5 md:grid-cols-[1fr_auto] md:items-center">
-        <AnimatedLink
-          href={learningPaths.hub}
-          transitionTypes={['nav-back']}
-          variant="link"
-          className="h-auto min-h-11 px-0 md:col-span-2"
-          navigationIcon={{
-            content: <ArrowLeft data-icon="inline-start" aria-hidden="true" />,
-            position: 'start',
-          }}
-        >
-          Zum Lernlabor
-        </AnimatedLink>
+        <LearningHubLink className="h-auto min-h-11 px-0 md:col-span-2" />
         <Heading
           as="h1"
           className="wrap-anywhere text-4xl font-semibold tracking-tight sm:text-5xl"
@@ -37,7 +27,7 @@ export default function QLearningSimulationPage() {
         </EntryReveal>
         <AnimatedLink
           href={learningPaths.qLearning}
-          transitionTypes={['nav-back']}
+          transitionTypes={back}
           variant="outline"
           size="lg"
           className="h-auto min-h-11 max-w-full py-2 text-center whitespace-normal md:col-start-2 md:row-start-2"

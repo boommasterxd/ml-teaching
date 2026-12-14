@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import ExamplePhoto from '@/components/network/ExamplePhoto';
 import { largeViewport } from '@/lib/media-queries';
 

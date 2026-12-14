@@ -1,7 +1,7 @@
-import { getImageProps } from 'next/image';
-import dog from '@/assets/network/dog.webp';
-import cat from '@/assets/network/cat.webp';
 import type { ExampleSignal } from '@/lib/network-demo';
+import cat from '@/assets/network/cat.webp';
+import dog from '@/assets/network/dog.webp';
+import { getImageProps } from 'next/image';
 
 export type { ExampleSignal } from '@/lib/network-demo';
 

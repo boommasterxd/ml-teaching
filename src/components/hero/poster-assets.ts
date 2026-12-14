@@ -1,18 +1,18 @@
-import { getImageProps, type StaticImageData } from 'next/image';
+import {
+  type ContourSources,
+  type PosterVariants,
+  contourMedia,
+  preloadContourPoster,
+} from './contour-poster';
+import { type StaticImageData, getImageProps } from 'next/image';
 import digitsDesktop from '@/assets/hero/error-glass-404.webp';
 import digitsMobile from '@/assets/hero/error-glass-404-mobile.webp';
+import { reducedMotionMedia } from '@/lib/media-queries';
+
 import ringDesktop from '@/assets/hero/hero-glass.webp';
 import ringMobile from '@/assets/hero/hero-glass-mobile.webp';
 import robotDesktop from '@/assets/hero/robot-glass.webp';
 import robotMobile from '@/assets/hero/robot-glass-mobile.webp';
-
-import { reducedMotionMedia } from '@/lib/media-queries';
-import {
-  contourMedia,
-  preloadContourPoster,
-  type ContourSources,
-  type PosterVariants,
-} from './contour-poster';
 
 type PosterSource = { src: StaticImageData; width: number; height: number };
 
@@ -20,13 +20,13 @@ const ringPoster = {
   mobile: { src: ringMobile, width: 615, height: 500 },
   desktop: { src: ringDesktop, width: 954, height: 900 },
 };
-const digitsPoster = {
-  mobile: { src: digitsMobile, width: 720, height: 360 },
-  desktop: { src: digitsDesktop, width: 1200, height: 600 },
-};
 const robotPoster = {
   mobile: { src: robotMobile, width: 615, height: 500 },
   desktop: { src: robotDesktop, width: 954, height: 900 },
+};
+const digitsPoster = {
+  mobile: { src: digitsMobile, width: 720, height: 360 },
+  desktop: { src: digitsDesktop, width: 1200, height: 600 },
 };
 
 function optimizedPoster(image: PosterSource, sizes: string) {
@@ -59,15 +59,12 @@ function optimizedVariants(sources: PosterVariants<PosterSource>, sizes: PosterV
   };
 }
 
-export const heroPosterImages = /* @__PURE__ */ optimizedVariants(ringPoster, {
+const heroSizes = {
   mobile: 'min(calc(100vw - max(2.5rem, 10vw)), 47svh, 34rem)',
   desktop: 'min(46vw, 36.71rem)',
-});
-
-export const robotPosterImages = /* @__PURE__ */ optimizedVariants(robotPoster, {
-  mobile: 'min(calc(100vw - max(2.5rem, 10vw)), 47svh, 34rem)',
-  desktop: 'min(46vw, 36.71rem)',
-});
+};
+export const heroPosterImages = /* @__PURE__ */ optimizedVariants(ringPoster, heroSizes);
+export const robotPosterImages = /* @__PURE__ */ optimizedVariants(robotPoster, heroSizes);
 
 // Match the padding, grid columns and maximum artwork widths in public-error.css.
 export const errorRingPosterImages = /* @__PURE__ */ optimizedVariants(ringPoster, {
@@ -80,17 +77,9 @@ export const errorDigitsPosterImages = /* @__PURE__ */ optimizedVariants(digitsP
   desktop: 'min(49.45vw, 37.5rem)',
 });
 
-export function preloadHeroPoster(variant: keyof ContourSources) {
+export function preloadHeroPoster(variant: keyof ContourSources, shape: 'ring' | 'robot') {
   preloadContourPoster(
-    heroPosterImages,
-    variant,
-    `${contourMedia[variant]} and ${reducedMotionMedia}`,
-  );
-}
-
-export function preloadRobotPoster(variant: keyof ContourSources) {
-  preloadContourPoster(
-    robotPosterImages,
+    shape === 'robot' ? robotPosterImages : heroPosterImages,
     variant,
     `${contourMedia[variant]} and ${reducedMotionMedia}`,
   );

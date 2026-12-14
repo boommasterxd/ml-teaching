@@ -1,33 +1,52 @@
-import type { Block } from 'blockly/core';
-import { isDirection, maxBlocks, validCommand, type Command } from '@/lib/q-learning-command';
 import {
+  type Expression,
   arithmetic,
   comparisons,
   logical,
   sources,
   validName,
-  type Expression,
 } from '@/lib/q-learning-expression';
+import { isDirection, maxBlocks, operations, validCommand } from '@/lib/q-learning-command';
+import type { Block } from 'blockly/core';
 import type { Instruction } from './program';
+import { hasOwnKey } from '@/lib/has-own-key';
+
+function readOperator(item: Block, type: 'logic' | 'compare' | 'math') {
+  const op = field(item, 'OP');
+  if (
+    (type === 'logic' && hasOwnKey(logical, op)) ||
+    (type === 'compare' && hasOwnKey(comparisons, op)) ||
+    (type === 'math' && hasOwnKey(arithmetic, op))
+  ) {
+    return op;
+  }
+  throw Error('Wähle eine Rechenart.');
+}
 
 function field(block: Block, name: string): string {
   const value: unknown = block.getFieldValue(name);
-  if (typeof value !== 'string' && typeof value !== 'number')
+  if (typeof value !== 'string' && typeof value !== 'number') {
     throw Error('Prüfe den Wert im Block.');
+  }
   return String(value);
 }
 
 function variable(block: Block) {
   const name = field(block, 'NAME').trim();
-  if (!validName(name))
+  if (!validName(name)) {
     throw Error('Beginne den Namen mit einem Buchstaben und nutze höchstens 20 Zeichen.');
+  }
   return name;
 }
 
 function readValue(block: Block, name: string): Expression {
   const item = block.getInputTargetBlock(name);
-  if (!item) throw Error('Füge einen passenden Wert in die freie Stelle ein.');
-  if (!item.isEnabled()) throw Error('Aktiviere den eingesetzten Wert.');
+  if (!item) {
+    throw Error('Füge einen passenden Wert in die freie Stelle ein.');
+  }
+  if (!item.isEnabled()) {
+    throw Error('Aktiviere den eingesetzten Wert.');
+  }
   const type = item.type.slice(6);
   switch (type) {
     case 'number':
@@ -40,21 +59,20 @@ function readValue(block: Block, name: string): Expression {
       return { kind: 'variable', name: variable(item) };
     case 'logic':
     case 'compare':
-    case 'math': {
-      const op = field(item, 'OP');
-      const allowed = type === 'logic' ? logical : type === 'compare' ? comparisons : arithmetic;
-      if (!Object.hasOwn(allowed, op)) throw Error('Wähle eine Rechenart.');
+    case 'math':
       return {
         kind: 'binary',
-        op: op as keyof typeof arithmetic | keyof typeof comparisons | keyof typeof logical,
+        op: readOperator(item, type),
         left: readValue(item, 'LEFT'),
         right: readValue(item, 'RIGHT'),
       };
-    }
     default: {
-      const key = type === 'sense' ? field(item, 'KEY') : type === 'dice' ? 'random' : type;
-      if (!Object.hasOwn(sources, key)) throw Error('Prüfe den eingesetzten Wert.');
-      return { kind: 'source', key: key as keyof typeof sources };
+      const source = type === 'dice' ? 'random' : type;
+      const key = type === 'sense' ? field(item, 'KEY') : source;
+      if (!hasOwnKey(sources, key)) {
+        throw Error('Prüfe den eingesetzten Wert.');
+      }
+      return { kind: 'source', key };
     }
   }
 }
@@ -65,7 +83,9 @@ function instruction(block: Block): Instruction {
   switch (type) {
     case 'move': {
       const direction = field(block, 'DIRECTION');
-      if (!isDirection(direction)) throw Error('Wähle eine Richtung.');
+      if (!isDirection(direction)) {
+        throw Error('Wähle eine Richtung.');
+      }
       return { type, direction, blockId };
     }
     case 'times':
@@ -88,12 +108,18 @@ function instruction(block: Block): Instruction {
       return { type, blockId, name: variable(block), expression: readValue(block, 'VALUE') };
     case 'read':
       return { type, blockId, expression: readValue(block, 'VALUE') };
+    case 'random':
+    case 'greedy':
+      return { type, blockId };
     default:
+      if (!hasOwnKey(operations, type)) {
+        throw Error('Prüfe die verbundenen Blöcke.');
+      }
       return {
         type,
         blockId,
         percent: block.getField('PERCENT') ? Number(field(block, 'PERCENT')) : undefined,
-      } as Command;
+      };
   }
 }
 
@@ -101,7 +127,9 @@ function sequence(block: Block | null) {
   const commands: Instruction[] = [];
   while (block) {
     const command = instruction(block);
-    if (!block.isEnabled() || !validCommand(command)) throw Error('Prüfe die verbundenen Blöcke.');
+    if (!block.isEnabled() || !validCommand(command)) {
+      throw Error('Prüfe die verbundenen Blöcke.');
+    }
     commands.push(command);
     block = block.getNextBlock();
   }
@@ -109,8 +137,9 @@ function sequence(block: Block | null) {
 }
 
 export function compile(start: Block) {
-  if (start.getDescendants(false).length > maxBlocks + 1)
+  if (start.getDescendants(false).length > maxBlocks + 1) {
     return { commands: null, issue: 'Zu viele Blöcke.' };
+  }
   try {
     return { commands: sequence(start.getNextBlock()), issue: undefined };
   } catch (error) {

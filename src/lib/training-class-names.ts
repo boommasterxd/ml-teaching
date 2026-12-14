@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { ML } from '@/constants';
+import { z } from 'zod';
 
 z.config({ jitless: true });
 
@@ -23,13 +23,20 @@ const trainingClassNamesSchema = z
     const indexesByName = new Map<string, number[]>();
     names.forEach(({ name }, index) => {
       const trimmed = name.trim();
-      if (!trimmed) return;
+      if (!trimmed) {
+        return;
+      }
       const indexes = indexesByName.get(trimmed);
-      if (indexes) indexes.push(index);
-      else indexesByName.set(trimmed, [index]);
+      if (indexes) {
+        indexes.push(index);
+      } else {
+        indexesByName.set(trimmed, [index]);
+      }
     });
     for (const indexes of indexesByName.values()) {
-      if (indexes.length < 2) continue;
+      if (indexes.length < 2) {
+        continue;
+      }
       for (const index of indexes) {
         context.addIssue({
           code: 'custom',
@@ -54,7 +61,9 @@ export function createClassNameValidator() {
   return (values: TrainingClassNames) => {
     // React Hook Form can mutate its values in place. The key captures their contents.
     const key = JSON.stringify(values.names);
-    if (previous?.key === key) return previous.result;
+    if (previous?.key === key) {
+      return previous.result;
+    }
     const result = validateClassNames(values);
     previous = { key, result };
     return result;

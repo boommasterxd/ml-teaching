@@ -1,7 +1,7 @@
+import { type Direction, initialRound, move } from '@/lib/q-learning-grid';
+import { type StepRequest, executeStep, maxMoves, maxRunMs } from '@/lib/q-learning-command';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRun, initialState } from '@/components/q-learning/program-run';
-import { executeStep, maxMoves, maxRunMs, type StepRequest } from '@/lib/q-learning-command';
-import { initialRound, move, type Direction } from '@/lib/q-learning-grid';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -11,10 +11,11 @@ afterEach(() => {
 function setupRun(directions: Direction[] = Array(maxMoves + 1).fill('up')) {
   vi.useFakeTimers();
   const replies: (() => void)[] = [];
-  class DeferredWorker {
-    onmessage?: (event: { data: ReturnType<typeof executeStep> }) => void;
+  class DeferredWorker extends EventTarget {
     postMessage(request: StepRequest) {
-      replies.push(() => this.onmessage?.({ data: executeStep(request) }));
+      replies.push(() =>
+        this.dispatchEvent(new MessageEvent('message', { data: executeStep(request) })),
+      );
     }
     terminate() {}
   }

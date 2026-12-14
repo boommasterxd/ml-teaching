@@ -1,9 +1,9 @@
 'use client';
 
 import type { ComponentProps, ReactElement } from 'react';
-import { useRender } from '@base-ui/react/use-render';
+import { type ReducedMotion, ReducedMotionContext } from '@animate-ui/react/utils/motion';
 import { MotionConfig } from 'motion/react';
-import { ReducedMotionContext, type ReducedMotion } from '@animate-ui/react/utils/motion';
+import { useRender } from '@base-ui/react/use-render';
 
 /** Restore the inherited preference below Effect's stable, non-remounting motion boundary. */
 export function EntryTarget({

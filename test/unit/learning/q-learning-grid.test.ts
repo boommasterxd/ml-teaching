@@ -1,5 +1,5 @@
+import { type Direction, initialRound, move } from '@/lib/q-learning-grid';
 import { expect, it } from 'vitest';
-import { initialRound, move, type Direction } from '@/lib/q-learning-grid';
 
 function walk(...directions: Direction[]) {
   return directions.reduce(move, initialRound);

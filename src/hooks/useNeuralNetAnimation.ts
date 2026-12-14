@@ -4,8 +4,8 @@
  * Advances the educational feature-extraction and neighbor-vote stages.
  * Timers select algorithmic stages; Animate UI owns all visual interpolation.
  */
-import { useState, useRef, useLayoutEffect, useCallback } from 'react';
 import { ANIMATION, NETWORK_STAGES } from '../constants';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { NETWORK_RESULTS } from '../lib/network-demo';
 
 /**
@@ -30,7 +30,9 @@ export function useNeuralNetAnimation(visible = true) {
 
   const currentStep = useRef(0);
   useLayoutEffect(() => {
-    if (!visible || !animating || !activeSignal) return;
+    if (!visible || !animating || !activeSignal) {
+      return;
+    }
     const signal = activeSignal;
     let timer = setTimeout(advance, ANIMATION.STEP_DURATION_MS);
     function advance() {
@@ -57,7 +59,9 @@ export function useNeuralNetAnimation(visible = true) {
    */
   const triggerAnimation = useCallback(
     (type: 'dog' | 'cat') => {
-      if (animating) return;
+      if (animating) {
+        return;
+      }
       currentStep.current = 0;
       setAnimating(true);
       setActiveSignal(type);

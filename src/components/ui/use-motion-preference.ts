@@ -1,8 +1,8 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
-import { useReducedMotionSetting } from '@animate-ui/react/utils/motion';
 import { reducedMotionMedia } from '@/lib/media-queries';
+import { useReducedMotionSetting } from '@animate-ui/react/utils/motion';
+import { useSyncExternalStore } from 'react';
 const listeners = new Set<() => void>();
 let media: MediaQueryList | undefined;
 
@@ -11,16 +11,22 @@ function getMedia() {
 }
 
 function notify() {
-  for (const listener of [...listeners]) listener();
+  for (const listener of Array.from(listeners)) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void) {
   const current = getMedia();
-  if (listeners.size === 0) current.addEventListener('change', notify);
+  if (listeners.size === 0) {
+    current.addEventListener('change', notify);
+  }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size > 0) return;
+    if (listeners.size > 0) {
+      return;
+    }
     current.removeEventListener('change', notify);
     media = undefined;
   };

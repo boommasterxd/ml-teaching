@@ -1,14 +1,13 @@
 import * as React from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
+import { type VariantProps, cva } from 'class-variance-authority';
+import { AnimateIcon } from '@animate-ui/react/icons';
 import { cn } from '@/lib/utils';
+
 import { useRender } from '@base-ui/react/use-render';
 
-import { AnimateIcon } from '@animate-ui/react/icons';
-
-function ItemGroup({ className, ...props }: React.ComponentProps<'div'>) {
+function ItemGroup({ className, ...props }: React.ComponentProps<'ul'>) {
   return (
-    <div
-      role="list"
+    <ul
       data-slot="item-group"
       className={cn('group/item-group flex flex-col', className)}
       {...props}

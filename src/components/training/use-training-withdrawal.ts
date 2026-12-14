@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useDeferredModule } from '@/hooks/use-deferred-module';
 import { prepareRoute } from '../prepare-route';
+import { useDeferredModule } from '@/hooks/use-deferred-module';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 function loadDialog() {
   return import('./TrainingWithdrawalDialog');
@@ -19,10 +19,14 @@ export function useTrainingWithdrawal(pathname: string | null, inTraining: boole
   const router = useRouter();
   const [withdrawal, setWithdrawal] = useState<Withdrawal | null>(null);
   const { module, prepare, failed } = useDeferredModule(loadDialog);
-  if (withdrawal && withdrawal.pathname !== pathname) setWithdrawal(null);
+  if (withdrawal && withdrawal.pathname !== pathname) {
+    setWithdrawal(null);
+  }
 
   function begin(waitForExit: boolean, opener: HTMLElement | null) {
-    if (!pathname) return;
+    if (!pathname) {
+      return;
+    }
     prepare();
     setWithdrawal({ pathname, opener, phase: waitForExit ? 'waiting' : 'open' });
   }
@@ -42,7 +46,9 @@ export function useTrainingWithdrawal(pathname: string | null, inTraining: boole
   const active = withdrawal?.pathname === pathname ? withdrawal : null;
 
   function finish() {
-    if (!active || window.location.pathname !== pathname) return;
+    if (!active || window.location.pathname !== pathname) {
+      return;
+    }
     if (inTraining) {
       router.push('/', { transitionTypes: ['nav-back'] });
       return;
@@ -65,7 +71,9 @@ export function useTrainingWithdrawal(pathname: string | null, inTraining: boole
     finish,
     leavesTraining: inTraining,
     prepareHome: () => {
-      if (inTraining) prepareRoute(router, '/');
+      if (inTraining) {
+        prepareRoute(router, '/');
+      }
     },
   };
 }

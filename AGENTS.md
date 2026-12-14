@@ -147,8 +147,9 @@
 - Apply complexity, size and function limits to own tooling, root configuration
   and tests too. Only direct suite callbacks bound to Vitest's named `describe`
   import are exempt from function length; test cases, helpers and lifecycle hooks
-  remain limited. Preserve the delegated ESLint rule and its fail-closed fixtures.
-- React Compiler is not enabled. Its incompatible-library advisory is inapplicable;
+  remain limited. Preserve the scope-aware Oxlint rule and its fail-closed fixtures.
+- React Compiler is not enabled. Its incompatible-library exception applies only to
+  `src/components/ImageGalleryRows.tsx` for TanStack Virtual;
   ordinary hook correctness rules remain blocking, including for TanStack Virtual.
 - Keep permanent tests for critical outcomes: correct quiz feedback and KNN voting,
   consent and local-only training, resource teardown and clean reentry, strict CSP

@@ -11,10 +11,30 @@ updates:
     labels:
       - 'dependencies'
     groups:
-      minor-patch:
-        update-types:
-          - 'minor'
-          - 'patch'
+      routine:
+        patterns:
+          - '@animate-ui/react'
+          - '@base-ui/react'
+          - '@hookform/resolvers'
+          - '@tanstack/react-virtual'
+          - '@testing-library/react'
+          - '@types/node'
+          - 'clsx'
+          - 'image-dimensions'
+          - 'jsdom'
+          - 'lucide-react'
+          - 'motion'
+          - 'react-hook-form'
+          - 'react-remove-scroll'
+          - 'tailwind-merge'
+          - 'zod'
+        update-types: [minor, patch]
+      reviewed-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+      reviewed-majors:
+        patterns: ['*']
+        update-types: [major]
 
   - package-ecosystem: 'github-actions'
     directory: '/'
@@ -28,7 +48,10 @@ updates:
       - 'dependencies'
       - 'github-actions'
     groups:
-      minor-patch:
-        update-types:
-          - 'minor'
-          - 'patch'
+      # No Action is approved for unattended integration.
+      reviewed-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+      reviewed-majors:
+        patterns: ['*']
+        update-types: [major]

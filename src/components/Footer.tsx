@@ -1,8 +1,9 @@
+import { EntryReveal } from './ui/entry-reveal';
 import Link from './IntentLink';
 import SiteBrand from './SiteBrand';
-import { EntryReveal } from './ui/entry-reveal';
 import { headerLegalLinks } from '@/content/site-navigation';
 
+const buildYear = new Date().getFullYear();
 /** Compact global identity, route-owned actions and information links. */
 export default function Footer() {
   return (
@@ -11,9 +12,7 @@ export default function Footer() {
         <div className="site-footer-inner">
           <div className="footer-brand">
             <SiteBrand />
-            <p className="footer-copyright">
-              &copy; {new Date().getFullYear()} Yannick Schäfer &amp; Mara Tesche
-            </p>
+            <p className="footer-copyright">&copy; {buildYear} Yannick Schäfer &amp; Mara Tesche</p>
           </div>
           <div id="footer-route-actions" className="empty:hidden" />
           <nav aria-label="Rechtliche Links">

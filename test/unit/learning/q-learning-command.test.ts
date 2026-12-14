@@ -1,5 +1,5 @@
+import { type Machine, type StepRequest, executeStep } from '@/lib/q-learning-command';
 import { expect, it } from 'vitest';
-import { executeStep, type Machine, type StepRequest } from '@/lib/q-learning-command';
 import { initialRound } from '@/lib/q-learning-grid';
 
 const request: StepRequest = {
@@ -34,7 +34,9 @@ it('rejects unknown commands, inherited direction names and missing block IDs', 
     { blockId: '' },
     { blockId: 'x'.repeat(129) },
   ]) {
-    expect(executeStep({ ...request, ...invalid } as StepRequest)).toBeNull();
+    const malformed = { ...request };
+    Object.assign(malformed, invalid);
+    expect(executeStep(malformed)).toBeNull();
   }
 });
 
@@ -68,7 +70,8 @@ it('learns from the goal without adding a future reward', () => {
 
 function runFormula(state: Machine, rate = 50) {
   for (const type of ['best', 'discount', 'reward', 'subtract', 'rate', 'add', 'save'] as const) {
-    const percent = type === 'rate' ? rate : type === 'discount' ? 90 : undefined;
+    const discount = type === 'discount' ? 90 : undefined;
+    const percent = type === 'rate' ? rate : discount;
     state = executeStep({ ...state, type, percent, runId: 1, blockId: type })!;
   }
   return state;

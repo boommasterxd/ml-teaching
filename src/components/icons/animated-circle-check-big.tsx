@@ -1,13 +1,13 @@
 'use client';
 
-import { motion, type Variants } from 'motion/react';
-
 import {
+  type IconProps,
+  IconWrapper,
   getVariants,
   useAnimateIconContext,
-  IconWrapper,
-  type IconProps,
 } from '@animate-ui/react/icons';
+
+import { type Variants, motion } from 'motion/react';
 import { useMotionPreference } from '../ui/use-motion-preference';
 
 type CircleCheckBigProps = IconProps<keyof typeof animations>;

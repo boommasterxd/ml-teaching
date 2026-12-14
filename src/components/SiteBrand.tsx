@@ -1,8 +1,14 @@
 'use client';
 
+import { ActionFeedback } from './ui/action-feedback';
 import Link from './IntentLink';
 import SiteLogo from './SiteLogo';
-import { ActionFeedback } from './ui/action-feedback';
+import { useCallback } from 'react';
+const linkNavigationIcon = {
+  content: <SiteLogo className="brand-mark" />,
+  position: 'start',
+} as const;
+const linkTransitionTypes = ['nav-back'];
 
 function scrollHome() {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,17 +20,21 @@ export default function SiteBrand() {
     <ActionFeedback>
       <Link
         href="/"
-        transitionTypes={['nav-back']}
+        transitionTypes={linkTransitionTypes}
         className="site-brand"
         aria-label="ML Teaching – Startseite"
-        navigationIcon={{ content: <SiteLogo className="brand-mark" />, position: 'start' }}
-        onNavigate={(event) => {
+        navigationIcon={linkNavigationIcon}
+        onNavigate={useCallback((event) => {
           const { pathname, search, hash } = window.location;
-          if (pathname !== '/' || search) return;
+          if (pathname !== '/' || search) {
+            return;
+          }
           event.preventDefault();
-          if (hash) window.history.pushState(null, '', '/');
+          if (hash) {
+            window.history.pushState(null, '', '/');
+          }
           scrollHome();
-        }}
+        }, [])}
       >
         <span>ML Teaching</span>
       </Link>

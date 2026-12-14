@@ -1,14 +1,14 @@
-import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { join, resolve } from 'node:path';
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
 import { NextRequest } from 'next/server';
+import { createHash } from 'node:crypto';
 import options from '../../../csp.config.mjs';
 import { optionsDigest } from '../../../csp/runtime/artifacts.mjs';
 import { proxy } from '../../../src/proxy.dev.ts';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { version } from 'next/package.json' with { type: 'json' };
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -19,7 +19,7 @@ it('verifies matching static output and rejects a stale build or changed documen
   const next = join(fixture.path, 'node_modules', 'next');
   mkdirSync(dist);
   mkdirSync(next, { recursive: true });
-  const { version } = createRequire(import.meta.url)('next/package.json') as { version: string };
+
   writeFileSync(join(next, 'package.json'), JSON.stringify({ version }));
 
   const buildId = join(dist, 'BUILD_ID');
@@ -90,7 +90,7 @@ it('uses an independent report-only policy in development and rejects production
   vi.stubEnv('NODE_ENV', 'development');
   const { headers } = proxy(request);
   const policy = headers.get('content-security-policy-report-only');
-  const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+  const nonce = policy?.match(/'nonce-(?<nonce>[^']+)'/)?.groups?.nonce;
   expect(nonce).toMatch(/^[A-Za-z0-9+/]{24}$/);
   expect(headers.get('x-middleware-request-x-nonce')).toBe(nonce);
   expect(headers.get('x-middleware-request-content-security-policy')).toBe(policy);

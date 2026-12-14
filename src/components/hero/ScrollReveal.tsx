@@ -1,7 +1,7 @@
 'use client';
 
-import type { ComponentProps } from 'react';
 import { AnimateIcon } from '@animate-ui/react/icons';
+import type { ComponentProps } from 'react';
 import { EntryReveal } from '@/components/ui/entry-reveal';
 
 /** Required server content stays visible; only below-fold, hydrated decorations reveal on admission. */

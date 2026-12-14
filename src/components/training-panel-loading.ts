@@ -31,8 +31,12 @@ type ScheduleActivation = (commit: () => void) => void;
 const commitImmediately: ScheduleActivation = (commit) => commit();
 
 function isAvailable(step: TrainingStep, canTrain: boolean, canPredict: boolean) {
-  if (step === 'training') return canTrain;
-  if (step === 'prediction') return canPredict;
+  if (step === 'training') {
+    return canTrain;
+  }
+  if (step === 'prediction') {
+    return canPredict;
+  }
   return true;
 }
 
@@ -42,11 +46,16 @@ export function useTrainingPanelLoading(canTrain: boolean, canPredict: boolean) 
   const [status, setStatus] = useState<PanelLoadStatus | null>(null);
   const request = useRef<PanelRequest | null>(null);
   const available = (step: TrainingStep) => isAvailable(step, canTrain, canPredict);
-  if (status && !available(status.step)) setStatus(null);
-  if (prepared && !available(prepared)) setPrepared(null);
+  if (status && !available(status.step)) {
+    setStatus(null);
+  }
+  if (prepared && !available(prepared)) {
+    setPrepared(null);
+  }
   useLayoutEffect(() => {
-    if (request.current && !isAvailable(request.current.step, canTrain, canPredict))
+    if (request.current && !isAvailable(request.current.step, canTrain, canPredict)) {
       request.current = null;
+    }
   }, [canTrain, canPredict]);
 
   function rememberModule(step: DeferredStep, loaded: TrainingPanelModules) {
@@ -54,9 +63,13 @@ export function useTrainingPanelLoading(canTrain: boolean, canPredict: boolean) 
   }
 
   function prepare(step: DeferredStep) {
-    if (!available(step)) return;
+    if (!available(step)) {
+      return;
+    }
     setPrepared(step);
-    if (modules[step]) return;
+    if (modules[step]) {
+      return;
+    }
     void loadPanel[step]().then(
       (loaded) => rememberModule(step, loaded),
       () => {},
@@ -68,11 +81,15 @@ export function useTrainingPanelLoading(canTrain: boolean, canPredict: boolean) 
     activate: (moveFocus: boolean) => void,
     schedule: ScheduleActivation = commitImmediately,
   ) {
-    if (!available(step)) return;
+    if (!available(step)) {
+      return;
+    }
     function complete(moveFocus: boolean, loaded?: TrainingPanelModules) {
       request.current = null;
       schedule(() => {
-        if (loaded && step !== 'images') rememberModule(step, loaded);
+        if (loaded && step !== 'images') {
+          rememberModule(step, loaded);
+        }
         setPrepared(null);
         setStatus(null);
         activate(moveFocus);
@@ -82,18 +99,24 @@ export function useTrainingPanelLoading(canTrain: boolean, canPredict: boolean) 
       complete(true);
       return;
     }
-    if (request.current?.step === step) return;
+    if (request.current?.step === step) {
+      return;
+    }
     const pending = { step, opener: document.activeElement };
     request.current = pending;
     setStatus({ state: 'loading', step });
     void loadPanel[step]().then(
       (loaded) => {
-        if (request.current === pending)
+        if (request.current === pending) {
           complete(pending.opener === document.activeElement, loaded);
-        else rememberModule(step, loaded);
+        } else {
+          rememberModule(step, loaded);
+        }
       },
       (error: unknown) => {
-        if (request.current !== pending) return;
+        if (request.current !== pending) {
+          return;
+        }
         request.current = null;
         setStatus({
           state: 'failed',

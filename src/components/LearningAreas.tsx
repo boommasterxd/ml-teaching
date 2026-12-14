@@ -1,5 +1,3 @@
-import AnimatedLink from '@/components/AnimatedLink';
-import LearningPracticeAction from '@/components/LearningPracticeAction';
 import {
   Card,
   CardContent,
@@ -8,7 +6,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import AnimatedLink from '@/components/AnimatedLink';
 import LearningAreaArtwork from '@/components/home/LearningAreaArtwork';
+import LearningPracticeAction from '@/components/LearningPracticeAction';
 import ScrollReveal from '@/components/hero/ScrollReveal';
 import { learningAreas } from '@/content/learning-areas';
 

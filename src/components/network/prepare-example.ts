@@ -1,4 +1,4 @@
-import { exampleImageProps, type ExampleSignal } from './examples';
+import { type ExampleSignal, exampleImageProps } from './examples';
 
 const prepared: Partial<Record<ExampleSignal, Promise<void>>> = {};
 
@@ -7,28 +7,36 @@ export function prepareExample(signal: ExampleSignal) {
   return (prepared[signal] ??= new Promise<void>((resolve, reject) => {
     const image = new Image();
     const props = exampleImageProps(signal);
-    let settled = false;
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
     const finish = (error?: Error) => {
-      if (settled) return;
-      settled = true;
+      if (listeners.signal.aborted) {
+        return;
+      }
+      listeners.abort();
       clearTimeout(deadline);
-      image.onload = null;
-      image.onerror = null;
-      if (error) reject(error);
-      else resolve();
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
     };
     const deadline = setTimeout(() => {
       image.removeAttribute('srcset');
       image.removeAttribute('src');
       finish(new Error('Example image timed out'));
     }, 8_000);
-    image.onload = () => {
-      void image.decode().then(
-        () => finish(),
-        () => finish(new Error('Example image unavailable')),
-      );
-    };
-    image.onerror = () => finish(new Error('Example image unavailable'));
+    image.addEventListener(
+      'load',
+      () => {
+        void image.decode().then(
+          () => finish(),
+          () => finish(new Error('Example image unavailable')),
+        );
+      },
+      options,
+    );
+    image.addEventListener('error', () => finish(new Error('Example image unavailable')), options);
     image.sizes = props.sizes ?? '192px';
     image.srcset = props.srcSet ?? '';
     image.src = props.src;

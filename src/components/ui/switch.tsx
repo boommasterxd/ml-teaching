@@ -1,12 +1,14 @@
 'use client';
 
 import type { ComponentProps, ReactNode } from 'react';
-import { Toggle } from '@base-ui/react/toggle';
-import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
 import { MotionConfig, motion } from 'motion/react';
-import { cn } from '@/lib/utils';
+import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
 import { ActionFeedback } from './action-feedback';
+import { Toggle } from '@base-ui/react/toggle';
+import { cn } from '@/lib/utils';
+import { useCallback } from 'react';
 import { useControlRef } from './use-control-hydration';
+import { useMemo } from 'react';
 import { useMotionPreference } from './use-motion-preference';
 
 type ToggleProps = ComponentProps<typeof Toggle>;
@@ -35,7 +37,7 @@ function AnimatedSwitchThumb({ checked, children }: { checked: boolean; children
         data-slot="switch-thumb"
         layout={reduce ? false : 'position'}
         layoutDependency={checked}
-        transition={{ layout: transition }}
+        transition={useMemo(() => ({ layout: transition }), [transition])}
         className={thumbClass}
       >
         <MotionConfig reducedMotion={preference}>{children}</MotionConfig>
@@ -73,22 +75,25 @@ export function Switch({
           'control-focus peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:justify-end data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80',
           className,
         )}
-        render={(buttonProps, { pressed }) => (
-          <button
-            {...buttonProps}
-            role="switch"
-            aria-pressed={undefined}
-            aria-checked={pressed}
-            data-state={pressed ? 'checked' : 'unchecked'}
-          >
-            {animateThumb ? (
-              <AnimatedSwitchThumb checked={pressed}>{children}</AnimatedSwitchThumb>
-            ) : (
-              <span data-slot="switch-thumb" className={thumbClass}>
-                {children}
-              </span>
-            )}
-          </button>
+        render={useCallback(
+          (buttonProps, { pressed }) => (
+            <button
+              {...buttonProps}
+              role="switch"
+              aria-pressed={undefined}
+              aria-checked={pressed}
+              data-state={pressed ? 'checked' : 'unchecked'}
+            >
+              {animateThumb ? (
+                <AnimatedSwitchThumb checked={pressed}>{children}</AnimatedSwitchThumb>
+              ) : (
+                <span data-slot="switch-thumb" className={thumbClass}>
+                  {children}
+                </span>
+              )}
+            </button>
+          ),
+          [animateThumb, children],
         )}
       />
     </ActionFeedback>

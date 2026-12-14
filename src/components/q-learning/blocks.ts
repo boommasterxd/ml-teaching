@@ -1,7 +1,8 @@
 import * as Blockly from 'blockly/core';
-import { directions, operations, percentages, maxMoves } from '@/lib/q-learning-command';
+import { type Category, categories, palette } from './catalog';
 import { arithmetic, comparisons, logical } from '@/lib/q-learning-expression';
-import { categories, palette, type Category } from './catalog';
+import { directions, maxMoves, operations, percentages } from '@/lib/q-learning-command';
+import { hasOwnKey } from '@/lib/has-own-key';
 
 export const startType = 'robot_start';
 const statement = 'robot_move';
@@ -70,10 +71,9 @@ function binary(
 
 function define(piece: (typeof palette)[number]) {
   const { type, category, label, output } = piece;
-  const key = type as keyof typeof percentages;
-  if (Object.hasOwn(percentages, key)) {
+  if (hasOwnKey(percentages, type)) {
     const suffix = type === 'choose' ? ' Zufall' : '';
-    return block(type, category, operations[key] + ' %1' + suffix, [percent(percentages[key])]);
+    return block(type, category, operations[type] + ' %1' + suffix, [percent(percentages[type])]);
   }
   switch (type) {
     case 'move':

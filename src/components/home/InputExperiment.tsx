@@ -1,16 +1,16 @@
-import { useState } from 'react';
 import { AnimatePresence, useIsPresent, usePresenceData } from 'motion/react';
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
-import { useTempoTransition } from '@animate-ui/react/utils/motion';
 import {
-  examples,
-  signalConnectors,
+  type Example,
   SignalArtwork,
   SignalExampleContent,
-  type Example,
+  examples,
+  signalConnectors,
 } from './SignalArtwork';
 import { SignalHighlight, signalPreviewFade } from './preview-motion';
+import { useMemo, useState } from 'react';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import type { PreviewPlayback } from './preview-types';
+import { useTempoTransition } from '@animate-ui/react/utils/motion';
 
 function SignalDrawing({
   animate,
@@ -22,8 +22,12 @@ function SignalDrawing({
   showMotion: boolean;
 }) {
   const [interruptedSequence, setInterruptedSequence] = useState<string | null>(null);
-  if (!animate && interruptedSequence !== sequence) setInterruptedSequence(sequence);
-  if (!showMotion) return null;
+  if (!animate && interruptedSequence !== sequence) {
+    setInterruptedSequence(sequence);
+  }
+  if (!showMotion) {
+    return null;
+  }
   return (
     <AnimatePresence mode="wait">
       {animate && interruptedSequence !== sequence && (
@@ -53,16 +57,18 @@ export default function InputExperiment({
   showImageMotion,
 }: PreviewPlayback) {
   const example = examples[signal === 'dog' ? 1 : 0];
+  const signalArtworkOverlay = useMemo(
+    () => (
+      <SignalDrawing
+        sequence={`${imageSequence}-${example.id}`}
+        animate={animateImage}
+        showMotion={showImageMotion}
+      />
+    ),
+    [imageSequence, example, animateImage, showImageMotion],
+  );
   return (
-    <SignalArtwork
-      overlay={
-        <SignalDrawing
-          sequence={`${imageSequence}-${example.id}`}
-          animate={animateImage}
-          showMotion={showImageMotion}
-        />
-      }
-    >
+    <SignalArtwork overlay={signalArtworkOverlay}>
       <AnimatePresence initial={false} custom={showImageMotion}>
         <SignalExample key={example.id} example={example} />
       </AnimatePresence>

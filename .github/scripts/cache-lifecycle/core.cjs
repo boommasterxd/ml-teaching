@@ -1,8 +1,8 @@
 "use strict";
 
 const {
-  cache,
-  codeql,
+  cache: parseCache,
+  codeql: selectCodeql,
   codeqlIdentity,
   identifier,
   object,
@@ -24,7 +24,7 @@ const codeqlProofLimit = 25;
 
 /** @param {Api} api @param {string} base */
 function inventory(api, base) {
-  return api.list(`${base}/actions/caches?per_page=100`, "actions_caches").map(cache);
+  return api.list(`${base}/actions/caches?per_page=100`, "actions_caches").map(parseCache);
 }
 
 /** @param {Api} api @param {string} base @param {number} self */
@@ -41,18 +41,21 @@ function isLifecycleRun(entry) {
   return (
     entry.name === "Cache lifecycle" &&
     entry.path === ".github/workflows/cache-lifecycle.yml" &&
-    ["pull_request_target", "workflow_run"].includes(entry.event)
+    entry.event === "workflow_run"
   );
 }
 
 /** @param {Options} options @param {string} base @param {import('./types').Run[]} running */
 function blocksMainRotation(options, base, running) {
-  if (!running.length) return false;
+  if (!running.length) {
+    return false;
+  }
   if (
     options.workflow !== "Cache lifecycle" ||
     !running.every((entry) => isLifecycleRun(entry) && ["queued", "pending"].includes(entry.status))
-  )
+  ) {
     return true;
+  }
 
   // A waiting sibling cannot run while this workflow holds its concurrency group.
   const current = run(options.api.read(`${base}/actions/runs/${identifier(options.runId)}`));
@@ -61,8 +64,9 @@ function blocksMainRotation(options, base, running) {
     !isLifecycleRun(current) ||
     current.event !== options.eventName ||
     current.status !== "in_progress"
-  )
+  ) {
     return true;
+  }
   const workflowId = object(current).workflow_id;
   return (
     typeof workflowId !== "number" ||
@@ -79,25 +83,25 @@ function context(options, rules, base) {
     meta.full_name !== rules.repository ||
     meta.default_branch !== rules.defaultBranch ||
     options.repository !== rules.repository
-  )
+  ) {
     throw new Error("Repository/default-branch identity mismatch");
+  }
   const head = currentHead(options, base, rules);
-  if (options.checkoutSha !== head)
+  if (options.checkoutSha !== head) {
     throw new Error("Cleanup must execute the current trusted default-branch checkout");
+  }
   if (["push", "workflow_dispatch"].includes(options.eventName)) {
     producerContext(options, rules, base, head);
     return { head, producer: true };
   }
-  if (options.eventName === "pull_request_target") {
-    if (options.event.action !== "closed") throw new Error("Cleanup accepts only closed PR events");
-    identifier(object(options.event.pull_request).number);
-    return { head, producer: false };
-  }
-  if (options.eventName !== "workflow_run" || options.event.action !== "completed")
+  if (options.eventName !== "workflow_run" || options.event.action !== "completed") {
     throw new Error("Unsupported cleanup event");
+  }
   const eventRun = object(options.event.workflow_run);
   const triggering = run(options.api.read(`${base}/actions/runs/${identifier(eventRun.id)}`));
-  if (triggering.status !== "completed") throw new Error("Triggering run is still active");
+  if (triggering.id !== eventRun.id || triggering.status !== "completed") {
+    throw new Error("Triggering run identity or completion could not be verified");
+  }
   return { head, producer: false };
 }
 
@@ -127,20 +131,24 @@ function producerContext(options, rules, base, head) {
 /** @param {Api} api @param {string} base @param {number} number */
 function pullRequest(api, base, number) {
   const value = object(api.read(`${base}/pulls/${identifier(number)}`));
-  if (value.state !== "open" && value.state !== "closed") throw new Error("Unknown PR state");
+  if (value.state !== "open" && value.state !== "closed") {
+    throw new Error("Unknown PR state");
+  }
   const head = object(value.head);
   return { state: value.state, sha: text(head.sha), branch: text(head.ref) };
 }
 
 /** @param {string} ref */
 function pullRequestNumber(ref) {
-  const match = /^refs\/pull\/(\d+)\/(?:merge|head)$/.exec(ref);
-  return match ? identifier(Number(match[1])) : undefined;
+  const match = /^refs\/pull\/(?<number>\d+)\/(?:merge|head)$/.exec(ref);
+  return match ? identifier(Number(match.groups?.number)) : undefined;
 }
 
 /** @param {number[]} ids @param {number} limit @param {number} runNumber */
 function verificationWindow(ids, limit, runNumber) {
-  if (ids.length <= limit) return ids;
+  if (ids.length <= limit) {
+    return ids;
+  }
   const start = ((runNumber - 1) % Math.ceil(ids.length / limit)) * limit;
   return ids.slice(start, start + limit);
 }
@@ -165,28 +173,18 @@ function closedWithoutActiveRun(options, base, active) {
 /** @param {Cache[]} caches @param {Options} options @param {string} base @param {import('./types').Run[]} active */
 function planPullRequests(caches, options, base, active) {
   const numbers = caches.map((c) => pullRequestNumber(c.ref));
-  const ids = [...new Set(numbers.filter((number) => number !== undefined))].sort((a, b) => a - b);
-  const current =
-    options.eventName === "pull_request_target"
-      ? identifier(object(options.event.pull_request).number)
-      : undefined;
-  const prioritize = current !== undefined && ids.includes(current);
-  const selected = new Set(
-    verificationWindow(
-      prioritize ? ids.filter((id) => id !== current) : ids,
-      prioritize ? pullRequestLimit - 1 : pullRequestLimit,
-      options.runNumber,
-    ),
+  const ids = [...new Set(numbers.filter((number) => number !== undefined))].toSorted(
+    (a, b) => a - b,
   );
-  if (prioritize) selected.add(current);
-  const eligible = new Set([...selected].filter(closedWithoutActiveRun(options, base, active)));
+  const selected = verificationWindow(ids, pullRequestLimit, options.runNumber);
+  const eligible = new Set(selected.filter(closedWithoutActiveRun(options, base, active)));
   const candidates = caches.flatMap((cache, index) => {
     const number = numbers[index];
     return number !== undefined && eligible.has(number)
       ? [{ cache, reason: "closed PR without active runs" }]
       : [];
   });
-  return { candidates, unverified: ids.length - selected.size };
+  return { candidates, unverified: ids.length - selected.length };
 }
 
 /** @param {Cache[]} caches @param {Options} options @param {string} head @param {string} base */
@@ -201,12 +199,12 @@ function planCodeql(caches, options, head, base) {
         .filter((c) => c?.sha === head)
         .map((c) => identifier(c?.runId)),
     ),
-  ].sort((a, b) => b - a);
+  ].toSorted((a, b) => b - a);
   const selected = verificationWindow(ids, codeqlProofLimit, options.runNumber);
   const proofs = selected.map((id) => run(options.api.read(`${base}/actions/runs/${id}`)));
   // An in-window proof can retire only older caches; any newer unchecked snapshot stays.
   return {
-    candidates: codeql(caches, proofs, options.policy, head),
+    candidates: selectCodeql(caches, proofs, options.policy, head),
     unverified: ids.length - selected.length,
   };
 }
@@ -230,10 +228,16 @@ function selectPullRequestBatch(candidates, fresh, options, base, running) {
   const batch = [];
   for (const candidate of candidates) {
     const number = pullRequestNumber(candidate.cache.ref);
-    if (number === undefined || !unchangedCache(candidate.cache, fresh)) continue;
+    if (number === undefined || !unchangedCache(candidate.cache, fresh)) {
+      continue;
+    }
     remainingPrChecks -= 1;
-    if (recheck(number)) batch.push(candidate);
-    if (remainingPrChecks === 0 || batch.length === deletionLimit) break;
+    if (recheck(number)) {
+      batch.push(candidate);
+    }
+    if (remainingPrChecks === 0 || batch.length === deletionLimit) {
+      break;
+    }
   }
   return batch;
 }
@@ -248,7 +252,9 @@ function currentHead(options, base, rules) {
 
 /** @param {Options} options @param {string} base @param {{head:string, producer:boolean}} source */
 function mainReceipts(options, base, { head, producer }) {
-  if (!producer) return recoverReceipts(options, options.policy, base, head);
+  if (!producer) {
+    return recoverReceipts(options, options.policy, base, head);
+  }
   producerContext(options, options.policy, base, head);
   return options.replacements;
 }
@@ -262,7 +268,7 @@ function recheckReplacements(batch, fresh, options, base, source) {
     }),
   );
   const proofs = [...codeqlIds].map((id) => run(options.api.read(`${base}/actions/runs/${id}`)));
-  const verified = codeql(fresh, proofs, options.policy, source.head);
+  const verified = selectCodeql(fresh, proofs, options.policy, source.head);
   if (batch.some(({ replacement }) => replacement && !codeqlIdentity(replacement))) {
     verified.push(...replacements(fresh, mainReceipts(options, base, source), options.policy));
   }
@@ -283,7 +289,9 @@ function recheckReplacements(batch, fresh, options, base, source) {
 /** @param {Candidate[]} batch @param {Options} options */
 function processBatch(batch, options) {
   return batch.map(({ cache, reason }) => {
-    if (!options.dryRun) options.api.remove(cache.id);
+    if (!options.dryRun) {
+      options.api.remove(cache.id);
+    }
     return { id: cache.id, bytes: cache.size_in_bytes, reason };
   });
 }
@@ -297,15 +305,18 @@ function processMainBatches(candidates, capacity, options, base, source) {
     const fresh = inventory(options.api, base);
     pending = pending.filter(({ cache }) => unchangedCache(cache, fresh));
     const batch = pending.slice(0, Math.min(mainBatchLimit, budget));
-    if (!batch.length) break;
+    if (!batch.length) {
+      break;
+    }
     const verified = recheckReplacements(batch, fresh, options, base, source);
     const running = activeRuns(options.api, base, options.runId);
     activeCount = running.length;
     if (
       blocksMainRotation(options, base, running) ||
       currentHead(options, base, options.policy) !== source.head
-    )
+    ) {
       break;
+    }
     deleted.push(...processBatch(verified, options));
     pending = pending.slice(batch.length);
   }
@@ -322,6 +333,30 @@ function readOptionalNpmReceipts(options, rules, base, head) {
   }
 }
 
+/** Only rule out impossible deletions. A match never authorizes one.
+ * @param {Cache[]} caches @param {Policy} rules
+ */
+function mayNeedCleanup(caches, rules) {
+  const main = caches.filter((entry) => entry.ref === `refs/heads/${rules.defaultBranch}`);
+  if (caches.some((entry) => /^refs\/pull\/\d+\/(?:merge|head)$/.test(entry.ref))) {
+    return true;
+  }
+  if (main.length < 2) {
+    return false;
+  }
+  if (
+    rules.retiredPrefixes.some(({ prefix }) => main.some((entry) => entry.key.startsWith(prefix)))
+  ) {
+    return true;
+  }
+  if (main.filter((entry) => entry.key.startsWith("codeql-")).length > 1) {
+    return true;
+  }
+  return Object.values(rules.families).some(
+    (prefix) => main.filter((entry) => entry.key.startsWith(prefix)).length > 1,
+  );
+}
+
 /** @param {Options} options */
 function runLifecycle(options) {
   identifier(options.runNumber);
@@ -330,6 +365,18 @@ function runLifecycle(options) {
   const source = context(options, rules, base);
   const { head, producer } = source;
   const caches = inventory(options.api, base);
+  if (!producer && !mayNeedCleanup(caches, rules)) {
+    return {
+      dryRun: Boolean(options.dryRun),
+      deleted: [],
+      deferred: 0,
+      activeRuns: null,
+      unverifiedPullRequests: 0,
+      unverifiedCodeqlRuns: 0,
+      remainingCount: caches.length,
+      remainingBytes: caches.reduce((sum, entry) => sum + entry.size_in_bytes, 0),
+    };
+  }
   const active = activeRuns(options.api, base, options.runId);
   const prs = planPullRequests(caches, options, base, active);
   const receipts = producer
@@ -344,8 +391,9 @@ function runLifecycle(options) {
   ];
   const unique = [...new Map(candidates.map((c) => [c.cache.id, c])).values()];
   const fresh = inventory(options.api, base);
-  if (currentHead(options, base, rules) !== head)
+  if (currentHead(options, base, rules) !== head) {
     throw new Error("Default branch changed during planning; no caches deleted");
+  }
   const running = activeRuns(options.api, base, options.runId);
   const prBatch = selectPullRequestBatch(
     unique.filter((candidate) => !candidate.replacement),
@@ -364,8 +412,9 @@ function runLifecycle(options) {
   );
   deleted.push(...main.deleted);
   const remaining = inventory(options.api, base);
-  if (!options.dryRun && deleted.some((c) => remaining.some((r) => r.id === c.id)))
+  if (!options.dryRun && deleted.some((c) => remaining.some((r) => r.id === c.id))) {
     throw new Error("Cache deletion readback failed");
+  }
   return {
     dryRun: Boolean(options.dryRun),
     deleted,

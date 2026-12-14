@@ -3,14 +3,10 @@
 ## Runtime and installation
 
 Use Node.js 26.x, the current approved LTS major, with npm 11 or npm 12 and the
-committed lockfile. TypeScript 6.0 satisfies the installed lint toolchain's upper peer bound
-of 6.1. The lockfile selects ESLint 10.15.0 because
-[ESLint 9 is end of life](https://eslint.org/version-support/).
-[Next.js 16.5.0 tests its lint configuration with ESLint 10.11.0](https://github.com/vercel/next.js/blob/v16.5.0/test/production/eslint-config-next/eslint-config-next.test.ts).
-npm 12 installs the locked tree with peer warnings for `eslint-plugin-import`,
-`eslint-plugin-jsx-a11y` and `eslint-plugin-react`, whose declared ranges end at
-ESLint 9. These peer gaps remain a compatibility risk. Keep the blocking lint
-check when changing any part of the toolchain.
+committed lockfile. TypeScript 7 provides the compiler CLI for route-aware checking
+and the native Next.js build. See the [toolchain decision](decisions/oxlint-typescript.md)
+for linting, source boundaries and compatibility checks.
+
 Install the locked dependencies with `npm ci --no-audit`. Run dependency audits
 separately. `npm run audit:production` blocks high and critical production
 findings, and `npm run audit` also checks development dependencies. Review
@@ -77,9 +73,9 @@ prefetched before consent. See the [design system](design-system.md) for ownersh
 | Command                     | Purpose                                                                  |
 | --------------------------- | ------------------------------------------------------------------------ |
 | `npm run format:check`      | Prettier for maintained source and documentation.                        |
-| `npm run lint`              | ESLint, React and enforceable complexity limits.                         |
+| `npm run lint`              | Type-aware Oxlint, React and enforceable complexity limits.              |
 | `npm run typecheck`         | Generate isolated route types and check app, tests and tooling projects. |
-| `npm run check:boundaries`  | Parse server/client route and transitive import boundaries.              |
+| `npm run check:boundaries`  | Check the full source graph, cycles, layers and Next.js boundaries.      |
 | `npm run check:quality`     | Enforce the source file-size limit.                                      |
 | `npm run check:dead-code`   | Discover unused files, dependencies and public exports.                  |
 | `npm run check:duplication` | Check handwritten source duplication at 50 tokens.                       |

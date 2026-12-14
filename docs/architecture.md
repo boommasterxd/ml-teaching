@@ -1,7 +1,7 @@
 # Architecture
 
 ML Teaching is a German educational platform for learning about machine learning.
-Image classification is implemented. The homepage previews learning through rewards.
+It offers image classification and a local Q-learning simulation.
 Next.js App Router renders public content and metadata at build time, including
 the read-only `/llms.txt` route handler. The application needs no separate backend,
 database or authentication layer.
@@ -21,6 +21,12 @@ database or authentication layer.
 - `src/lib/`: browser ML imports, image processing and shared site configuration.
 - `src/app/fonts/`: local font assets loaded through `src/lib/fonts.ts`.
 - `csp/`: the adopted guarded native build adapter and artifact verifier.
+
+The [source gate](ci.md#check-selection) checks cycles and dependency direction
+even for type imports. Shared code cannot import route modules. Libraries,
+types and constants cannot import hooks, components or screens. Components,
+content and hooks cannot import screens, except for the training workspace
+loader that prepares `TrainingWorkspace` on demand.
 
 The only routed Pages Router entry is `src/pages/500.tsx`, a CSP-compatible native
 error output required by the adopted error integration. Its `_document.tsx`
@@ -44,10 +50,9 @@ and resource cleanup.
 It introduces reinforcement learning, uses the robot's decision at a wall to
 explain Q-values and contrasts that method with PPO-based training from human
 feedback in InstructGPT. It links to the simulation and back to the learning hub.
-Its hero reuses the homepage's
-shader-first WebGL glass pipeline (`shape="robot"`), starting at lower resolution in
-a worker and loading its shader-rendered static WebP poster only as fallback or for
-reduced motion, with pointer and impulse interaction and pause controls.
+Its hero shares the homepage's WebGL renderer, startup deadlines, pointer
+interaction and pause controls. Only the robot scene loads the robot geometry.
+Both the worker and the main-thread fallback use the same shader loader.
 `/lernen/q-learning/ausprobieren` renders the static Q-learning workspace with
 an expandable guide, program, playfield and Q-learning table, plus links to the
 introduction and learning hub. The playfield and program share local round state.
@@ -69,7 +74,9 @@ A program has at most 50 blocks. A final repeat block loops to the start of its 
 A run permits 40 moves, 400 commands and 30 seconds of active time. The
 worker response timeout is 10 seconds or the earlier run deadline.
 
-The editor starts with only a fixed start block. Learners can choose directions
+The fixed start block initially connects to one upward move. The first task
+retains the last two successful program scores from the start position.
+Learners can choose directions
 directly, combine a condition with random and greedy choices, or use one
 epsilon-greedy selector. Ties among the best actions are sampled uniformly. Moving captures the old state,
 action, reward and next maximum (zero at the goal). Separate arithmetic blocks
@@ -80,7 +87,8 @@ memory across attempts until explicitly cleared or unmounted.
 No training data leaves the browser.
 
 Pause terminates pending work at the last confirmed state and retains the
-cursor and remaining budget. Resume creates a new worker and run ID. Stop,
+cursor and remaining budget. Worker disposal cancels the timer and detaches
+the listeners. Resume creates a new worker and run ID. Stop,
 completion, failure, edits, manual movement, reset and unmount invalidate
 pending work. Editing after a step preserves the board but discards the cursor.
 `src/lib/q-learning-grid.ts` supplies the map and pure movement rules. Each

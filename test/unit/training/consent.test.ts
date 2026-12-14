@@ -1,10 +1,10 @@
-import { afterEach, expect, it, vi } from 'vitest';
 import {
+  TRAINING_CONSENT_DURATION,
   clearRememberedTrainingConsent,
   readRememberedTrainingConsent,
-  TRAINING_CONSENT_DURATION,
   writeRememberedTrainingConsent,
 } from '@/lib/training-consent-storage';
+import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(() => {
   clearRememberedTrainingConsent();

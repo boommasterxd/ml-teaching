@@ -5,5 +5,5 @@
     "incremental": false,
     "types": ["node"]
   },
-  "include": [".github/scripts/cache-lifecycle/*.cjs"]
+  "include": [".github/scripts/cache-lifecycle/*.cjs", ".github/scripts/dependabot/*.cjs"]
 }

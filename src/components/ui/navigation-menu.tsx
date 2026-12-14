@@ -1,16 +1,17 @@
 'use client';
 
-import { useCallback, useRef, type ComponentProps, type RefObject } from 'react';
-import { NavigationMenu as Primitive } from '@animate-ui/react/primitives/base-ui/navigation-menu';
-import { NavigationMenu as BaseNavigationMenu } from '@base-ui/react/navigation-menu';
-import { cn } from '@/lib/utils';
+import { type ComponentProps, type RefObject, useCallback, useMemo, useRef } from 'react';
 import {
   NavigationMenuTriggerLabel,
   navigationMenuListStyle,
   navigationMenuTriggerStyle,
 } from './navigation-menu-trigger';
+import { NavigationMenu as BaseNavigationMenu } from '@base-ui/react/navigation-menu';
 import { MenuHighlight } from './menu-highlight';
+import { NavigationMenu as Primitive } from '@animate-ui/react/primitives/base-ui/navigation-menu';
 import { ScrollFadeViewport } from './scroll-fade-viewport';
+import { cn } from '@/lib/utils';
+const scrollFadeViewportRender = <Primitive.Viewport />;
 
 export function NavigationMenu({
   className,
@@ -23,24 +24,32 @@ export function NavigationMenu({
 }) {
   const root = useRef<HTMLDivElement>(null);
   return (
-    <Primitive.Root
-      render={<div ref={root} />}
+    <Primitive.Root<string>
+      render={useMemo(
+        () => (
+          <div ref={root} />
+        ),
+        [root],
+      )}
       className={cn('relative max-w-max', className)}
-      onValueChange={(value, details) => {
-        onValueChange?.(value, details);
-        const target = details.event.target;
-        if (
-          details.reason === 'escape-key' &&
-          !details.isCanceled &&
-          target instanceof Element &&
-          target.closest('.header-menu-panel')
-        ) {
-          // Restore keyboard focus while the closing visual remains mounted.
-          root.current
-            ?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')
-            ?.focus({ preventScroll: true });
-        }
-      }}
+      onValueChange={useCallback(
+        (value, details) => {
+          onValueChange?.(value, details);
+          const { target } = details.event;
+          if (
+            details.reason === 'escape-key' &&
+            !details.isCanceled &&
+            target instanceof Element &&
+            target.closest('.header-menu-panel')
+          ) {
+            // Restore keyboard focus while the closing visual remains mounted.
+            root.current
+              ?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')
+              ?.focus({ preventScroll: true });
+          }
+        },
+        [onValueChange, root],
+      )}
       {...props}
     >
       {children}
@@ -67,13 +76,21 @@ function HeaderMenuPopup({
         anchor={mobile ? mobileAnchor : undefined}
         positionMethod={mobile ? 'absolute' : 'fixed'}
         sideOffset={mobile ? 5 : 12}
-        collisionAvoidance={{ side: 'none', align: 'none', fallbackAxisSide: 'none' }}
+        collisionAvoidance={useMemo(
+          () => ({ side: 'none', align: 'none', fallbackAxisSide: 'none' }),
+          [],
+        )}
       >
         <Primitive.Popup
-          render={<div />}
+          render={useMemo(
+            () => (
+              <div />
+            ),
+            [],
+          )}
           className={cn('header-menu-panel', mobile && 'header-menu-panel-mobile')}
         >
-          <ScrollFadeViewport render={<Primitive.Viewport />} className="header-menu-viewport" />
+          <ScrollFadeViewport render={scrollFadeViewportRender} className="header-menu-viewport" />
         </Primitive.Popup>
       </Primitive.Positioner>
     </Primitive.Portal>
@@ -102,7 +119,9 @@ export const NavigationMenuContent = Primitive.Content;
 
 export function firstNavigationMenuLink(trigger: HTMLButtonElement) {
   const id = trigger.getAttribute('aria-controls');
-  if (!id) return null;
+  if (!id) {
+    return null;
+  }
   return trigger.ownerDocument
     .getElementById(id)
     ?.querySelector<HTMLAnchorElement>('[data-slot="navigation-menu-content"][data-open] a[href]');
@@ -112,23 +131,30 @@ export function NavigationMenuTrigger({ children, onKeyDown, ...props }: Primiti
   return (
     <Primitive.Trigger
       type="button"
-      render={(triggerProps, { open }) => (
-        <button {...triggerProps}>
-          <NavigationMenuTriggerLabel open={open}>{children}</NavigationMenuTriggerLabel>
-        </button>
+      render={useCallback(
+        (triggerProps, { open }) => (
+          <button {...triggerProps}>
+            <NavigationMenuTriggerLabel open={open}>{children}</NavigationMenuTriggerLabel>
+          </button>
+        ),
+        [children],
       )}
       className={navigationMenuTriggerStyle}
-      onKeyDown={(event) => {
-        onKeyDown?.(event);
-        if (event.defaultPrevented || event.baseUIHandlerPrevented || event.key !== 'ArrowDown')
-          return;
-        const first = firstNavigationMenuLink(event.currentTarget);
-        if (first) {
-          event.preventDefault();
-          event.preventBaseUIHandler();
-          first.focus();
-        }
-      }}
+      onKeyDown={useCallback(
+        (event) => {
+          onKeyDown?.(event);
+          if (event.defaultPrevented || event.baseUIHandlerPrevented || event.key !== 'ArrowDown') {
+            return;
+          }
+          const first = firstNavigationMenuLink(event.currentTarget);
+          if (first) {
+            event.preventDefault();
+            event.preventBaseUIHandler();
+            first.focus();
+          }
+        },
+        [onKeyDown],
+      )}
       {...props}
     />
   );

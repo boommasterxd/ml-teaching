@@ -1,6 +1,6 @@
 import type { ML } from '@/constants';
-import type { ProjectedPosition } from '@/lib/feature-projection';
 import type { MLClass } from '@/types/ml';
+import type { ProjectedPosition } from '@/lib/feature-projection';
 
 const shapes = [
   'circle',
@@ -127,16 +127,22 @@ function circlePath({ x, y }: ProjectedPosition, radius: number, sweep: 0 | 1) {
 export function markerPath(position: ProjectedPosition, shape: MarkerShape, radius: number) {
   const { x, y } = position;
   const diameter = radius * 2;
-  if (shape === 'square')
+  if (shape === 'square') {
     return `M${fixed(x - radius)} ${fixed(y - radius)}h${diameter}v${diameter}h-${diameter}Z`;
-  if (shape === 'triangle')
+  }
+  if (shape === 'triangle') {
     return `M${fixed(x)} ${fixed(y - radius)}l${radius} ${diameter}h-${diameter}Z`;
-  if (shape === 'circle') return circlePath(position, radius, 0);
-  if (shape === 'semicircle')
+  }
+  if (shape === 'circle') {
+    return circlePath(position, radius, 0);
+  }
+  if (shape === 'semicircle') {
     return `M${fixed(x - radius)} ${fixed(y + radius / 2)}a${radius} ${radius} 0 0 1 ${diameter} 0Z`;
+  }
   // Opposite winding leaves the hole open where same-class markers overlap.
-  if (shape === 'ring')
+  if (shape === 'ring') {
     return circlePath(position, radius, 0) + circlePath(position, radius / 2, 1);
+  }
   const vertices = polygons[shape].map(
     ([dx, dy]) => `${fixed(x + dx * radius)} ${fixed(y + dy * radius)}`,
   );

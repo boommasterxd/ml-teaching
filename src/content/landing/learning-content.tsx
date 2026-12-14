@@ -1,17 +1,21 @@
-import AnimatedLink from '@/components/AnimatedLink';
-import ScrollReveal from '@/components/hero/ScrollReveal';
-import { EntryReveal } from '@/components/ui/entry-reveal';
 import { Card, CardTitle } from '@/components/ui/card';
-import EverydayQuiz from '@/components/quiz/EverydayQuiz';
-import DeferredKnnQuiz from '@/components/knn-quiz/DeferredKnnQuiz';
-import { Separator } from '@/components/ui/separator';
 import { Heading, Text } from '@/components/ui/typography';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
+import AnimatedLink from '@/components/AnimatedLink';
+import { ArrowRight } from '@/components/icons/arrow-right';
+import { Camera } from '@/components/icons/camera';
+import DeferredKnnQuiz from '@/components/knn-quiz/DeferredKnnQuiz';
+import { EntryReveal } from '@/components/ui/entry-reveal';
+import EverydayQuiz from '@/components/quiz/EverydayQuiz';
 import { ImagePlus } from '@/components/icons/image-plus';
 import { Lightbulb } from '@/components/icons/lightbulb';
-import { Camera } from '@/components/icons/camera';
-import { ArrowRight } from '@/components/icons/arrow-right';
+import ScrollReveal from '@/components/hero/ScrollReveal';
+import { Separator } from '@/components/ui/separator';
 import { learningPaths } from '@/lib/learning-paths';
+const animatedLinkNavigationIcon = {
+  content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
+  position: 'end',
+} as const;
 
 const tips = [
   {
@@ -48,8 +52,8 @@ export function LearningContent() {
           </ScrollReveal>
           <ItemGroup aria-label="Tipps für Trainingsbilder" className="image-tips">
             {tips.map(({ Icon, title, text }, index) => (
-              <ScrollReveal key={title} kind="reading" index={index}>
-                <div role="listitem">
+              <ScrollReveal key={title} kind="reading" index={index} asChild>
+                <li>
                   <Separator />
                   <Item>
                     <ItemContent className="landing-tip-content">
@@ -63,7 +67,7 @@ export function LearningContent() {
                       <ItemDescription className="line-clamp-none">{text}</ItemDescription>
                     </ItemContent>
                   </Item>
-                </div>
+                </li>
               </ScrollReveal>
             ))}
           </ItemGroup>
@@ -115,10 +119,7 @@ function ImageTrainingAction() {
             href={learningPaths.imagePractice}
             size="lg"
             className="mobile-action"
-            navigationIcon={{
-              content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
-              position: 'end',
-            }}
+            navigationIcon={animatedLinkNavigationIcon}
           >
             Jetzt ausprobieren
           </AnimatedLink>

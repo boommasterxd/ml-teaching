@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 /** Synchronous guards cover the interval before React publishes the next UI state. */
 export function useImageActivity(
@@ -23,12 +23,13 @@ export function useImageActivity(
     uploadsRef.current = Math.max(0, uploadsRef.current - 1);
     setUploadCount(uploadsRef.current);
   }, []);
-  const beginImage = useCallback(() => {
-    imagesRef.current++;
-  }, []);
   const endImage = useCallback(() => {
     imagesRef.current = Math.max(0, imagesRef.current - 1);
   }, []);
+  const beginImage = useCallback(() => {
+    imagesRef.current++;
+    return endImage;
+  }, [endImage]);
   const isBusy = useCallback(() => uploadsRef.current > 0 || imagesRef.current > 0, []);
-  return { beginUpload, endUpload, beginImage, endImage, isBusy, hasUploads: uploadCount > 0 };
+  return { beginUpload, endUpload, beginImage, isBusy, hasUploads: uploadCount > 0 };
 }

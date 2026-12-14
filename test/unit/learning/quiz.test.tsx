@@ -1,8 +1,8 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useKnnQuiz } from '@/components/knn-quiz/useKnnQuiz';
 import EverydayQuiz from '@/components/quiz/EverydayQuiz';
 import { INITIAL_QUIZ_ROUND } from '@/lib/recognition-quiz';
+import { useKnnQuiz } from '@/components/knn-quiz/useKnnQuiz';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,6 +37,9 @@ it('judges nearest points and explains both majority votes and ties', () => {
   expect(result.current.announcement).toBe('Hund und Katze haben je 1 Stimme.');
 });
 
+const answer = (title: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Auswählen: ${title}` }));
+
 it('explains everyday examples, counts a correct choice once, and offers a fresh round', async () => {
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -53,8 +56,6 @@ it('explains everyday examples, counts a correct choice once, and offers a fresh
   vi.stubGlobal('IntersectionObserver', Observer);
   vi.stubGlobal('ResizeObserver', Observer);
   render(<EverydayQuiz />);
-  const answer = (title: string) =>
-    fireEvent.click(screen.getByRole('button', { name: `Auswählen: ${title}` }));
   const wrong = INITIAL_QUIZ_ROUND.find(({ correct }) => !correct)!;
   answer(wrong.title);
   expect(screen.getByRole('status').textContent).toContain(wrong.explanation);
@@ -64,7 +65,9 @@ it('explains everyday examples, counts a correct choice once, and offers a fresh
   answer(correct[0].title);
   answer(correct[0].title);
   expect(screen.getByText('1 von 3 gefunden')).toBeTruthy();
-  for (const example of correct.slice(1)) answer(example.title);
+  for (const example of correct.slice(1)) {
+    answer(example.title);
+  }
   expect(await screen.findByRole('heading', { name: 'Alle drei gefunden.' })).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Nochmal spielen' }));

@@ -1,6 +1,6 @@
+import { type ContourSources, contourMedia } from './contour-poster';
 import type { ReactEventHandler } from 'react';
 import { reducedMotionMedia } from '@/lib/media-queries';
-import { contourMedia, type ContourSources } from './contour-poster';
 
 // A picture still needs an img when none of its sources match.
 const emptyImage = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -28,11 +28,8 @@ export default function StaticContourPoster({
       {variants.map((variant) => {
         const { src, srcSet, sizes, width, height } = sources[variant];
         const reducedOnly = !fallback && (shaderFirst || variant === 'desktop');
-        const motion = withoutScripting
-          ? withoutReducedMotion
-          : reducedOnly
-            ? reducedMotionMedia
-            : '';
+        const preference = reducedOnly ? reducedMotionMedia : '';
+        const motion = withoutScripting ? withoutReducedMotion : preference;
         const media = motion ? `${contourMedia[variant]} and ${motion}` : contourMedia[variant];
         return (
           <source

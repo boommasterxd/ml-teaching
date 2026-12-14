@@ -1,5 +1,5 @@
-import type { RefObject } from 'react';
 import type { Goal } from './RewardBoard';
+import type { RefObject } from 'react';
 
 export type PreviewKind = 'image' | 'reward';
 export type PreviewSlots = Record<PreviewKind, RefObject<HTMLDivElement | null>>;

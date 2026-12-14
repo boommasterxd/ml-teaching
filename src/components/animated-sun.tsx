@@ -1,14 +1,14 @@
 'use client';
 
 import * as React from 'react';
-import { motion, type Variants } from 'motion/react';
-
 import {
+  type IconProps,
+  IconWrapper,
   getVariants,
   useAnimateIconContext,
-  IconWrapper,
-  type IconProps,
 } from '@animate-ui/react/icons';
+
+import { type Variants, motion } from 'motion/react';
 
 type SunProps = IconProps<keyof typeof animations>;
 
@@ -77,7 +77,7 @@ function IconComponent({ size, ...props }: SunProps) {
       />
       {SUN_RAYS.map(([x1, y1, x2, y2], index) => (
         <motion.line
-          key={index}
+          key={`${x1}-${y1}`}
           x1={x1}
           y1={y1}
           x2={x2}

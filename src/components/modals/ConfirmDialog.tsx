@@ -1,7 +1,3 @@
-import { useRef, type ReactNode } from 'react';
-import { useDialogReturnFocus } from '../dialog-state';
-import ModalContent from '../ModalContent';
-import { DialogBody, DialogFooter, DialogHeading } from '../ui/dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,6 +6,13 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '../ui/alert-dialog';
+import { DialogBody, DialogFooter, DialogHeading } from '../ui/dialog';
+import { type ReactNode, useCallback, useMemo, useRef } from 'react';
+import ModalContent from '../ModalContent';
+import { useDialogReturnFocus } from '../dialog-state';
+function alertDialogTitleRender(props: React.ComponentProps<'h3'>) {
+  return <h3 {...props}>{props.children}</h3>;
+}
 
 /**
  * Props for the ConfirmDialog component.
@@ -53,41 +56,50 @@ export default function ConfirmDialog({
   const rememberOpener = useDialogReturnFocus(isOpen);
   const cancel = useRef<HTMLButtonElement>(null);
 
+  const alertDialogContentRender = useMemo(
+    () => (
+      <ModalContent maxWidth="md" className="[--dialog-gap:1.25rem]">
+        <DialogHeading icon={icon}>
+          <AlertDialogTitle
+            id={titleId}
+            render={alertDialogTitleRender}
+            className="text-lg font-semibold text-balance leading-tight tracking-tight"
+          >
+            {title}
+          </AlertDialogTitle>
+        </DialogHeading>
+        <DialogBody tabIndex={0} aria-labelledby={titleId}>
+          <AlertDialogDescription
+            id={descId}
+            className="text-sm text-muted-foreground leading-relaxed [overflow-wrap:anywhere]"
+          >
+            {description}
+          </AlertDialogDescription>
+        </DialogBody>
+        <DialogFooter>
+          <AlertDialogCancel ref={cancel}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
+        </DialogFooter>
+      </ModalContent>
+    ),
+    [icon, titleId, title, descId, description, cancel, cancelLabel, onConfirm, confirmLabel],
+  );
+  const alertDialogOnOpenChange = useCallback<
+    NonNullable<React.ComponentProps<typeof AlertDialog>['onOpenChange']>
+  >(
+    (open) => {
+      if (!open) {
+        onClose();
+      }
+    },
+    [onClose],
+  );
   return (
-    <AlertDialog
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
+    <AlertDialog open={isOpen} onOpenChange={alertDialogOnOpenChange}>
       <AlertDialogContent
         aria-modal
         ref={rememberOpener}
-        render={
-          <ModalContent maxWidth="md" className="[--dialog-gap:1.25rem]">
-            <DialogHeading icon={icon}>
-              <AlertDialogTitle
-                id={titleId}
-                render={<h3 />}
-                className="text-lg font-semibold text-balance leading-tight tracking-tight"
-              >
-                {title}
-              </AlertDialogTitle>
-            </DialogHeading>
-            <DialogBody tabIndex={0} role="region" aria-labelledby={titleId}>
-              <AlertDialogDescription
-                id={descId}
-                className="text-sm text-muted-foreground leading-relaxed [overflow-wrap:anywhere]"
-              >
-                {description}
-              </AlertDialogDescription>
-            </DialogBody>
-            <DialogFooter>
-              <AlertDialogCancel ref={cancel}>{cancelLabel}</AlertDialogCancel>
-              <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
-            </DialogFooter>
-          </ModalContent>
-        }
+        render={alertDialogContentRender}
         initialFocus={cancel}
         finalFocus={false}
       />

@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { Heading, Text } from '@/components/ui/typography';
+import { useCallback, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AnimatedFeedback } from '@/components/ui/animated-feedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Heading, Text } from '@/components/ui/typography';
 import type { WallProgress } from './program-run';
 
 const hints = [
@@ -13,6 +13,7 @@ const hints = [
 
 function Hints() {
   const [shown, setShown] = useState(0);
+  const advance = useCallback(() => setShown((current) => (current + 1) % (hints.length + 1)), []);
   return (
     <>
       <Button
@@ -20,11 +21,11 @@ function Hints() {
         variant="outline"
         aria-controls="wall-hint"
         aria-expanded={shown > 0}
-        onClick={() => setShown((shown + 1) % (hints.length + 1))}
+        onClick={advance}
       >
         {['Tipp anzeigen', 'Zweiten Tipp anzeigen', 'Tipps ausblenden'][shown]}
       </Button>
-      <div id="wall-hint" role="status" className="col-span-full">
+      <div id="wall-hint" aria-live="polite" aria-atomic="true" className="col-span-full">
         <AnimatePresence initial={false}>
           {hints.slice(0, shown).map((hint, index) => (
             <AnimatedFeedback key={hint} contentClassName="pt-3">
@@ -62,17 +63,18 @@ export default function WallTask({ progress }: { progress: WallProgress }) {
         <Hints />
       </div>
       {progress.completed && (
-        <div className="grid gap-2" role="status">
+        <div className="grid gap-2" aria-live="polite" aria-atomic="true">
           <ol className="flex flex-wrap gap-x-8 gap-y-2 text-sm tabular-nums">
-            {progress.results.map(({ steps, points }, index) => (
-              <li key={index}>
-                <strong>
-                  {index === progress.results.length - 1 ? 'Letzter' : 'Vorletzter'} Erfolg
-                </strong>
-                {' · '}
-                {steps} Schritte · {points} {Math.abs(points) === 1 ? 'Punkt' : 'Punkte'}
-              </li>
-            ))}
+            {progress.results.map(({ steps, points }, index) => {
+              const label = index === progress.results.length - 1 ? 'Letzter' : 'Vorletzter';
+              return (
+                <li key={label}>
+                  <strong>{label} Erfolg</strong>
+                  {' · '}
+                  {steps} Schritte · {points} {Math.abs(points) === 1 ? 'Punkt' : 'Punkte'}
+                </li>
+              );
+            })}
           </ol>
           {progress.results.length === 2 && (
             <Text>Welcher Weg brauchte weniger Schritte? Wie hat das die Punkte verändert?</Text>

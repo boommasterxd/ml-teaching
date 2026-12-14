@@ -1,5 +1,5 @@
+import { type ExampleSignal, KNN_POINTS } from '@/lib/network-demo';
 import type { ReactNode } from 'react';
-import { KNN_POINTS, type ExampleSignal } from '@/lib/network-demo';
 
 export const KNN_RING_RADIUS = 9;
 

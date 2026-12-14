@@ -1,40 +1,29 @@
 'use client';
 
-import { headerLegalLinks, type LegalPage } from '@/content/site-navigation';
-import AnimatedLink from './AnimatedLink';
-import { legalPageIcons } from './site-navigation-icons';
-import { MenuHighlightItem } from './ui/menu-highlight';
 import {
   NavigationMenu,
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuList,
 } from './ui/navigation-menu';
+import AnimatedLink from './AnimatedLink';
+import { type LegalPage } from '@/content/site-navigation';
+import { MenuHighlightItem } from './ui/menu-highlight';
+import { legalNavigationItems } from './legal-navigation-items';
 
-const pages = headerLegalLinks.map((link) => ({ ...link, Icon: legalPageIcons[link.id] }));
+const pages = legalNavigationItems.map(({ id, href, label, icon }) => {
+  return { id, label, link: <AnimatedLink href={href} variant="ghost" navigationIcon={icon} /> };
+});
 
 /** Compose the highlight and its link in the same client boundary so the item can attach its ref. */
 export default function LegalNavigationLinks({ page }: { page: LegalPage }) {
   return (
     <NavigationMenu orientation="vertical" className="block max-w-none">
       <NavigationMenuList current={page} className="flex-col items-stretch">
-        {pages.map(({ id, href, label, Icon }) => (
+        {pages.map(({ id, label, link }) => (
           <NavigationMenuItem key={id}>
             <MenuHighlightItem value={id}>
-              <NavigationMenuLink
-                active={page === id}
-                className="legal-page-link"
-                render={
-                  <AnimatedLink
-                    href={href}
-                    variant="ghost"
-                    navigationIcon={{
-                      content: <Icon data-icon="inline-start" aria-hidden="true" />,
-                      position: 'start',
-                    }}
-                  />
-                }
-              >
+              <NavigationMenuLink active={page === id} className="legal-page-link" render={link}>
                 {label}
               </NavigationMenuLink>
             </MenuHighlightItem>

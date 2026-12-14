@@ -1,5 +1,5 @@
-import { executeStep, type StepRequest } from '@/lib/q-learning-command';
+import { type StepRequest, executeStep } from '@/lib/q-learning-command';
 
-globalThis.onmessage = ({ data }: MessageEvent<StepRequest>) => {
+globalThis.addEventListener('message', ({ data }: MessageEvent<StepRequest>) => {
   globalThis.postMessage(executeStep(data));
-};
+});

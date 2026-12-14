@@ -1,8 +1,8 @@
 'use client';
 
+import { type ExampleSignal, countVotes, winningSignal } from '@/lib/knn';
+import { KNN_MAX_NEIGHBORS, KNN_MIN_NEIGHBORS, createKnnRound } from '@/lib/knn-quiz';
 import { useState } from 'react';
-import { countVotes, winningSignal, type ExampleSignal } from '@/lib/knn';
-import { createKnnRound, KNN_MAX_NEIGHBORS, KNN_MIN_NEIGHBORS } from '@/lib/knn-quiz';
 
 const names = { dog: 'Hund', cat: 'Katze' };
 
@@ -24,7 +24,9 @@ export function useKnnQuiz() {
   const winner = winningSignal(countVotes(state.round.ranked.slice(0, state.k)));
   const choosePoint = (id: string) => {
     setState((current) => {
-      if (current.result === 'correct') return current;
+      if (current.result === 'correct') {
+        return current;
+      }
       const nearest = current.round.ranked.slice(0, current.k);
       if (!nearest.some((point) => point.id === id)) {
         const attempt = current.error.attempt + 1;
@@ -48,7 +50,9 @@ export function useKnnQuiz() {
     });
   };
   const changeK = (k: number) => {
-    if (!Number.isInteger(k) || k < KNN_MIN_NEIGHBORS || k > KNN_MAX_NEIGHBORS) return;
+    if (!Number.isInteger(k) || k < KNN_MIN_NEIGHBORS || k > KNN_MAX_NEIGHBORS) {
+      return;
+    }
     setState((current) =>
       k === current.k
         ? current
@@ -64,7 +68,9 @@ export function useKnnQuiz() {
   };
   const chooseClass = (signal: ExampleSignal | null) => {
     setState((current) => {
-      if (current.selected.length !== current.k || current.result === 'correct') return current;
+      if (current.selected.length !== current.k || current.result === 'correct') {
+        return current;
+      }
       const votes = countVotes(current.round.ranked.slice(0, current.k));
       const correct = signal === winningSignal(votes);
       const classMistakes = correct ? current.classMistakes : current.classMistakes + 1;
@@ -97,8 +103,11 @@ function voteSentence(
   k: number,
   signal: ExampleSignal | null,
 ) {
-  if (signal === null)
+  if (signal === null) {
     return `Hund und Katze haben je ${votes.dog} ${votes.dog === 1 ? 'Stimme' : 'Stimmen'}.`;
-  if (k === 1) return `Der nächste Nachbar stimmt für ${names[signal]}.`;
+  }
+  if (k === 1) {
+    return `Der nächste Nachbar stimmt für ${names[signal]}.`;
+  }
   return `${votes[signal]} von ${k} Nachbarn stimmen für ${names[signal]}.`;
 }

@@ -1,27 +1,29 @@
 'use client';
 
 import {
-  cloneElement,
-  useLayoutEffect,
-  useRef,
   type ComponentProps,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
+  cloneElement,
+  useLayoutEffect,
+  useMemo,
+  useRef,
 } from 'react';
-import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/base-ui/dialog';
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
+import { MotionConfig, useIsPresent } from 'motion/react';
 import {
-  motionTokens,
   ReducedMotionContext,
+  motionTokens,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import { useRender } from '@base-ui/react/use-render';
-import { MotionConfig, useIsPresent } from 'motion/react';
+import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/base-ui/dialog';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { RemoveScroll } from 'react-remove-scroll';
-import { cn } from '@/lib/utils';
 import { ScrollFadeViewport } from './scroll-fade-viewport';
+import { cn } from '@/lib/utils';
 import { useMotionPreference } from './use-motion-preference';
+import { useRender } from '@base-ui/react/use-render';
+const effectTransition = { duration: 0 } as const;
 
 // Adapted from shadcn/ui's Base UI Dialog; only DialogBody scrolls.
 export const dialogSurface =
@@ -43,11 +45,15 @@ function getDialogTabStops(dialog: HTMLDialogElement) {
 }
 
 function wrapDialogTab(event: KeyboardEvent<HTMLDialogElement>) {
-  if (event.defaultPrevented || event.key !== 'Tab') return;
+  if (event.defaultPrevented || event.key !== 'Tab') {
+    return;
+  }
   const tabStops = getDialogTabStops(event.currentTarget);
-  const first = tabStops[0];
+  const [first] = tabStops;
   const last = tabStops.at(-1);
-  if (!first || !last || event.target !== (event.shiftKey ? first : last)) return;
+  if (!first || !last || event.target !== (event.shiftKey ? first : last)) {
+    return;
+  }
   // Keep the established wrap at the edges; native modality handles the rest.
   event.preventDefault();
   (event.shiftKey ? last : first).focus();
@@ -61,7 +67,7 @@ export function DialogBackdrop() {
     <DialogPrimitive.Backdrop
       data-slot="dialog-backdrop"
       className={dialogScrim}
-      transition={{ duration: 0 }}
+      transition={useMemo(() => ({ duration: 0 }), [])}
       exitTransition={motionTokens.transition.overlay}
       aria-hidden="true"
     />
@@ -114,7 +120,9 @@ export function InitialDialog({ children, ...props }: ComponentProps<'dialog'>) 
   const exitTransition = useTempoTransition(motionTokens.transition.overlay);
   useLayoutEffect(() => {
     const dialog = ref.current;
-    if (!dialog?.isConnected || !dialog.showModal) return;
+    if (!dialog?.isConnected || !dialog.showModal) {
+      return;
+    }
     const focused = document.activeElement;
     const initialFocus =
       focused instanceof HTMLElement && dialog.contains(focused)
@@ -137,7 +145,7 @@ export function InitialDialog({ children, ...props }: ComponentProps<'dialog'>) 
             fade
             initial={false}
             animate={undefined}
-            transition={reduce ? { duration: 0 } : exitTransition}
+            transition={reduce ? effectTransition : exitTransition}
           >
             <dialog
               {...props}
@@ -172,11 +180,13 @@ export function InitialDialogContent({ render }: { render: ReactElement<{ classN
   });
 }
 
+const bodyRegion = <section />;
 export function DialogBody({ className, ...props }: ComponentProps<'div'>) {
   const present = useIsPresent();
   return (
     <ScrollFadeViewport
       enabled={present}
+      render={props['aria-labelledby'] ? bodyRegion : undefined}
       data-slot="dialog-body"
       className={cn(
         '-mx-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain px-1 focus-visible:-outline-offset-4',
@@ -238,7 +248,9 @@ export function DialogTitle({
 }
 
 export function DialogHeading({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
-  if (!icon) return children;
+  if (!icon) {
+    return children;
+  }
   return (
     <div className="flex items-baseline gap-2">
       <span

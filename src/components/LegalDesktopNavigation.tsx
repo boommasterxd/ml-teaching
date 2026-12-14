@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
 import type { LegalPage } from '@/content/site-navigation';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
-import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
 import { useMenuModule } from './use-menu-module';
 
 const loadDesktopLinks = createRetryableLoader(() => import('./LegalNavigationLinks'));
@@ -25,27 +25,44 @@ export default function LegalDesktopNavigation({
   const enhanced = desktop && Links && !staticFocus && !staticPointer;
 
   useEffect(() => {
-    if (desktop) prepare();
+    if (desktop) {
+      prepare();
+    }
   }, [desktop, prepare]);
 
-  if (enhanced) return <Links page={page} />;
+  const divOnBlur = useCallback<NonNullable<React.ComponentProps<'div'>['onBlur']>>(
+    (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        setStaticFocus(false);
+      }
+    },
+    [setStaticFocus],
+  );
+  const divOnFocus = useCallback(() => {
+    setStaticFocus(true);
+    if (desktop) {
+      prepare();
+    }
+  }, [setStaticFocus, desktop, prepare]);
+  const divOnPointerLeave = useCallback(() => setStaticPointer(false), [setStaticPointer]);
+  const divOnPointerEnter = useCallback(() => {
+    if (!desktop) {
+      return;
+    }
+    setStaticPointer(true);
+    prepare();
+  }, [desktop, setStaticPointer, prepare]);
+  if (enhanced) {
+    return <Links page={page} />;
+  }
 
   return (
     <div
       className="menu-highlight-container"
-      onPointerEnter={() => {
-        if (!desktop) return;
-        setStaticPointer(true);
-        prepare();
-      }}
-      onPointerLeave={() => setStaticPointer(false)}
-      onFocus={() => {
-        setStaticFocus(true);
-        if (desktop) prepare();
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setStaticFocus(false);
-      }}
+      onPointerEnter={divOnPointerEnter}
+      onPointerLeave={divOnPointerLeave}
+      onFocus={divOnFocus}
+      onBlur={divOnBlur}
     >
       {children}
     </div>

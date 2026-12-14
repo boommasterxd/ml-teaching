@@ -1,9 +1,9 @@
+import { ANIMATION, ML } from '@/constants';
+import { type TrainingCallbacks, useModelTraining } from '@/hooks/useModelTraining';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ANIMATION, ML } from '@/constants';
-import { useModelTraining, type TrainingCallbacks } from '@/hooks/useModelTraining';
-import { createClassNameValidator } from '@/lib/training-class-names';
 import type { MLClass } from '@/types/ml';
+import { createClassNameValidator } from '@/lib/training-class-names';
 
 vi.mock('@tensorflow/tfjs-core', () => ({
   tensor2d: vi.fn(),
@@ -40,14 +40,14 @@ function useTraining(data: MLClass[], callbacks: TrainingCallbacks) {
   return useModelTraining(data, callbacks, { current: validity, read: () => validity });
 }
 
-function callbacks() {
+function createCallbacks() {
   return { setClassifier: vi.fn(), setHasTrainedModel: vi.fn(), onError: vi.fn() };
 }
 
 it('blocks a training request that would assign conflicting names to separate classes', async () => {
   const data = classes();
   data[1].name = ` ${data[0].name} `;
-  const report = callbacks();
+  const report = createCallbacks();
   const { result } = renderHook(() => useTraining(data, report));
 
   await act(() => result.current.trainModel());
@@ -61,7 +61,7 @@ it('blocks a training request that would assign conflicting names to separate cl
 });
 
 it('disposes a candidate before it can publish against changed training examples', async () => {
-  const report = callbacks();
+  const report = createCallbacks();
   const data = classes();
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   vi.useFakeTimers();

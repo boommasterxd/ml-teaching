@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
-import { ReducedMotionConfig } from '@animate-ui/react/utils/motion';
+import { useCallback, useState } from 'react';
 import Button from '@/components/Button';
+import type { ContourSources } from './contour-poster';
+import ErrorGlassFrame from './ErrorGlassFrame';
 import { Pause } from '@/components/icons/pause';
 import { Play } from '@/components/icons/play';
+import { ReducedMotionConfig } from '@animate-ui/react/utils/motion';
 import { useEntryViewportReady } from '@/components/ui/entry-policy';
-import ErrorGlassFrame from './ErrorGlassFrame';
-import type { ContourSources } from './contour-poster';
 import { useGlassField } from './use-glass-field';
 
 interface ErrorGlassArtworkProps {
@@ -46,6 +46,8 @@ function ErrorGlassScene({
   const stopped = paused || reduce;
   const Icon = stopped || failed ? Play : Pause;
 
+  const action = paused ? 'Animation fortsetzen' : 'Animation pausieren';
+  const playbackLabel = reduce ? 'Bewegung reduziert' : action;
   return (
     <div className="error-glass">
       <ErrorGlassFrame
@@ -84,16 +86,10 @@ function ErrorGlassScene({
           onPointerEnter={prepare}
           onPointerDown={prepare}
           onFocus={prepare}
-          onClick={() => setPaused((value) => !value)}
+          onClick={useCallback(() => setPaused((value) => !value), [setPaused])}
         >
           <Icon data-icon="inline-start" aria-hidden="true" />
-          {failed
-            ? 'Animation nicht verfügbar'
-            : reduce
-              ? 'Bewegung reduziert'
-              : paused
-                ? 'Animation fortsetzen'
-                : 'Animation pausieren'}
+          {failed ? 'Animation nicht verfügbar' : playbackLabel}
         </Button>
       </div>
     </div>

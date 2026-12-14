@@ -1,11 +1,11 @@
 'use client';
 
-import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
-import Button from '../Button';
-import Dialog from '../Dialog';
-import { CheckCircle2 } from '../icons/check-circle2';
-import ModalContent from '../ModalContent';
 import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
+import Button from '../Button';
+import { CheckCircle2 } from '../icons/check-circle2';
+import Dialog from '../Dialog';
+import ModalContent from '../ModalContent';
+import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
 interface WithdrawalDialogProps {
   open: boolean;
@@ -48,7 +48,7 @@ export default function TrainingWithdrawalDialog({
           <DialogTitle id="training-withdrawal-title" className="text-xl">
             Einwilligung widerrufen
           </DialogTitle>
-          <DialogBody tabIndex={0} role="region" aria-labelledby="training-withdrawal-title">
+          <DialogBody tabIndex={0} aria-labelledby="training-withdrawal-title">
             <DialogDescription id="training-withdrawal-message">
               Das Bildtraining wurde beendet und deine lokalen Trainingsdaten wurden gelöscht.
             </DialogDescription>

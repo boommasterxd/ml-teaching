@@ -1,16 +1,16 @@
 'use client';
 
-import { createContext, use, type ComponentProps } from 'react';
-import { motion, MotionConfig, type Variants } from 'motion/react';
-
 import {
   AnimateIcon,
+  type IconProps,
+  IconWrapper,
   getVariants,
   useAnimateIconContext,
-  IconWrapper,
-  type IconProps,
 } from '@animate-ui/react/icons';
-import { motionTokens, ReducedMotionContext } from '@animate-ui/react/utils/motion';
+import { type ComponentProps, createContext, use } from 'react';
+
+import { MotionConfig, type Variants, motion } from 'motion/react';
+import { ReducedMotionContext, motionTokens } from '@animate-ui/react/utils/motion';
 
 type LoaderCircleProps = IconProps<keyof typeof animations>;
 type CircleFrameProps = ComponentProps<typeof motion.svg> & { size?: number };
@@ -98,7 +98,9 @@ function LoadingStroke(props: ComponentProps<typeof motion.path>) {
 }
 
 function LoadingCircleStroke({ playback }: { playback: Playback | false }) {
-  if (!playback) return <path d={circlePath} />;
+  if (!playback) {
+    return <path d={circlePath} />;
+  }
 
   // The selected pulse is opacity-only even when reduced motion is enabled.
   return (

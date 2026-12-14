@@ -1,9 +1,10 @@
-import { readFile, realpath } from 'node:fs/promises';
-import { join, relative } from 'node:path';
-import { containedFile, readArtifact, readJson, replaceArtifact } from './artifacts.mjs';
-import { assetHashes, digest, prepareDocument } from './html.mjs';
-import { policyFor } from './policy.mjs';
 import { assertCacheHeaders, browserCacheRoute } from './browser-cache.mjs';
+import { assetHashes, digest, prepareDocument } from './html.mjs';
+import { containedFile, readArtifact, readJson, replaceArtifact } from './artifacts.mjs';
+import { join, relative } from 'node:path';
+import { readFile, realpath } from 'node:fs/promises';
+import { inSequence } from './sequence.mjs';
+import { policyFor } from './policy.mjs';
 
 // The native router compiles source; provider adapters can use sourceRegex directly.
 export const errorFallbackSource = '/:path((?!_next/static/).*)';
@@ -36,16 +37,22 @@ function selectDocuments(context, routes) {
     if (prerenders.length + staticFiles.length !== 1) {
       throw new Error(`Expected exactly one complete static HTML output: ${pathname}`);
     }
-    const output = prerenders[0];
-    if (output) assertStatic(output);
+    const [output] = prerenders;
+    if (output) {
+      assertStatic(output);
+    }
     const filePath = output?.fallback?.filePath ?? staticFiles[0]?.filePath;
-    if (!filePath) throw new Error(`Missing static HTML: ${pathname}`);
+    if (!filePath) {
+      throw new Error(`Missing static HTML: ${pathname}`);
+    }
     const aliases = output
       ? context.outputs.prerenders
           .filter((item) => item.groupId === output.groupId)
           .map((item) => item.pathname)
       : [];
-    for (const alias of aliases) validateRoute(alias);
+    for (const alias of aliases) {
+      validateRoute(alias);
+    }
     documents.push({
       pathname,
       filePath,
@@ -74,9 +81,12 @@ function assertStatic(output) {
 async function scriptAssets(context) {
   const outputs = new Map();
   for (const output of context.outputs.staticFiles) {
-    if (!output.pathname.startsWith('/_next/static/') || !output.pathname.endsWith('.js')) continue;
-    if (outputs.has(output.pathname))
+    if (!output.pathname.startsWith('/_next/static/') || !output.pathname.endsWith('.js')) {
+      continue;
+    }
+    if (outputs.has(output.pathname)) {
       throw new Error(`Duplicate script output: ${output.pathname}`);
+    }
     outputs.set(output.pathname, output.filePath);
   }
   const root = await realpath(context.distDir);
@@ -86,7 +96,9 @@ async function scriptAssets(context) {
     /** @param {string} pathname */
     async get(pathname) {
       const file = outputs.get(pathname);
-      if (!file) return undefined;
+      if (!file) {
+        return undefined;
+      }
       const canonical = await containedFile(root, file);
       let hashes = loaded.get(canonical);
       if (!hashes) {
@@ -138,27 +150,30 @@ export async function persistNativeHeaders(context, documents, fallbackPolicy, o
       }
     }
   }
-  if (fallbackPolicy)
+  if (fallbackPolicy) {
     manifest.headers.unshift({
       source: errorFallbackSource,
       regex: errorFallbackRegex,
       headers: [{ key: 'Content-Security-Policy', value: fallbackPolicy }],
     });
-  for (const document of documents)
+  }
+  for (const document of documents) {
     manifest.headers.push({
       source: document.pathname,
       regex: outputPattern(document),
       headers: [{ key: 'Content-Security-Policy', value: document.policy }],
     });
+  }
   for (const document of documents) {
     const cache = browserCacheRoute(document, options);
-    if (cache)
+    if (cache) {
       manifest.headers.push({
         source: cache.source,
         regex: cache.sourceRegex,
         missing: cache.missing,
         headers: [{ key: 'Cache-Control', value: cache.headers['Cache-Control'] }],
       });
+    }
   }
   await replaceArtifact(context.distDir, file, JSON.stringify(manifest));
   return file;
@@ -170,7 +185,7 @@ export async function prepareOutputs(context, options) {
   const assets = await scriptAssets(context);
   /** @type {import('./types.js').PreparedOutput[]} */
   const prepared = [];
-  for (const document of documents) {
+  await inSequence(documents, async (document) => {
     const original = await readArtifact(context.distDir, document.filePath);
     const result = await prepareDocument(original, assets, context.config.deploymentId);
     prepared.push({
@@ -179,6 +194,6 @@ export async function prepareOutputs(context, options) {
       inputDigest: digest(original),
       policy: policyFor(result, options.policies),
     });
-  }
+  });
   return { documents: prepared, assetIdentities: assets.identities() };
 }

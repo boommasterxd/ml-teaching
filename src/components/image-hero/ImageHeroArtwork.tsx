@@ -1,20 +1,23 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { useInView } from 'motion/react';
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
-import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
 import {
   motionTokens,
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import ExamplePhoto from '@/components/network/ExamplePhoto';
+import { useCallback, useRef, useState } from 'react';
 import Button from '@/components/Button';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
+import ExamplePhoto from '@/components/network/ExamplePhoto';
 import { Pause } from '@/components/icons/pause';
 import { Play } from '@/components/icons/play';
-import { useControlHydrated } from '@/components/ui/use-control-hydration';
 import { imageHeroCatSizes } from './hero-assets';
+import { useControlHydrated } from '@/components/ui/use-control-hydration';
+import { useInView } from 'motion/react';
+import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
+const inactiveScan = { y: 0, opacity: 0 };
+const effectTransition = { duration: 0 } as const;
+const effectAnimate = { y: [0, 220], opacity: [0, 1, 1, 0] };
 
 function HeroScan({ active, hydrated }: { active: boolean; hydrated: boolean }) {
   const timing = useTempoTransition({
@@ -23,18 +26,13 @@ function HeroScan({ active, hydrated }: { active: boolean; hydrated: boolean }) 
     repeat: Infinity,
     repeatDelay: 1.2,
   });
+  const animation = active ? effectAnimate : inactiveScan;
   return (
     <Effect
       asChild
       initial={false}
-      animate={
-        hydrated
-          ? active
-            ? { y: [0, 220], opacity: [0, 1, 1, 0] }
-            : { y: 0, opacity: 0 }
-          : undefined
-      }
-      transition={active ? timing : { duration: 0 }}
+      animate={hydrated ? animation : undefined}
+      transition={active ? timing : effectTransition}
     >
       <g className="image-hero-scan">
         <rect x="171" y="98" width="238" height="28" fill="url(#image-hero-scan-light)" />
@@ -123,6 +121,8 @@ export default function ImageHeroArtwork() {
   const hydrated = useControlHydrated();
   const [paused, setPaused] = useState(false);
   const active = inView && visible && !reduce && !paused;
+  const action = paused ? 'Animation fortsetzen' : 'Animation pausieren';
+  const playbackLabel = reduce ? 'Bewegung reduziert' : action;
   return (
     <div ref={root} className="image-hero-artwork">
       <HeroScene active={active} hydrated={hydrated} />
@@ -131,10 +131,10 @@ export default function ImageHeroArtwork() {
           variant="ghost"
           size="sm"
           disabled={reduce}
-          onClick={() => setPaused((value) => !value)}
+          onClick={useCallback(() => setPaused((value) => !value), [setPaused])}
         >
           {paused || reduce ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-          {reduce ? 'Bewegung reduziert' : paused ? 'Animation fortsetzen' : 'Animation pausieren'}
+          {playbackLabel}
         </Button>
       </div>
     </div>

@@ -1,5 +1,6 @@
-import { evaluate, validName, type Expression } from './q-learning-expression';
-import { grid, move, type Direction, type Round } from './q-learning-grid';
+import { type Direction, type Round, grid, move } from './q-learning-grid';
+import { type Expression, evaluate, validName } from './q-learning-expression';
+import { hasOwnKey } from './has-own-key';
 
 export const maxBlocks = 50;
 export const maxMoves = 40;
@@ -12,11 +13,10 @@ export const directions = {
   down: 'unten',
   left: 'links',
 } satisfies Record<Direction, string>;
-const choices = Object.keys(directions) as Direction[];
-
 export function isDirection(value: unknown): value is Direction {
-  return typeof value === 'string' && Object.hasOwn(directions, value);
+  return hasOwnKey(directions, value);
 }
+export const directionKeys = Object.keys(directions).filter(isDirection);
 
 export const operations = {
   choose: 'Wähle Richtung',
@@ -61,11 +61,22 @@ function validPercentage(value: unknown) {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
 }
 
+function isOperation(command: Command): command is Extract<Command, { type: Operation }> {
+  return hasOwnKey(operations, command.type);
+}
+
 export function validCommand(command: Command) {
-  if (typeof command?.blockId !== 'string' || !command.blockId || command.blockId.length > 128)
+  if (typeof command?.blockId !== 'string' || !command.blockId || command.blockId.length > 128) {
     return false;
-  if (command.type === 'move') return isDirection(command.direction);
+  }
+  if (isOperation(command)) {
+    return hasOwnKey(percentages, command.type)
+      ? validPercentage(command.percent)
+      : command.percent === undefined;
+  }
   switch (command.type) {
+    case 'move':
+      return isDirection(command.direction);
     case 'random':
     case 'greedy':
       return true;
@@ -77,10 +88,9 @@ export function validCommand(command: Command) {
     case 'until':
     case 'read':
       return !!command.expression;
+    default:
+      return false;
   }
-  if (!Object.hasOwn(operations, command.type)) return false;
-  if (!Object.hasOwn(percentages, command.type)) return command.percent === undefined;
-  return validPercentage(command.percent);
 }
 
 export function cellIndex(round: Round) {
@@ -98,7 +108,9 @@ export function displayValue(value: number) {
 function choose(values: Values, exploration: number) {
   const best = Math.max(...Object.values(values));
   const options =
-    Math.random() < exploration / 100 ? choices : choices.filter((key) => values[key] === best);
+    Math.random() < exploration / 100
+      ? directionKeys
+      : directionKeys.filter((key) => values[key] === best);
   return options[Math.floor(Math.random() * options.length)];
 }
 
@@ -121,14 +133,17 @@ function walk({ round, learning }: Machine, direction: Direction): Machine {
 
 function calculate(request: StepRequest, last: Transition): Learning | null {
   const { learning, round, type } = request;
-  if (type === 'best')
+  if (type === 'best') {
     return {
       ...learning,
       calculation: last.best,
       message: `Bester Folgewert: ${displayValue(last.best)}`,
     };
+  }
   const value = learning.calculation;
-  if (value === undefined) return null;
+  if (value === undefined) {
+    return null;
+  }
   if (type === 'save') {
     const row = { ...valuesAt(learning, last.from), [last.direction]: value };
     return {
@@ -145,8 +160,10 @@ function calculate(request: StepRequest, last: Transition): Learning | null {
     rate: ['×', factor / 100],
     add: ['+', last.old],
   } as const;
-  if (!Object.hasOwn(operands, type)) return null;
-  const [operator, operand] = operands[type as keyof typeof operands];
+  if (!hasOwnKey(operands, type)) {
+    return null;
+  }
+  const [operator, operand] = operands[type];
   const result =
     operator === '×' ? value * operand : value + (operator === '+' ? operand : -operand);
   const right = operand < 0 ? `(${displayValue(operand)})` : displayValue(operand);
@@ -157,9 +174,13 @@ function calculate(request: StepRequest, last: Transition): Learning | null {
 function evaluateBlock(request: Extract<StepRequest, { expression: Expression }>): Machine | null {
   const { round, learning, type, expression } = request;
   const value = evaluate(expression, request);
-  if (value === undefined) return null;
+  if (value === undefined) {
+    return null;
+  }
   if (type === 'if' || type === 'until') {
-    if (typeof value !== 'boolean') return null;
+    if (typeof value !== 'boolean') {
+      return null;
+    }
     return {
       round,
       learning: {
@@ -170,15 +191,18 @@ function evaluateBlock(request: Extract<StepRequest, { expression: Expression }>
     };
   }
   if (type === 'set') {
-    if (typeof value !== 'number') return null;
+    if (typeof value !== 'number') {
+      return null;
+    }
     const variables = { ...learning.variables, [request.name]: value };
     return {
       round,
       learning: { ...learning, variables, message: `${request.name} = ${displayValue(value)}` },
     };
   }
-  if (typeof value === 'boolean')
+  if (typeof value === 'boolean') {
     return { round, learning: { ...learning, condition: value, message: value ? 'Ja' : 'Nein' } };
+  }
   return {
     round,
     learning: { ...learning, calculation: value, message: `Ergebnis: ${displayValue(value)}` },
@@ -187,12 +211,18 @@ function evaluateBlock(request: Extract<StepRequest, { expression: Expression }>
 
 function apply(request: StepRequest): Machine | null {
   const { round, learning, type } = request;
-  if (type === 'move') return walk(request, request.direction);
-  if ('expression' in request) return evaluateBlock(request);
-  if (type === 'times')
+  if (type === 'move') {
+    return walk(request, request.direction);
+  }
+  if ('expression' in request) {
+    return evaluateBlock(request);
+  }
+  if (type === 'times') {
     return { round, learning: { ...learning, message: `Wiederhole ${request.count}-mal` } };
+  }
   if (type === 'choose' || type === 'random' || type === 'greedy') {
-    const chance = type === 'choose' ? (request.percent ?? 0) : type === 'random' ? 100 : 0;
+    const defaultChance = type === 'random' ? 100 : 0;
+    const chance = type === 'choose' ? (request.percent ?? 0) : defaultChance;
     const chosen = choose(valuesAt(learning, cellIndex(round)), chance);
     return {
       round,
@@ -204,8 +234,10 @@ function apply(request: StepRequest): Machine | null {
       },
     };
   }
-  if (type === 'act') return learning.chosen ? walk(request, learning.chosen) : null;
-  if (type === 'repeat')
+  if (type === 'act') {
+    return learning.chosen ? walk(request, learning.chosen) : null;
+  }
+  if (type === 'repeat') {
     return {
       round,
       learning: {
@@ -214,6 +246,7 @@ function apply(request: StepRequest): Machine | null {
         message: 'Weiter beim ersten Block',
       },
     };
+  }
   const next = learning.last && calculate(request, learning.last);
   return next ? { round, learning: next } : null;
 }
@@ -224,8 +257,9 @@ export function executeStep(request: StepRequest): StepResult | null {
     !Number.isSafeInteger(request.runId) ||
     !request.round ||
     !request.learning?.table
-  )
+  ) {
     return null;
+  }
   const { runId, blockId } = request;
   const next = apply(request);
   return next && { runId, blockId, ...next };

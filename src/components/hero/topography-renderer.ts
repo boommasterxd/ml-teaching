@@ -1,11 +1,7 @@
 // Adapted from Animate UI Topography; see docs/third-party-notices.md.
+import { configureTexture, queueGlassPrograms, rasterLimit } from './topography-gl';
+import type { GlassField } from './topography-shaders';
 import { createTopographyContext } from './topography-context';
-import {
-  configureTexture,
-  queueGlassPrograms,
-  rasterLimit,
-  type GlassShape,
-} from './topography-gl';
 
 export interface FieldFrame {
   width: number;
@@ -39,23 +35,28 @@ function initializePrograms(gl: WebGLRenderingContext, programs: Programs) {
   for (const [name, value] of [
     ['hillRadius', 90],
     ['rippleWidth', 60],
-  ] as const)
+  ] as const) {
     gl.uniform1f(gl.getUniformLocation(programs.field, name), value);
+  }
   const glass = uniforms(gl, programs.glass, ['size']);
   gl.useProgram(programs.glass);
   gl.uniform1i(gl.getUniformLocation(programs.glass, 'field'), 0);
   return { field, glass };
 }
 
-function createResources(gl: WebGLRenderingContext, shape: GlassShape) {
+function createResources(gl: WebGLRenderingContext, shape: GlassField) {
   const programs = queueGlassPrograms(gl, shape);
-  if (!programs) return null;
+  if (!programs) {
+    return null;
+  }
   const buffer = gl.createBuffer();
   const fieldTexture = gl.createTexture();
   const framebuffer = gl.createFramebuffer();
   let disposed = false;
   const dispose = () => {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     disposed = true;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteBuffer(buffer);
@@ -92,18 +93,20 @@ function fieldDimensions(field: FieldFrame, limit: number) {
 /** No fallback loop: failed or lost contexts retain the server-rendered poster. */
 export function createTopographyRenderer(
   canvas: HTMLCanvasElement | OffscreenCanvas,
-  shape: GlassShape = 'ring',
+  shape: GlassField = 'ring',
 ) {
   const gl = createTopographyContext(canvas);
   return gl && initializeTopographyRenderer(gl, shape);
 }
 
-export function initializeTopographyRenderer(gl: WebGLRenderingContext, shape: GlassShape) {
+export function initializeTopographyRenderer(gl: WebGLRenderingContext, shape: GlassField) {
   // The reconstruction pass reads the signed silhouette from the alpha channel.
   gl.disable(gl.DITHER);
   const maxRasterDimension = rasterLimit(gl);
   const resources = createResources(gl, shape);
-  if (!resources) return null;
+  if (!resources) {
+    return null;
+  }
   const { programs, fieldTexture, framebuffer } = resources;
   let locations: ReturnType<typeof initializePrograms> | undefined;
   let disposed = false;
@@ -115,23 +118,33 @@ export function initializeTopographyRenderer(gl: WebGLRenderingContext, shape: G
   let allocatedHeight = 0;
   const resizeField = (width: number, height: number) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    if (width === allocatedWidth && height === allocatedHeight) return true;
+    if (width === allocatedWidth && height === allocatedHeight) {
+      return true;
+    }
     gl.bindTexture(gl.TEXTURE_2D, fieldTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fieldTexture, 0);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      return false;
+    }
     allocatedWidth = width;
     allocatedHeight = height;
     return true;
   };
   const draw = (frame: FieldFrame) => {
-    if (disposed || gl.isContextLost()) return false;
+    if (disposed || gl.isContextLost()) {
+      return false;
+    }
     const width = Math.max(1, Math.floor(frame.width * frame.dpr));
     const height = Math.max(1, Math.floor(frame.height * frame.dpr));
-    if (Math.max(width, height) > maxRasterDimension) return false;
+    if (Math.max(width, height) > maxRasterDimension) {
+      return false;
+    }
     if (!locations) {
       const linked = programs.poll();
-      if (linked === 'pending') return linked;
+      if (linked === 'pending') {
+        return linked;
+      }
       if (!linked) {
         dispose();
         return false;
@@ -140,7 +153,9 @@ export function initializeTopographyRenderer(gl: WebGLRenderingContext, shape: G
     }
     const [fieldWidth, fieldHeight] = fieldDimensions(frame, maxRasterDimension);
     try {
-      if (!resizeField(fieldWidth, fieldHeight)) return false;
+      if (!resizeField(fieldWidth, fieldHeight)) {
+        return false;
+      }
       gl.viewport(0, 0, fieldWidth, fieldHeight);
       gl.useProgram(programs.field);
       drawField(gl, locations.field, frame, [fieldWidth, fieldHeight]);
@@ -148,7 +163,7 @@ export function initializeTopographyRenderer(gl: WebGLRenderingContext, shape: G
       gl.viewport(0, 0, width, height);
       gl.useProgram(programs.glass);
       gl.bindTexture(gl.TEXTURE_2D, fieldTexture);
-      gl.uniform2f(locations.glass.size!, width, height);
+      gl.uniform2f(locations.glass.size, width, height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return !gl.isContextLost();
     } finally {
@@ -164,12 +179,12 @@ function drawField(
   frame: FieldFrame,
   size: readonly [number, number],
 ) {
-  gl.uniform2f(at.size!, ...size);
-  gl.uniform2f(at.cssSize!, frame.width, frame.height);
-  gl.uniform1f(at.phase!, (frame.time * 2 * Math.PI) / 10_000);
-  gl.uniform1f(at.lift!, frame.lift);
-  gl.uniform2f(at.hill!, ...frame.hill);
-  gl.uniform4fv(at.ripples!, frame.ripples);
-  gl.uniform1f(at.reach!, Math.hypot(frame.width, frame.height) * 0.8);
+  gl.uniform2f(at.size, ...size);
+  gl.uniform2f(at.cssSize, frame.width, frame.height);
+  gl.uniform1f(at.phase, (frame.time * 2 * Math.PI) / 10_000);
+  gl.uniform1f(at.lift, frame.lift);
+  gl.uniform2f(at.hill, ...frame.hill);
+  gl.uniform4fv(at.ripples, frame.ripples);
+  gl.uniform1f(at.reach, Math.hypot(frame.width, frame.height) * 0.8);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

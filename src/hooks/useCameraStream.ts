@@ -1,11 +1,11 @@
 /** Camera tracks belong to one consent/facing-mode effect, including late requests. */
 import {
-  useState,
-  useLayoutEffect,
-  useRef,
+  type RefObject,
   useCallback,
   useEffectEvent,
-  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
 } from 'react';
 import { CAMERA } from '../constants';
 import type { ErrorCategory } from '../types/errors';
@@ -29,7 +29,9 @@ async function openCamera(facingMode: CameraRequest['facingMode']) {
 
 function stopCameraTracks(tracks: MediaStreamTrack[], onTrackEnded?: () => void) {
   for (const track of tracks) {
-    if (onTrackEnded) track.removeEventListener('ended', onTrackEnded);
+    if (onTrackEnded) {
+      track.removeEventListener('ended', onTrackEnded);
+    }
     track.stop();
   }
 }
@@ -48,7 +50,9 @@ function connectCamera(
   let failureTimer: ReturnType<typeof setTimeout> | undefined;
 
   function releaseCamera() {
-    if (streamRef.current === ownedStream) streamRef.current = null;
+    if (streamRef.current === ownedStream) {
+      streamRef.current = null;
+    }
     ownedStream = null;
     stopCameraTracks(tracks, handleTrackEnded);
     tracks = [];
@@ -56,12 +60,17 @@ function connectCamera(
 
   function failOpening(message: string) {
     const remaining = CAMERA.MIN_FAILURE_PENDING_MS - (performance.now() - startedAt);
-    if (remaining > 0) failureTimer = setTimeout(() => onFailed(message), Math.ceil(remaining));
-    else onFailed(message);
+    if (remaining > 0) {
+      failureTimer = setTimeout(() => onFailed(message), Math.ceil(remaining));
+    } else {
+      onFailed(message);
+    }
   }
 
   function handleTrackEnded() {
-    if (!active || !ownedStream) return;
+    if (!active || !ownedStream) {
+      return;
+    }
     releaseCamera();
     onFailed(disconnectedMessage);
   }
@@ -69,7 +78,9 @@ function connectCamera(
   async function requestCamera() {
     const mediaStream = await openCamera(facingMode).catch(() => null);
     if (!mediaStream) {
-      if (active) failOpening('Die Kamera konnte nicht starten.');
+      if (active) {
+        failOpening('Die Kamera konnte nicht starten.');
+      }
       return;
     }
     if (!active) {
@@ -79,11 +90,15 @@ function connectCamera(
     tracks = mediaStream.getTracks();
     ownedStream = mediaStream;
     streamRef.current = mediaStream;
-    for (const track of tracks) track.addEventListener('ended', handleTrackEnded);
+    for (const track of tracks) {
+      track.addEventListener('ended', handleTrackEnded);
+    }
     if (tracks.some((track) => track.readyState === 'ended')) {
       releaseCamera();
       failOpening(disconnectedMessage);
-    } else onConnected(mediaStream);
+    } else {
+      onConnected(mediaStream);
+    }
   }
 
   void requestCamera();
@@ -123,12 +138,14 @@ export function useCameraStream(
   const reportReady = useEffectEvent(() => onReady?.());
 
   useLayoutEffect(() => {
-    if (!request.active) return;
+    if (!request.active) {
+      return;
+    }
     const disconnect = connectCamera(
       request.facingMode,
       streamRef,
-      (stream) => {
-        setResult({ request, stream });
+      (connected) => {
+        setResult({ request, stream: connected });
         reportReady();
       },
       (message) => {
@@ -139,7 +156,9 @@ export function useCameraStream(
     );
     return () => {
       disconnect();
-      if (failedRequestRef.current === request) failedRequestRef.current = null;
+      if (failedRequestRef.current === request) {
+        failedRequestRef.current = null;
+      }
     };
   }, [request]);
 
