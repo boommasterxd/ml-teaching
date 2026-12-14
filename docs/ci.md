@@ -44,8 +44,10 @@ the same Markdown predicate as the Vercel build filter.
 | `delivery`         | Strict policy and cache headers on native HTTP responses, including errors and navigation payloads                                        |
 
 Selection and the final result gate use `ubuntu-slim`, as does Gitleaks. The
-planner and scanner disable the action's automatic package-manager caching with
-`package-manager-cache: false`. Two standard runners work in parallel. One runs quality
+planner and Gitleaks evidence lookup share a dependency-free local action. Its JavaScript
+entry point loads TypeScript directly with the runner's Node 24 action runtime.
+Neither job installs Node or restores
+packages. Substantive jobs retain the project Node 26 setup. Two standard runners work in parallel. One runs quality
 checks and selected unit tests, the other builds and runs selected browser tests.
 The docs-only and verified-revision paths skip both jobs.
 CI and Gitleaks group code and base-change runs by PR number. GitHub cancels an
@@ -220,7 +222,8 @@ configurations; it may not exceed 5% with a minimum matching token length of 50.
 lint configuration cannot suppress the architecture rules.
 
 Own CI, boundary, quality and Lighthouse scripts are TypeScript, included in the
-strict application typecheck and executed with Node.js 26's native type stripping.
+strict typecheck and executed with native type stripping on Node.js 26 or, for
+the PR action, the bundled Node.js 24 runtime.
 Root configurations also enter lint, size and duplication checks. `.npmrc` enforces
 the approved engine range for npm operations.
 

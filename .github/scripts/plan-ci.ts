@@ -1,7 +1,5 @@
-import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { isDocumentationPath } from '../../scripts/docs-path.ts';
-import { pathToFileURL } from 'node:url';
 import { reusableCheck } from './pr-check-evidence.ts';
 
 const revision = /^[a-f0-9]{40}$/;
@@ -196,7 +194,7 @@ export function createPlan({ base, head, merge }: CiRevisions, readGit = git): C
   return { version: ciPlanVersion, base, head, merge, ...work };
 }
 
-async function main() {
+export function checkoutRevisions() {
   const revisions = {
     base: process.env.CHANGE_BASE_SHA ?? '',
     head: process.env.CHANGE_HEAD_SHA ?? '',
@@ -205,6 +203,10 @@ async function main() {
   if (revisions.merge !== process.env.CHANGE_MERGE_SHA) {
     throw new Error('Checked-out source differs from the CI revision.');
   }
+  return revisions;
+}
+
+export async function selectPlan(revisions: CiRevisions) {
   const { base, head, merge } = revisions;
   if (git(['rev-list', '--parents', '-n', '1', 'HEAD']) !== `${merge} ${base} ${head}`) {
     throw new Error('Unexpected simulated merge parents.');
@@ -217,13 +219,5 @@ async function main() {
         tests: [],
       }
     : createPlan(revisions);
-  const output = process.env.GITHUB_OUTPUT;
-  if (!output) {
-    throw new Error('CI requires GITHUB_OUTPUT.');
-  }
-  appendFileSync(output, `plan=${JSON.stringify(plan)}\n`);
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main();
+  return plan;
 }
