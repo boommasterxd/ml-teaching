@@ -91,8 +91,7 @@ function context(options, rules, base) {
     throw new Error("Cleanup must execute the current trusted default-branch checkout");
   }
   if (["push", "workflow_dispatch"].includes(options.eventName)) {
-    producerContext(options, rules, base, head);
-    return { head, producer: true };
+    return { head, producer: producerContext(options, rules, base, head) };
   }
   if (options.eventName !== "workflow_run" || options.event.action !== "completed") {
     throw new Error("Unsupported cleanup event");
@@ -102,7 +101,7 @@ function context(options, rules, base) {
   if (triggering.id !== eventRun.id || triggering.status !== "completed") {
     throw new Error("Triggering run identity or completion could not be verified");
   }
-  return { head, producer: false };
+  return { head, producer: null };
 }
 
 /** @param {Options} options @param {Policy} rules @param {string} base @param {string} head */
@@ -123,9 +122,35 @@ function producerContext(options, rules, base, head) {
   ) {
     throw new Error("Untrusted producer context");
   }
-  if (!successfulWarmJob(options.api, base, source, producer.job)) {
+  const job = successfulWarmJob(options.api, base, source, producer.job);
+  if (!job) {
     throw new Error("Successful producer job has not been confirmed");
   }
+  return job;
+}
+
+/** Native saves can be skipped or lose a race. Check the completed job's time window.
+ * @param {Cache[]} caches @param {Options} options @param {Policy} rules
+ * @param {Record<string, unknown>} job
+ */
+function createdReplacement(caches, options, rules, job) {
+  replacements([], options.replacements, rules);
+  const start = Date.parse(text(job.started_at));
+  const end = Date.parse(text(job.completed_at));
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    throw new Error("Invalid producer job timestamps");
+  }
+  return options.replacements.some(({ key }) => {
+    const matches = caches.filter(
+      (entry) => entry.ref === `refs/heads/${rules.defaultBranch}` && entry.key === key,
+    );
+    if (matches.length !== 1 || !matches[0].size_in_bytes) {
+      return false;
+    }
+    const created = Date.parse(matches[0].created_at);
+    // Job timestamps have second precision, cache entries can include fractions.
+    return created >= start && created < end + 1000;
+  });
 }
 
 /** @param {Api} api @param {string} base @param {number} number */
@@ -250,7 +275,7 @@ function currentHead(options, base, rules) {
   return text(object(ref.object).sha);
 }
 
-/** @param {Options} options @param {string} base @param {{head:string, producer:boolean}} source */
+/** @param {Options} options @param {string} base @param {ReturnType<typeof context>} source */
 function mainReceipts(options, base, { head, producer }) {
   if (!producer) {
     return recoverReceipts(options, options.policy, base, head);
@@ -259,7 +284,7 @@ function mainReceipts(options, base, { head, producer }) {
   return options.replacements;
 }
 
-/** @param {Candidate[]} batch @param {Cache[]} fresh @param {Options} options @param {string} base @param {{head:string, producer:boolean}} source */
+/** @param {Candidate[]} batch @param {Cache[]} fresh @param {Options} options @param {string} base @param {ReturnType<typeof context>} source */
 function recheckReplacements(batch, fresh, options, base, source) {
   const codeqlIds = new Set(
     batch.flatMap(({ replacement }) => {
@@ -296,7 +321,7 @@ function processBatch(batch, options) {
   });
 }
 
-/** @param {Candidate[]} candidates @param {number} capacity @param {Options} options @param {string} base @param {{head:string, producer:boolean}} source */
+/** @param {Candidate[]} candidates @param {number} capacity @param {Options} options @param {string} base @param {ReturnType<typeof context>} source */
 function processMainBatches(candidates, capacity, options, base, source) {
   let pending = candidates;
   const deleted = [];
@@ -365,7 +390,11 @@ function runLifecycle(options) {
   const source = context(options, rules, base);
   const { head, producer } = source;
   const caches = inventory(options.api, base);
-  if (!producer && !mayNeedCleanup(caches, rules)) {
+  if (
+    producer
+      ? !createdReplacement(caches, options, rules, producer)
+      : !mayNeedCleanup(caches, rules)
+  ) {
     return {
       dryRun: Boolean(options.dryRun),
       deleted: [],
