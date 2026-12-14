@@ -77,6 +77,7 @@ function verifyUnitTests(selected: (typeof unitGroups)[number][]) {
     selected.length === unitGroups.length ? [] : selected.flatMap((group) => ['--project', group]);
   const report = runTests('test', [
     ...filters,
+    '--maxWorkers=2',
     '--allowOnly=false',
     '--reporter=default',
     '--reporter=json',
@@ -135,7 +136,13 @@ function verifyBrowserTests(tests: CiPlan['tests']) {
     selected.length === entries.length
       ? []
       : selected.map((spec) => `(^|/)${RegExp.escape(spec)}$`);
-  const report = runTests('test:e2e', [...filters, '--forbid-only', '--reporter=line,json']);
+  const workers = tests.includes('training-browser') ? ['--fully-parallel', '--workers=2'] : [];
+  const report = runTests('test:e2e', [
+    ...filters,
+    ...workers,
+    '--forbid-only',
+    '--reporter=line,json',
+  ]);
   if (report.errors.length) {
     throw new Error('Playwright reported runner errors.');
   }
