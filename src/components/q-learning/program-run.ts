@@ -16,14 +16,26 @@ export const phases = {
   running: 'Programm läuft',
   paused: 'Pausiert',
   stopped: 'Gestoppt',
-  end: 'Programmende',
+  end: 'Der Roboter ist noch nicht am Ziel. Ergänze einen Block.',
   goal: 'Ziel erreicht',
   limit: 'Limit erreicht',
   error: 'Fehler',
 } as const;
 type Phase = keyof typeof phases;
-export type State = Machine & { phase: Phase };
-export const initialState: State = { round: initialRound, learning: { table: {} }, phase: 'ready' };
+type Result = Pick<Round, 'steps' | 'points'>;
+export type WallProgress = { completed: boolean; results: Result[] };
+
+function recordSuccess(progress: WallProgress, { steps, points }: Round): WallProgress {
+  return { completed: true, results: [...progress.results.slice(-1), { steps, points }] };
+}
+
+export type State = Machine & { phase: Phase; progress: WallProgress };
+export const initialState: State = {
+  round: initialRound,
+  learning: { table: {} },
+  phase: 'ready',
+  progress: { completed: false, results: [] },
+};
 
 export function locked(phase: Phase) {
   return phase === 'running' || phase === 'paused' || phase === 'stepping';
@@ -74,9 +86,11 @@ type RunEditor = Pick<Editor, 'sync' | 'startId' | 'lock' | 'highlight'> & {
 
 export function createRun(update: (state: State) => void) {
   let editor: RunEditor | null = null;
-  let machine: Machine = initialState;
+  let machine: Machine = { round: initialRound, learning: initialState.learning };
+  let progress = initialState.progress;
   let phase: Phase = 'ready';
   let active: Program | undefined;
+  let fromStart = true;
   let remaining = maxRunMs;
   let runId = 0;
   let worker: Worker | undefined;
@@ -98,7 +112,7 @@ export function createRun(update: (state: State) => void) {
       next === 'error' ? (active?.current.blockId ?? null) : (active?.confirmed ?? null),
     );
     phase = next;
-    update({ ...machine, phase });
+    update({ ...machine, phase, progress });
   }
 
   function finish(next: Phase) {
@@ -128,6 +142,8 @@ export function createRun(update: (state: State) => void) {
     if (performance.now() >= deadline) return finish('limit');
     if (!matches(program, machine, result)) return finish('error');
     window.clearTimeout(timer);
+    if (fromStart && result.round.outcome === 'goal' && machine.round.outcome !== 'goal')
+      progress = recordSuccess(progress, result.round);
     machine = { round: result.round, learning: result.learning };
     const end = program.advance(machine);
     if (end) return finish(end);
@@ -149,6 +165,7 @@ export function createRun(update: (state: State) => void) {
     }
     if (programIssue(commands)) return;
     if (mode === 'start') reset(initialRound);
+    if (!active) fromStart = machine.round.steps === 0;
     const program = active ?? new Program(commands);
     active = program;
     const id = ++runId;

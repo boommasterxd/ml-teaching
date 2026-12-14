@@ -1,6 +1,6 @@
 import { TableProperties } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Heading } from '@/components/ui/typography';
 import { grid } from '@/lib/q-learning-grid';
 import {
   directions,
@@ -28,18 +28,16 @@ export default function LearningTable({
   const index = last?.from ?? cellIndex(round);
   const values = valuesAt(learning, index);
   return (
-    <Card
+    <section
       id="q-werte"
       tabIndex={-1}
-      className="robot-panel control-focus scroll-mt-24 wrap-anywhere lg:col-start-2 lg:row-start-2"
+      className="control-focus grid scroll-mt-24 gap-4 border-t pt-6"
     >
-      <CardHeader>
-        <CardTitle>
-          <TableProperties aria-hidden="true" />
-          Q-Learning-Tabelle
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+      <Heading className="workspace-heading robot-heading">
+        <TableProperties aria-hidden="true" />
+        Q-Learning-Tabelle
+      </Heading>
+      <div className="grid gap-3 text-sm">
         <p className="font-medium">
           {last ? 'Vor dem Zug' : 'Aktuelles Feld'} · {position(index)}
         </p>
@@ -104,7 +102,7 @@ export default function LearningTable({
         >
           Versuch und Q-Werte zurücksetzen
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

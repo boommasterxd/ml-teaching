@@ -42,23 +42,14 @@
   stroke-width: 4px;
 }
 
-.robot-panel {
-  min-width: 0;
-  gap: 1rem;
-  padding-block: 1.25rem;
-}
-.robot-panel > [data-slot='card-header'],
-.robot-panel > [data-slot='card-content'] {
-  padding-inline: clamp(0.875rem, 1.6vw, 1.5rem);
-}
-.robot-panel [data-slot='card-title'] {
+.robot-heading {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: clamp(1.25rem, 2vw, 1.6rem);
-  letter-spacing: -0.04em;
+  border: 0;
+  padding-bottom: 0;
 }
-.robot-panel [data-slot='card-title'] svg {
+.robot-heading svg {
   color: var(--primary);
   width: 1.3rem;
 }

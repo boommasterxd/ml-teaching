@@ -65,6 +65,7 @@ function createStart(workspace: Blockly.WorkspaceSvg) {
       y: workspace.horizontalLayout ? 130 : 20,
       movable: false,
       deletable: false,
+      next: { block: { type: 'robot_move', fields: { DIRECTION: 'up' } } },
     },
     workspace,
   );

@@ -65,6 +65,8 @@ test('Blockly runs one local worker step under the production policy', async ({ 
   await expect(page.getByText('Start · Zeile 2, Spalte 2')).toBeVisible();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   const start = editor.locator('.robot_start');
+  await expect(start.locator('.robot_move')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Letzten Block entfernen' }).click();
   await expect(
     editor.getByText('Verbinde mindestens einen Block mit dem Startblock'),
   ).toBeVisible();
@@ -110,9 +112,9 @@ test('connected moves resume at the next block and stop at the goal', async ({ p
   const board = page.locator('#spielfeld');
   await button('Bewegung').click();
   await editor
-    .getByRole('option', { name: 'Gehe nach oben' })
+    .getByRole('option', { name: 'Gehe nach rechts' })
     .click({ position: { x: 18, y: 12 } });
-  for (const direction of ['rechts', 'rechts', 'rechts', 'unten', 'links']) {
+  for (const direction of ['rechts', 'rechts', 'unten', 'links']) {
     await editor.getByRole('option', { name: 'Gehe nach ' + direction }).press('Enter');
   }
   await button('Einzelschritt').press('Enter');
@@ -135,10 +137,6 @@ test('a learner can assemble the update, keep it across attempts and change the 
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const click = (name: string) => editor.getByRole('button', { name, exact: true }).click();
-  await click('Bewegung');
-  await editor
-    .getByRole('option', { name: 'Gehe nach oben' })
-    .click({ position: { x: 18, y: 12 } });
   for (const name of [
     'Lernen',
     'Nimm den besten Folgewert',

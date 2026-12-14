@@ -1,14 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRun, initialState } from '@/components/q-learning/program-run';
 import { executeStep, maxMoves, maxRunMs, type StepRequest } from '@/lib/q-learning-command';
-import { initialRound } from '@/lib/q-learning-grid';
+import { initialRound, move, type Direction } from '@/lib/q-learning-grid';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-function setupRun() {
+function setupRun(directions: Direction[] = Array(maxMoves + 1).fill('up')) {
   vi.useFakeTimers();
   const replies: (() => void)[] = [];
   class DeferredWorker {
@@ -19,24 +19,61 @@ function setupRun() {
     terminate() {}
   }
   vi.stubGlobal('Worker', DeferredWorker);
-  const commands = Array.from({ length: maxMoves + 1 }, (_, index) => ({
-    type: 'move' as const,
-    direction: 'up' as const,
-    blockId: String(index),
-  }));
+  const commands = () =>
+    directions.map((direction, index) => ({
+      type: 'move' as const,
+      direction,
+      blockId: String(index),
+    }));
   let state = initialState;
   const run = createRun((next) => {
     state = next;
   });
   run.attach({
     sync: vi.fn(),
-    snapshot: () => ({ commands }),
+    snapshot: () => ({ commands: commands() }),
     startId: 'start',
     lock: vi.fn(),
     highlight: vi.fn(),
   });
   return { run, state: () => state, reply: () => replies.shift()?.() };
 }
+
+it('keeps only the last two program successes, including blocked moves in the score', () => {
+  const path: Direction[] = ['up', 'right', 'right', 'right', 'down'];
+  const { run, state, reply } = setupRun(path);
+  function finish() {
+    for (let i = 0; i < path.length; i++) {
+      reply();
+      vi.advanceTimersByTime(600);
+    }
+  }
+  run.reset(move(initialRound, 'right'));
+  run.execute('step');
+  reply();
+  run.execute('resume');
+  finish();
+  expect(state().progress.completed).toBe(false);
+
+  run.execute('start');
+  finish();
+  expect(state().progress).toEqual({ completed: true, results: [{ steps: 5, points: 6 }] });
+  path.unshift('right');
+  run.execute('start');
+  finish();
+  path.splice(0, path.length, 'down', 'down', 'down', 'right', 'right', 'right', 'up', 'up', 'up');
+  run.reset(initialRound);
+  run.execute('step');
+  reply();
+  run.execute('resume');
+  finish();
+  run.edited();
+  run.reset(initialRound);
+  expect(state().progress.results).toEqual([
+    { steps: 6, points: 4 },
+    { steps: 9, points: 2 },
+  ]);
+});
 
 it('isolates a fresh attempt from pending replies and the previous deadline', () => {
   const { run, state, reply } = setupRun();
@@ -49,7 +86,7 @@ it('isolates a fresh attempt from pending replies and the previous deadline', ()
   run.reset(initialRound);
   run.execute('step');
   reply();
-  expect(state()).toEqual({ phase: 'stepping', round: initialRound, learning: { table: {} } });
+  expect(state()).toEqual({ ...initialState, phase: 'stepping' });
   vi.advanceTimersByTime(4000);
   reply();
   expect(state()).toMatchObject({ phase: 'stepped', round: { steps: 1 } });
