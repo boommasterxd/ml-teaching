@@ -1,14 +1,15 @@
 'use client';
 
 import type { ComponentProps, ReactElement } from 'react';
-import { Menu as Primitive } from '@animate-ui/react/primitives/base-ui/menu';
+import { MenuHighlight, MenuHighlightItem } from './menu-highlight';
+import { ActionFeedback } from './action-feedback';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
-import { cn } from '@/lib/utils';
 import { Check } from '../icons/check';
 import { Minus } from '../icons/minus';
-import { ActionFeedback } from './action-feedback';
-import { MenuHighlight, MenuHighlightItem } from './menu-highlight';
+import { Menu as Primitive } from '@animate-ui/react/primitives/base-ui/menu';
 import { ScrollFadeViewport } from './scroll-fade-viewport';
+import { cn } from '@/lib/utils';
+import { useCallback } from 'react';
 
 type MenuPosition = Pick<Primitive.Positioner.Props, 'anchor' | 'sideOffset' | 'align'>;
 const menuItemClass =
@@ -32,6 +33,12 @@ export function DropdownMenuContent({
     // Base UI 1.9 accepts false at runtime but omits initialFocus from Menu.Popup's types.
     initialFocus?: false;
   }) {
+  const primitivePositionerRender = useCallback<
+    Exclude<
+      React.ComponentProps<typeof Primitive.Positioner>['render'],
+      React.ReactElement | undefined
+    >
+  >((positionerProps) => <div {...positionerProps} hidden={undefined} />, []);
   return (
     <Primitive.Portal keepMounted={keepMounted}>
       <Primitive.Positioner
@@ -43,11 +50,7 @@ export function DropdownMenuContent({
         positionMethod="fixed"
         className="z-50"
         // Preserve the captured box while Base UI keeps the closed menu invisible and inert.
-        render={
-          keepMounted
-            ? (positionerProps) => <div {...positionerProps} hidden={undefined} />
-            : undefined
-        }
+        render={keepMounted ? primitivePositionerRender : undefined}
       >
         <Primitive.Popup
           {...props}
@@ -56,8 +59,11 @@ export function DropdownMenuContent({
             'flex max-h-(--available-height) min-w-[8rem] max-w-[calc(100vw-2rem)] origin-(--transform-origin) flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md outline-none [&_[role^=menuitem]:not([data-disabled])]:opacity-100!',
             className,
           )}
-          render={(surfaceProps, { open }) => (
-            <div {...surfaceProps} inert={!open || undefined} aria-hidden={!open || undefined} />
+          render={useCallback(
+            (surfaceProps, { open }) => (
+              <div {...surfaceProps} inert={!open || undefined} aria-hidden={!open || undefined} />
+            ),
+            [],
           )}
         >
           <ScrollFadeViewport className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain p-1">

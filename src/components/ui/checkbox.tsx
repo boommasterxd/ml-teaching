@@ -1,48 +1,44 @@
 'use client';
 
-import type { ComponentProps } from 'react';
-import { Toggle } from '@animate-ui/react/primitives/base-ui/toggle';
-import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
-import { cn } from '@/lib/utils';
 import { Check as CheckIcon } from '../icons/check';
+import type { ComponentProps } from 'react';
+import { Input } from './input';
+import { cn } from '@/lib/utils';
+import { useCallback } from 'react';
+import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
-type CheckboxProps = Omit<ComponentProps<'button'>, 'value'> & {
+type CheckboxProps = Pick<
+  ComponentProps<'input'>,
+  'id' | 'aria-labelledby' | 'aria-describedby' | 'className'
+> & {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
 };
 
-// Consent Toggle renders a style-free labeled button. Base UI Checkbox emits an
-// inline-styled form input during server rendering.
+// A native input keeps the consent form free of inline styles through hydration.
 export function Checkbox({ className, checked, onCheckedChange, ...props }: CheckboxProps) {
   const reduceMotion = useShouldReduceMotion();
-
   return (
-    <Toggle
-      {...props}
-      render={<button />}
-      role="checkbox"
-      aria-checked={checked}
-      aria-pressed={undefined}
-      pressed={checked}
-      onPressedChange={onCheckedChange}
-      onKeyDown={(event) => {
-        props.onKeyDown?.(event);
-        if (event.key === 'Enter') event.preventDefault();
-      }}
-      data-slot="checkbox"
-      className={cn(
-        'control-focus peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-destructive/40 dark:aria-checked:bg-primary',
-        className,
-      )}
-    >
+    <span className={cn('relative inline-grid size-4 shrink-0', className)}>
+      <Input
+        {...props}
+        type="checkbox"
+        checked={checked}
+        data-slot="checkbox"
+        onChange={useCallback(
+          (event) => onCheckedChange(event.currentTarget.checked),
+          [onCheckedChange],
+        )}
+        className="size-full cursor-pointer appearance-none rounded-[4px] p-0 checked:border-primary checked:bg-primary dark:checked:bg-primary"
+      />
       {checked && (
         <span
           data-slot="checkbox-indicator"
-          className="grid place-content-center text-current transition-none"
+          className="pointer-events-none absolute inset-0 grid place-content-center text-primary-foreground"
         >
           <CheckIcon className="size-3.5" aria-hidden="true" animate={!reduceMotion} />
         </span>
       )}
-    </Toggle>
+    </span>
   );
 }

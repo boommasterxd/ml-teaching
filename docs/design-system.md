@@ -74,21 +74,22 @@ The previews use small, fixed SVGs and require no ML model or simulation.
 The homepage and learning hub share their topics and destinations through
 `src/content/learning-areas.ts`; route actions use the native intent links.
 The homepage and learning hub use `LearningPracticeAction` for both subjects.
-A pending exercise displays “Coming Soon” as the visible name of a disabled button.
+Both subjects link to their explanation and practice routes.
 On the homepage, both actions follow the question “Willst du es selbst ausprobieren?”.
 The reward board remains visible during the shared preview cycle.
 The hero's fragment link focuses the combined experiments section and uses smooth
 browser scrolling on activation. Reduced motion uses the native fragment jump.
 The opportunities, limitations and entry questions follow the previews.
-The Q-learning workspace uses the shared page width and glass cards. A
-compact heading and expandable guide precede the program, board and Q-table.
+The Q-learning workspace starts with a compact heading and a wall task with
+two optional hints. An expandable guide follows the program, board and Q-table.
 At `lg` and above, the board and table stack to the right of the editor.
 The playfield uses a five-column grid of square cells. Static symbols mark
 the robot, start, walls and goal. Shared buttons move the robot or reset the round.
 
 Blockly owns block connections, field editing and dragging on the dotted canvas.
 Seven labeled categories open a native flyout beside the start block or above
-it on narrow canvases. Only the start block is present initially. Clicking, tapping or
+it on narrow canvases. An upward move is attached to the fixed start block initially.
+Clicking, tapping or
 pressing Enter on a block fills the first compatible open input in expression order or appends
 to the selected main, loop or branch sequence. Each direction adds a new move.
 A stand-alone value gets a calculation block. The toolbar provides undo, redo,
@@ -147,8 +148,7 @@ Photographic inputs use these assets rather than animal glyphs; decorative SVG
 scenes embed the same style-free image through a fixed-size foreignObject.
 The image explanation keeps the original six-section learning journey below its
 hero, with technique before the explanatory animation and training steps. Its workspace
-lives on a separate practice route. The hub displays one inactive “Coming Soon” action
-for Q-learning while its explanation and practice are pending.
+lives on a separate practice route.
 The shared Lucide Brain glyph defines the brand. Its stroke uses the local primary color.
 The SVG favicon and PNG Apple icon use the same glyph.
 
@@ -204,10 +204,10 @@ other notices by the visible limit, replacing an older notice of the same lifeti
 when needed. Field errors, exercise results
 and recovery for a blocked step stay with their controls.
 
-The standalone appearance switch and consent checkboxes use Base UI Toggle
-with their respective switch and checkbox semantics. The Base UI 1.9 form
+The standalone appearance switch uses Base UI Toggle. Consent checkboxes use the
+shared native checkbox input with an animated checkmark. The Base UI 1.9 form
 primitives emit an inline-styled hidden input, which the static CSP rejects.
-The shared wrappers keep each button stable through hydration and preserve the
+The shared wrappers keep each control stable through hydration and preserve the
 animated thumb and checkmark. These controls update local React state.
 Dropdown menu items retain full opacity while Animate UI staggers their translation
 and blur in the legal dropdown. The shared content wrapper fixes enabled-item
@@ -857,7 +857,7 @@ preload the matching still below the shared medium breakpoint. The native
 500 page emits this preload in its document head. The App Router recovery
 screen requests its still as soon as it renders.
 After 500 ms of active waiting for the first frame, the shared Spinner mounts.
-On the homepage, the Spinner also requests the matching still. Once it decodes,
+On the homepage and the Q-learning introduction, the Spinner also requests the matching still. Once it decodes,
 the still replaces the Spinner while the renderer continues. A first draw or
 the end of waiting also clears the Spinner. If the homepage draws the first frame
 within 500 ms and no still is visible, only the canvas fades in over 200 ms.
@@ -876,12 +876,16 @@ transition to avoid a second Suspense reveal. With OffscreenCanvas support, a
 same-origin worker checks for a WebGL context with standard derivatives before
 importing its shader renderer.
 The caller keeps one draw in flight and coalesces pending resizes. Browsers
-without canvas transfer use the same context requirements on the main thread.
+without canvas transfer use the same context requirements on the main thread. A
+worker that fails before its first draw gets one main-thread attempt on a fresh
+canvas.
 
-A renderer failure or the two-second active first-frame deadline ends startup
-and shows the still. Pausing before the first draw also shows the still until
-playback draws a frame. Static error pages reuse the preloaded still on narrow
-viewports and request it on wider viewports as needed. Page exit, reduced
+After two seconds of active startup the still takes over while the renderer
+continues preparing. The first successful draw reveals the interactive artwork.
+If startup fails or the mounted renderer produces no frame within fifteen seconds
+of active waiting, the still remains. Pausing before the first draw also shows the
+still until playback draws a frame. Static error pages reuse the preloaded still on
+narrow viewports and request it on wider viewports as needed. Page exit, reduced
 motion, a hidden tab or a lost context releases the renderer. If the
 light-impulse button has focus, its removal returns focus to the adjacent
 playback control, including when the control is disabled.
@@ -1007,7 +1011,7 @@ downloaded from an external photo provider. They are versioned native static Web
 optimizer URLs and AVIF-first negotiation. Its shared `exampleImageProps` helper
 omits the native transparent-color style so CSS owns image appearance, preserving
 strict SSG `style-src-attr 'none'`. `ExamplePhoto.tsx` renders these prepared props
-through the shared img element; its exact ESLint exception permits that native element.
+through the shared img element; its exact Oxlint exception permits that native element.
 Check initial styles and optimizer sources directly in the production browser when
 changing this path.
 

@@ -9,11 +9,19 @@ export function drawFeatureFrame(
   const width = 'videoWidth' in source ? source.videoWidth : source.naturalWidth || source.width;
   const height =
     'videoHeight' in source ? source.videoHeight : source.naturalHeight || source.height;
-  if (width <= 0 || height <= 0) return false;
-  if (canvas.width !== ML.FEATURE_CANVAS_SIZE) canvas.width = ML.FEATURE_CANVAS_SIZE;
-  if (canvas.height !== ML.FEATURE_CANVAS_SIZE) canvas.height = ML.FEATURE_CANVAS_SIZE;
+  if (width <= 0 || height <= 0) {
+    return false;
+  }
+  if (canvas.width !== ML.FEATURE_CANVAS_SIZE) {
+    canvas.width = ML.FEATURE_CANVAS_SIZE;
+  }
+  if (canvas.height !== ML.FEATURE_CANVAS_SIZE) {
+    canvas.height = ML.FEATURE_CANVAS_SIZE;
+  }
   const context = canvas.getContext('2d');
-  if (!context) return false;
+  if (!context) {
+    return false;
+  }
   context.setTransform(1, 0, 0, 1, 0, 0);
   if (mirror) {
     context.translate(canvas.width, 0);

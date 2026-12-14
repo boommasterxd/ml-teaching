@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { copyFileSync, globSync, mkdtempDisposableSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 using project = mkdtempDisposableSync(join(tmpdir(), 'ml-teaching-typecheck-'));
@@ -27,5 +27,5 @@ const types = globSync('.next/types/**/*.ts', { cwd: project.path });
 const files = [...new Set(['next-env.d.ts', '.next/types/validator.ts', ...types])];
 writeFileSync(configPath, JSON.stringify({ ...config, files }));
 
-const tsc = fileURLToPath(import.meta.resolve('typescript/bin/tsc'));
+const tsc = fileURLToPath(new URL('./bin/tsc', import.meta.resolve('typescript/package.json')));
 execFileSync(process.execPath, [tsc, '--project', configPath], options);

@@ -10,11 +10,13 @@ import {
   CircleDot,
   Flag,
 } from 'lucide-react';
+import { type MouseEvent, useCallback } from 'react';
+import { directions, isDirection } from '@/lib/q-learning-command';
 import { grid, initialRound, move, rewards } from '@/lib/q-learning-grid';
-import { directions } from '@/lib/q-learning-command';
-import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
+import { FieldSet } from './ui/field';
 import { Text } from './ui/typography';
+import { cn } from '@/lib/utils';
 
 const controls = [
   ['left', 'Links', ArrowLeft],
@@ -32,6 +34,9 @@ const feedback = {
 };
 
 const landmarks = { S: 'Start', '#': 'Mauer', G: 'Ziel' };
+const cells = grid.flatMap((line, row) =>
+  Array.from(line, (tile, column) => ({ tile, row, column, id: `${row}:${column}` })),
+);
 const description = grid
   .map((line, row) =>
     Array.from(line, (tile, column) =>
@@ -63,16 +68,14 @@ function Cell({ tile, occupied }: { tile: string; occupied: boolean }) {
 
 function Board({ row, column }: { row: number; column: number }) {
   return (
-    <div
-      className="grid grid-cols-5 gap-1.5"
-      role="img"
-      aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${description}`}
-    >
-      {grid.map((line, y) =>
-        Array.from(line, (tile, x) => (
-          <Cell key={y * line.length + x} tile={tile} occupied={row === y && column === x} />
-        )),
-      )}
+    <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
+      {cells.map((cell) => (
+        <Cell
+          key={cell.id}
+          tile={cell.tile}
+          occupied={row === cell.row && column === cell.column}
+        />
+      ))}
     </div>
   );
 }
@@ -140,37 +143,50 @@ export default function QLearningGrid({
   automatic: boolean;
 }) {
   const { row, column, outcome } = round;
+  const moveRobot = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const { value } = event.currentTarget;
+      if (isDirection(value)) {
+        onChange(move(round, value));
+      }
+    },
+    [onChange, round],
+  );
+  const reset = useCallback(() => onChange(initialRound), [onChange]);
   return (
     <div className="mx-auto grid max-w-sm gap-4">
-      <div role="status" aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
+      <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
         <RoundResult round={round} />
       </div>
-      <figure className="grid gap-3">
+      <figure
+        className="grid gap-3"
+        aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${description}`}
+      >
         <Board row={row} column={column} />
         <Legend />
       </figure>
-      <div
-        role="group"
+      <FieldSet
         aria-label="Roboter bewegen"
-        className="flex flex-wrap justify-center gap-2"
+        className="min-w-0 flex-row flex-wrap justify-center gap-2"
       >
         {controls.map(([direction, label, Icon]) => (
           <Button
             key={direction}
+            value={direction}
             size="icon-lg"
             className="size-11"
             aria-label={label}
             disabled={locked || outcome === 'goal'}
             focusableWhenDisabled
-            onClick={() => onChange(move(round, direction))}
+            onClick={moveRobot}
           >
             <Icon aria-hidden="true" />
           </Button>
         ))}
-        <Button variant="outline" className="h-11" onClick={() => onChange(initialRound)}>
+        <Button variant="outline" className="h-11" onClick={reset}>
           Neuer Versuch
         </Button>
-      </div>
+      </FieldSet>
     </div>
   );
 }

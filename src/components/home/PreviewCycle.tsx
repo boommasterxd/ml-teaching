@@ -1,3 +1,6 @@
+import type { PreviewPlayback, PreviewSlots } from './preview-types';
+import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
+import { rewardPreviewFade, signalPreviewFade } from './preview-motion';
 import {
   useEffect,
   useEffectEvent,
@@ -6,14 +9,11 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useInView } from 'motion/react';
 import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
-import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
 import { prepareExample } from '@/components/network/prepare-example';
-import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
 import { useHomePlayback } from './HomePlaybackProvider';
-import { rewardPreviewFade, signalPreviewFade } from './preview-motion';
-import type { PreviewPlayback, PreviewSlots } from './preview-types';
+import { useInView } from 'motion/react';
+import { usePageVisible } from '@animate-ui/react/utils/use-page-visible';
 
 const desktopTurnMs = 4_000;
 const desktopRestMs = 1_000;
@@ -28,7 +28,9 @@ const turns = [
 ] as const;
 
 function visibleStep(step: number, imageVisible: boolean, rewardVisible: boolean) {
-  if (imageVisible === rewardVisible) return step;
+  if (imageVisible === rewardVisible) {
+    return step;
+  }
   const visiblePanel = imageVisible ? 'image' : 'reward';
   return turns[step % turns.length].panel === visiblePanel ? step : step + 1;
 }
@@ -38,15 +40,21 @@ function useDogPhoto(prepare: boolean) {
   const pending = useRef<ReturnType<typeof prepareExample> | undefined>(undefined);
 
   useEffect(() => {
-    if (!prepare || photo !== 'pending') return;
+    if (!prepare || photo !== 'pending') {
+      return;
+    }
     let active = true;
     pending.current ??= prepareExample('dog');
     void pending.current.then(
       () => {
-        if (active) setPhoto('ready');
+        if (active) {
+          setPhoto('ready');
+        }
       },
       () => {
-        if (active) setPhoto('unavailable');
+        if (active) {
+          setPhoto('unavailable');
+        }
       },
     );
     return () => {
@@ -80,7 +88,9 @@ function useDesktopPlayback(
   const turn = turns[step % turns.length];
   const imageTurn = turn.panel === 'image';
   const nextVisible = visibleStep(step, showImageMotion, showRewardMotion);
-  if (nextVisible !== step) setCycle({ step: nextVisible, resting: false });
+  if (nextVisible !== step) {
+    setCycle({ step: nextVisible, resting: false });
+  }
   const dogTurn = imageTurn && turn.signal === 'dog';
   const waitingForDog = dogTurn && showImageMotion && dogPhoto === 'pending';
   const playing = (showImageMotion || showRewardMotion) && !waitingForDog;
@@ -90,12 +100,16 @@ function useDesktopPlayback(
   const duration = resting ? fadeSeconds * tempo * 1000 + desktopRestMs : desktopTurnMs;
   const activePanel = playing && !resting ? turn.panel : null;
 
-  const advance = useEffectEvent(() => {
-    setCycle(!resting && handoff ? { step, resting: true } : { step: step + 1, resting: false });
-  });
+  const shouldHandOff = useEffectEvent(() => handoff);
   useEffect(() => {
-    if (!playing) return;
-    const timer = window.setTimeout(() => advance(), duration);
+    if (!playing) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setCycle(
+        !resting && shouldHandOff() ? { step, resting: true } : { step: step + 1, resting: false },
+      );
+    }, duration);
     return () => window.clearTimeout(timer);
   }, [duration, playing, resting, step]);
 
@@ -123,7 +137,9 @@ function useMobileTurn(visible: boolean, fadeSeconds: number) {
 
   const duration = active ? mobileTurnMs * tempo : fadeSeconds * tempo * 1000 + mobileRestMs;
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      return;
+    }
     const timer = window.setTimeout(() => setCycle({ visible, phase: phase + 1 }), duration);
     return () => window.clearTimeout(timer);
   }, [duration, phase, visible]);

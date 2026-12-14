@@ -1,5 +1,5 @@
 /** Loads browser ML code and model weights only after explicit consent. */
-import { useState, useEffect, useRef, useCallback, useEffectEvent } from 'react';
+import type { Classifier, FeatureExtractor } from '../types/ml-models';
 import { ML, MODEL_LOAD_RETRY } from '../constants';
 import {
   acquireWebGlBackend,
@@ -9,8 +9,8 @@ import {
   retainBackendWork,
   retireModel,
 } from '../lib/ml-runtime';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ErrorCategory } from '../types/errors';
-import type { Classifier, FeatureExtractor } from '../types/ml-models';
 
 interface RetryOptions {
   maxAttempts: number;
@@ -22,8 +22,9 @@ async function loadWithRetry<T>(
   fn: () => Promise<T>,
   options: RetryOptions,
   signal: AbortSignal,
+  attempt = 1,
 ): Promise<T> {
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+  if (attempt <= options.maxAttempts) {
     signal.throwIfAborted();
     try {
       return await fn();
@@ -32,8 +33,9 @@ async function loadWithRetry<T>(
       if (
         attempt === options.maxAttempts ||
         (error instanceof DOMException && error.name === 'TimeoutError')
-      )
+      ) {
         throw error;
+      }
       await new Promise<void>((resolve, reject) => {
         const abort = () => {
           clearTimeout(timer);
@@ -48,6 +50,7 @@ async function loadWithRetry<T>(
         );
         signal.addEventListener('abort', abort, { once: true });
       });
+      return loadWithRetry(fn, options, signal, attempt + 1);
     }
   }
   throw new Error('No model load attempts configured.');
@@ -61,9 +64,10 @@ let pendingModelLoad: Promise<FeatureExtractor> | undefined;
 async function loadWhenIdle(load: MobileNetLoader, signal: AbortSignal) {
   // An already-started GPU warmup cannot be cancelled. Do not start another
   // graph download until the abandoned attempt has finished releasing it.
-  while (pendingModelLoad) {
+  if (pendingModelLoad) {
     await pendingModelLoad.catch(() => {});
     signal.throwIfAborted();
+    return loadWhenIdle(load, signal);
   }
   signal.throwIfAborted();
   pendingModelLoad = load(signal);
@@ -98,7 +102,9 @@ function loadModelWithDeadline(
       MODEL_LOAD_RETRY.LOAD_TIMEOUT_MS,
     );
     signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) abort();
+    if (signal.aborted) {
+      abort();
+    }
     const release = retainBackendWork();
     void loadWhenIdle(loadModel, signal)
       .then(
@@ -111,7 +117,9 @@ function loadModelWithDeadline(
           resolve(model);
         },
         (error) => {
-          if (finished) return;
+          if (finished) {
+            return;
+          }
           finish();
           reject(error);
         },
@@ -208,14 +216,20 @@ export function useModelLoader(
 
   const setClassifier = useCallback((next: Classifier | null) => {
     const previous = classifierRef.current;
-    if (previous === next) return;
+    if (previous === next) {
+      return;
+    }
     classifierRef.current = next;
     updateClassifier(next);
-    if (previous) retireModel(previous);
+    if (previous) {
+      retireModel(previous);
+    }
   }, []);
 
   useEffect(() => {
-    if (!hasConsented) return;
+    if (!hasConsented) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     const loaders = getLoaders();
@@ -223,13 +237,17 @@ export function useModelLoader(
     let model: FeatureExtractor | null = null;
     let pendingClassifier: Classifier | null = null;
     const setText = (text: string) => {
-      if (!signal.aborted) setLoadingText(text);
+      if (!signal.aborted) {
+        setLoadingText(text);
+      }
     };
 
     async function initModels() {
       const releaseWork = retainBackendWork();
       try {
-        if (backend) setText('Das Bildtraining wird vorbereitet.');
+        if (backend) {
+          setText('Das Bildtraining wird vorbereitet.');
+        }
         // Resources remain consent-gated. Only local code can load in parallel with backend setup.
         const [, loadClassifier, loadFeatureExtractor] = await Promise.all([
           backend?.ready ?? loaders?.initBackend?.(setText, signal),
@@ -253,10 +271,14 @@ export function useModelLoader(
       } catch {
         pendingClassifier?.dispose();
         pendingClassifier = null;
-        if (model) retireModel(model);
+        if (model) {
+          retireModel(model);
+        }
         model = null;
         backend?.release?.();
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
         reportError('model', 'Fehler beim Laden der KI-Modelle. Bitte lade die Seite neu.');
         setIsModelLoading(false);
       } finally {
@@ -267,7 +289,9 @@ export function useModelLoader(
     return () => {
       controller.abort(new DOMException('Model loading cancelled', 'AbortError'));
       setClassifier(null);
-      if (model) retireModel(model);
+      if (model) {
+        retireModel(model);
+      }
       backend?.release?.();
       setMobilenetModel(null);
       setIsModelLoading(true);

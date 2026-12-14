@@ -1,25 +1,26 @@
-import type React from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Control } from 'react-hook-form';
-import { Fade } from '@animate-ui/react/primitives/effects/fade';
-import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
-import type { MLClass } from '../types/ml';
-import { ML } from '../constants';
-import ClassCard from './ClassCard';
-import type { ClassCardActions } from './ClassCard';
-import type { CameraView } from './CameraControls';
-import type { PendingTrainingDialog } from './DeferredTrainingDialogs';
-import { Empty, EmptyDescription, EmptyHeader } from './ui/empty';
 import { AnimatedList, AnimatedListItem } from './ui/animated-list';
-import { EntryReveal } from './ui/entry-reveal';
-import { useMotionPreference } from './ui/use-motion-preference';
-import { cn } from '@/lib/utils';
-import type { TrainingClassNames } from '@/lib/training-class-names';
+import { Empty, EmptyDescription, EmptyHeader } from './ui/empty';
 import TrainingCollectionFrame, {
   CollectionActionsFrame,
   CollectionContinue,
   collectionGridClass,
 } from './TrainingCollectionFrame';
+import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CameraView } from './CameraControls';
+import ClassCard from './ClassCard';
+import type { ClassCardActions } from './ClassCard';
+import type { Control } from 'react-hook-form';
+import { EntryReveal } from './ui/entry-reveal';
+import { Fade } from '@animate-ui/react/primitives/effects/fade';
+import { ML } from '../constants';
+import type { MLClass } from '../types/ml';
+import type { PendingTrainingDialog } from './DeferredTrainingDialogs';
+import type React from 'react';
+import type { TrainingClassNames } from '@/lib/training-class-names';
+import { cn } from '@/lib/utils';
+import { useMotionPreference } from './ui/use-motion-preference';
+const fadeTransition = { duration: 0 } as const;
 
 /**
  * Props for the TrainingClassesPanel component.
@@ -62,8 +63,11 @@ function observeScrolledPast(button: HTMLButtonElement, onChange: (scrolledPast:
   }
 
   const resize = new ResizeObserver(observe);
-  if (header) resize.observe(header);
-  else observe();
+  if (header) {
+    resize.observe(header);
+  } else {
+    observe();
+  }
   return () => {
     resize.disconnect();
     observer?.disconnect();
@@ -90,14 +94,18 @@ function CollectionActions({
   useLayoutEffect(() => {
     const position = pendingNamePosition.current;
     const added = position === null ? undefined : classes[position];
-    if (!added) return;
+    if (!added) {
+      return;
+    }
     pendingNamePosition.current = null;
     document.getElementById(`class-name-${added.id}`)?.focus({ preventScroll: true });
   }, [classes]);
 
   useEffect(() => {
     const button = continueRef.current;
-    if (!button) return;
+    if (!button) {
+      return;
+    }
     return observeScrolledPast(button, (scrolledPast) => {
       if (!scrolledPast && bottomActionRef.current?.contains(document.activeElement)) {
         button.focus({ preventScroll: true });
@@ -109,10 +117,15 @@ function CollectionActions({
   return (
     <CollectionActionsFrame
       atLimit={atLimit}
-      onAdd={(event) => {
-        if (event.detail === 0) pendingNamePosition.current = classes.length;
-        onAddClass();
-      }}
+      onAdd={useCallback(
+        (event) => {
+          if (event.detail === 0) {
+            pendingNamePosition.current = classes.length;
+          }
+          onAddClass();
+        },
+        [pendingNamePosition, classes, onAddClass],
+      )}
     >
       <Fade
         ref={bottomActionRef}
@@ -121,7 +134,7 @@ function CollectionActions({
         aria-hidden={!showContinue || undefined}
         initial={false}
         animate={visibility === 'unobserved' ? false : visibility}
-        transition={showContinue && !reduce ? fade : { duration: 0 }}
+        transition={showContinue && !reduce ? fade : fadeTransition}
       >
         <CollectionContinue
           canContinue={canContinue}
@@ -149,6 +162,19 @@ export default function TrainingClassesPanel({
   canContinue,
 }: TrainingClassesPanelProps) {
   const continueRef = useRef<HTMLButtonElement>(null);
+  const trainingCollectionFrameActions = useMemo(
+    () => (
+      <CollectionActions
+        classes={classes}
+        onAddClass={onAddClass}
+        continueRef={continueRef}
+        onContinue={onContinue}
+        onContinueIntent={onContinueIntent}
+        canContinue={canContinue}
+      />
+    ),
+    [classes, onAddClass, continueRef, onContinue, onContinueIntent, canContinue],
+  );
   return (
     <TrainingCollectionFrame
       mainHeadingRef={mainHeadingRef}
@@ -156,16 +182,7 @@ export default function TrainingClassesPanel({
       onContinue={onContinue}
       onContinueIntent={onContinueIntent}
       canContinue={canContinue}
-      actions={
-        <CollectionActions
-          classes={classes}
-          onAddClass={onAddClass}
-          continueRef={continueRef}
-          onContinue={onContinue}
-          onContinueIntent={onContinueIntent}
-          canContinue={canContinue}
-        />
-      }
+      actions={trainingCollectionFrameActions}
     >
       <EntryReveal kind="text" className="mt-4 sm:mt-5" active={entryReady}>
         <AnimatedList className={collectionGridClass}>

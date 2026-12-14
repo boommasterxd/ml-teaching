@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useSyncExternalStore, type Ref } from 'react';
+import { type Ref, useImperativeHandle, useRef, useSyncExternalStore } from 'react';
 
 const subscribe = () => () => {};
 const clientSnapshot = () => true;

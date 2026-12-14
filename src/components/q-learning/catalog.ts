@@ -1,5 +1,6 @@
 import { arithmetic, comparisons, logical, sources } from '@/lib/q-learning-expression';
 import { directions, operations } from '@/lib/q-learning-command';
+import { hasOwnKey } from '@/lib/has-own-key';
 
 export const categories = {
   movement: { label: 'Bewegung', colour: '#007257' },
@@ -84,4 +85,8 @@ export const palette: Piece[] = [
   { type: 'variable', label: 'Wert einer Variablen', category: 'variables', output: 'Number' },
 ];
 
-export const categoryKeys = Object.keys(categories) as Category[];
+export function isCategory(key: unknown): key is Category {
+  return hasOwnKey(categories, key);
+}
+
+export const categoryKeys = Object.keys(categories).filter(isCategory);

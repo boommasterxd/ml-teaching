@@ -1,4 +1,4 @@
-import { grid, type Round } from './q-learning-grid';
+import { type Round, grid } from './q-learning-grid';
 
 export const sources = {
   reward: 'Punkte des Zugs',
@@ -53,17 +53,27 @@ function read(key: keyof typeof sources, { round, learning }: Context) {
     future: learning.last?.best,
     result: learning.calculation,
   };
-  if (key === 'random') return Math.floor(Math.random() * 100);
-  if (!Object.hasOwn(values, key)) return;
+  if (key === 'random') {
+    return Math.floor(Math.random() * 100);
+  }
+  if (!Object.hasOwn(values, key)) {
+    return undefined;
+  }
   return values[key];
 }
 
 function combine(op: string, a: unknown, b: unknown) {
   if (typeof a === 'boolean' && typeof b === 'boolean') {
-    if (op === 'and') return a && b;
-    if (op === 'or') return a || b;
+    if (op === 'and') {
+      return a && b;
+    }
+    if (op === 'or') {
+      return a || b;
+    }
   }
-  if (typeof a !== 'number' || typeof b !== 'number') return;
+  if (typeof a !== 'number' || typeof b !== 'number') {
+    return undefined;
+  }
   switch (op) {
     case 'plus':
       return a + b;
@@ -81,13 +91,17 @@ function combine(op: string, a: unknown, b: unknown) {
       return a > b;
     case 'equal':
       return a === b;
+    default:
+      return undefined;
   }
 }
 
 export function evaluate(expression: Expression, context: Context): number | boolean | undefined {
   let remaining = 50;
   function visit(node: Expression): number | boolean | undefined {
-    if (--remaining < 0 || !node) return;
+    if (--remaining < 0 || !node) {
+      return undefined;
+    }
     switch (node.kind) {
       case 'source':
         return read(node.key, context);
@@ -100,7 +114,9 @@ export function evaluate(expression: Expression, context: Context): number | boo
           : undefined;
       }
       case 'chance':
-        if (!Number.isInteger(node.percent) || node.percent < 0 || node.percent > 100) return;
+        if (!Number.isInteger(node.percent) || node.percent < 0 || node.percent > 100) {
+          return undefined;
+        }
         return Math.random() * 100 < node.percent;
       case 'goal':
         return context.round.outcome === 'goal';
@@ -108,6 +124,8 @@ export function evaluate(expression: Expression, context: Context): number | boo
         const result = combine(node.op, visit(node.left), visit(node.right));
         return typeof result === 'boolean' || Number.isFinite(result) ? result : undefined;
       }
+      default:
+        return undefined;
     }
   }
   return visit(expression);

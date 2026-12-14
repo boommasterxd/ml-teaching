@@ -1,4 +1,4 @@
-export const ROBOT_GEOMETRY = `
+export const geometry = `
 const float robotBevelWidth = 0.068;
 const float robotBevelDepth = 0.112;
 const float wallBevelWidth = 0.056;
@@ -111,7 +111,7 @@ mat2 robotRoll(float angle) {
 }
 `;
 
-export const ROBOT_SCENE = `
+export const scene = `
 vec4 robotImpulse(vec2 point) {
   vec3 response = vec3(0.0);
   float nudge = 0.0;

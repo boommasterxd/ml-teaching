@@ -1,18 +1,21 @@
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
-import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
-import { Brain } from './icons/brain';
-import { ArrowRight } from './icons/arrow-right';
-import type { TrainingProgress } from '../hooks/useModelTraining';
-import type { MLClass } from '../types/ml';
 import { ANIMATION, ML } from '../constants';
-import Button from './Button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from './ui/card';
+import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
+import { ArrowRight } from './icons/arrow-right';
+import { Brain } from './icons/brain';
+import Button from './Button';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { EntryReveal } from './ui/entry-reveal';
+import type { MLClass } from '../types/ml';
 import { MessageSlot } from './ui/message-slot';
 import { Progress } from './ui/progress';
 import { Text } from './ui/typography';
-import { useMotionPreference } from './ui/use-motion-preference';
 import TrainingFigure from './TrainingFigure';
+import type { TrainingProgress } from '../hooks/useModelTraining';
+import { useCallback } from 'react';
+import { useMemo } from 'react';
+import { useMotionPreference } from './ui/use-motion-preference';
+const effectTransition = { duration: 0 } as const;
 
 interface TrainingControlsProps {
   entryReady?: boolean;
@@ -55,10 +58,18 @@ function trainingStatus(props: TrainingControlsProps) {
   if (props.progress) {
     return props.progress.processed === 0 ? statusMessages.preparing : statusMessages.training;
   }
-  if (props.hasPendingUploads) return statusMessages.uploading;
-  if (props.hasInvalidNames) return statusMessages.emptyNames;
-  if (props.hasDuplicateNames) return statusMessages.duplicateNames;
-  if (!props.canTrain) return statusMessages.missingImages;
+  if (props.hasPendingUploads) {
+    return statusMessages.uploading;
+  }
+  if (props.hasInvalidNames) {
+    return statusMessages.emptyNames;
+  }
+  if (props.hasDuplicateNames) {
+    return statusMessages.duplicateNames;
+  }
+  if (!props.canTrain) {
+    return statusMessages.missingImages;
+  }
   return statusMessages.ready;
 }
 
@@ -88,7 +99,9 @@ function TrainingProgressIndicator({
   progress,
   transition,
 }: Pick<TrainingControlsProps, 'progress'> & { transition: typeof finishTransition }) {
-  if (!progress) return null;
+  if (!progress) {
+    return null;
+  }
   return (
     <Progress
       className="training-feedback-progress max-w-xs"
@@ -108,13 +121,26 @@ export default function TrainingControls(props: TrainingControlsProps) {
   const surfaceTransition = useTempoTransition(motionTokens.transition.color);
   const completionFeedbackMs = reduce ? 0 : duration * 1000 + ANIMATION.TRAINING_PROGRESS_REST_MS;
   const isTraining = progress !== null;
-  const state = progress ? 'training' : hasTrainedModel ? 'complete' : 'idle';
+  const restingState = hasTrainedModel ? 'complete' : 'idle';
+  const state = progress ? 'training' : restingState;
+  const trainingLabel = progress ? 'Trainiere …' : 'Modell trainieren';
   const complete = state === 'complete';
   const preparePrediction = complete ? props.onPredictIntent : undefined;
   const transition =
     progress && progress.processed === progress.total
       ? finishTransition
       : motionTokens.transition.fill;
+  const buttonOnClick = useCallback(() => {
+    if (!canTrain || isTraining) {
+      return;
+    }
+    if (complete) {
+      onPredict();
+    } else {
+      onTrain(completionFeedbackMs);
+    }
+  }, [canTrain, isTraining, complete, onPredict, onTrain, completionFeedbackMs]);
+  const effectAnimate = useMemo(() => ({ opacity: complete ? 1 : 0 }) as const, [complete]);
   return (
     <EntryReveal asChild kind="reading" active={props.entryReady}>
       <section aria-labelledby="training-model" className="mx-auto w-full lg:max-w-3xl">
@@ -133,8 +159,8 @@ export default function TrainingControls(props: TrainingControlsProps) {
               <Effect
                 asChild
                 initial={false}
-                animate={{ opacity: complete ? 1 : 0 }}
-                transition={reduce ? { duration: 0 } : surfaceTransition}
+                animate={effectAnimate}
+                transition={reduce ? effectTransition : surfaceTransition}
               >
                 <div className="training-feedback-surface success-surface" aria-hidden="true" />
               </Effect>
@@ -143,7 +169,7 @@ export default function TrainingControls(props: TrainingControlsProps) {
                 progress={progress ? progress.processed / progress.total : 0}
                 transition={transition}
               />
-              <div role="status" id="training-status" className="grid min-w-0">
+              <div aria-live="polite" id="training-status" className="grid min-w-0">
                 <strong className="text-xl font-semibold">
                   <MessageSlot messages={trainingTitleMessages}>
                     {trainingTitles[state]}
@@ -161,11 +187,7 @@ export default function TrainingControls(props: TrainingControlsProps) {
           <CardFooter className="flex-col flex-wrap gap-x-6 gap-y-3 sm:flex-row sm:justify-between">
             <TrainingSummary classes={classes} />
             <Button
-              onClick={() => {
-                if (!canTrain || isTraining) return;
-                if (complete) onPredict();
-                else onTrain(completionFeedbackMs);
-              }}
+              onClick={buttonOnClick}
               onPointerEnter={preparePrediction}
               onFocus={preparePrediction}
               onPointerDown={preparePrediction}
@@ -176,11 +198,7 @@ export default function TrainingControls(props: TrainingControlsProps) {
               aria-describedby={complete ? undefined : 'training-status'}
             >
               {!complete && <Brain data-icon="inline-start" aria-hidden="true" />}
-              {complete
-                ? 'Weiter zur Vorhersage'
-                : isTraining
-                  ? 'Trainiere …'
-                  : 'Modell trainieren'}
+              {complete ? 'Weiter zur Vorhersage' : trainingLabel}
               {complete && <ArrowRight data-icon="inline-end" aria-hidden="true" />}
             </Button>
           </CardFooter>

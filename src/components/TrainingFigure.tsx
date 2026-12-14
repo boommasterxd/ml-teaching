@@ -1,18 +1,19 @@
-import { Effect } from '@animate-ui/react/primitives/effects/effect';
+import { AnimatePresence, MotionConfig, type Transition, useIsPresent } from 'motion/react';
 import {
-  motionTokens,
   ReducedMotionContext,
+  motionTokens,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import { AnimatePresence, MotionConfig, useIsPresent, type Transition } from 'motion/react';
-import { memo } from 'react';
-import { CircleCheckBig } from './icons/animated-circle-check-big';
+import { memo, useMemo } from 'react';
 import { Brain } from './icons/brain';
+import { CircleCheckBig } from './icons/animated-circle-check-big';
+import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { useMotionPreference } from './ui/use-motion-preference';
 
 const examplePositions = [10, 28, 46];
 const featurePaths = ['M21 10 C46 10 39 28 63 28', 'M21 28 H63', 'M21 46 C46 46 39 28 63 28'];
 const instant = { duration: 0 };
+const effectAnimate = { opacity: 1, transition: instant };
 
 function ClassifierNode({ complete }: { complete: boolean }) {
   const { preference, reduce } = useMotionPreference();
@@ -26,7 +27,7 @@ function ClassifierNode({ complete }: { complete: boolean }) {
         fade
         hidden={reduce && !present}
         initial={reduce ? false : 'hidden'}
-        animate={reduce ? { opacity: 1, transition: instant } : 'visible'}
+        animate={reduce ? effectAnimate : 'visible'}
         transition={reduce ? instant : fade}
         className="absolute top-1/2 right-0 grid aspect-square w-[35%] -translate-y-1/2"
       >
@@ -59,6 +60,10 @@ const TrainingFigure = memo(function TrainingFigure({
   const { reduce } = useMotionPreference();
   const draw = useTempoTransition(transition);
   const complete = state === 'complete';
+  const pathTarget = useMemo(
+    () => ({ pathLength: complete ? 1 : progress }) as const,
+    [complete, progress],
+  );
   return (
     <div className="relative aspect-[104/56] w-44 shrink-0 text-primary sm:w-60" aria-hidden="true">
       <svg viewBox="0 0 104 56" className="size-full" fill="none">
@@ -80,7 +85,7 @@ const TrainingFigure = memo(function TrainingFigure({
               <Effect
                 asChild
                 initial={false}
-                animate={{ pathLength: complete ? 1 : progress }}
+                animate={pathTarget}
                 transition={reduce ? instant : draw}
               >
                 <path d={path} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />

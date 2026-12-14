@@ -47,9 +47,27 @@ export function createTopographyQuality(startup: keyof typeof startupProfiles) {
     healthyWindows = 0;
   };
 
+  function updateLevel(overloaded: boolean, healthy: boolean) {
+    elapsed = intervals = slow = 0;
+    healthyWindows = healthy ? healthyWindows + 1 : 0;
+    if (overloaded) {
+      startupEligible = false;
+    }
+    if (overloaded && level > 0) {
+      level--;
+      promotionWindows = RECOVERY_WINDOWS;
+    } else if (healthyWindows >= promotionWindows && level < qualityLevels.length - 1) {
+      level++;
+      promotionWindows = 1;
+    } else {
+      return false;
+    }
+    healthyWindows = 0;
+    return true;
+  }
   return {
     get current() {
-      return qualityLevels[level]!;
+      return qualityLevels[level];
     },
     resetSamples,
     sample(timestamp: number) {
@@ -64,33 +82,26 @@ export function createTopographyQuality(startup: keyof typeof startupProfiles) {
         startupEligible &&
         level < earlyTarget &&
         elapsed >= (level - startLevel + 1) * STARTUP_PROMOTION_MS;
-      if (!completeWindow && !startupPromotion) return false;
+      if (!completeWindow && !startupPromotion) {
+        return false;
+      }
 
       const average = elapsed / intervals;
       // Learn the display cadence at startup and after a reduction, including steady 30 Hz.
-      if (level <= startLevel && slow === 0) baselineFrameMs = Math.min(1000 / 30, average);
+      if (level <= startLevel && slow === 0) {
+        baselineFrameMs = Math.min(1000 / 30, average);
+      }
       const overloaded = slow >= 2 && (slow * 5 >= intervals || average > slowFrameMs);
       const healthy = slow === 0 && average < Math.max(FAST_FRAME_MS, baselineFrameMs * 1.25);
       if (!completeWindow) {
-        if (!healthy) return false;
+        if (!healthy) {
+          return false;
+        }
         // Preserve the full measurement window for detecting sustained load.
         level++;
         return true;
       }
-      elapsed = intervals = slow = 0;
-      healthyWindows = healthy ? healthyWindows + 1 : 0;
-      if (overloaded) startupEligible = false;
-      if (overloaded && level > 0) {
-        level--;
-        promotionWindows = RECOVERY_WINDOWS;
-      } else if (healthyWindows >= promotionWindows && level < qualityLevels.length - 1) {
-        level++;
-        promotionWindows = 1;
-      } else {
-        return false;
-      }
-      healthyWindows = 0;
-      return true;
+      return updateLevel(overloaded, healthy);
     },
   };
 }

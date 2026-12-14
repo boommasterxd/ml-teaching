@@ -1,17 +1,17 @@
-import type { ReactNode } from 'react';
-import { Camera } from '@/components/icons/camera';
-import { Users } from '@/components/icons/users';
-import { Zap } from '@/components/icons/zap';
-import LearningCard from '@/components/LearningCard';
-import ScrollReveal from '@/components/hero/ScrollReveal';
+import '@/content/landing/image-chapter.css';
 import { Heading, Text } from '@/components/ui/typography';
 import {
-  ImageTechniqueSection,
   ImageAnimationSection,
+  ImageTechniqueSection,
 } from '@/content/landing/neural-network-content';
-import { LearningContent } from '@/content/landing/learning-content';
+import { Camera } from '@/components/icons/camera';
 import ImageLearningHero from '@/components/image-hero/ImageLearningHero';
-import '@/content/landing/image-chapter.css';
+import LearningCard from '@/components/LearningCard';
+import { LearningContent } from '@/content/landing/learning-content';
+import type { ReactNode } from 'react';
+import ScrollReveal from '@/components/hero/ScrollReveal';
+import { Users } from '@/components/icons/users';
+import { Zap } from '@/components/icons/zap';
 
 const steps = [
   {

@@ -1,0 +1,30 @@
+{
+  "repository": "boommasterxd/ml-teaching",
+  "ci": ".github/workflows/ci.yml",
+  "required": ["CI", "gitleaks", "Validate PR Title"],
+  "skipTitle": true,
+  "files": {
+    "npm_and_yarn": ["package.json", "package-lock.json"],
+    "github_actions": []
+  },
+  "exclude": ["next", "parse5", "react", "react-dom", "sharp"],
+  "excludePrefixes": ["typescript", "@tensorflow", "@types/react"],
+  "actions": [],
+  "libraries": [
+    "@animate-ui/react",
+    "@base-ui/react",
+    "@hookform/resolvers",
+    "@tanstack/react-virtual",
+    "@testing-library/react",
+    "@types/node",
+    "clsx",
+    "image-dimensions",
+    "jsdom",
+    "lucide-react",
+    "motion",
+    "react-hook-form",
+    "react-remove-scroll",
+    "tailwind-merge",
+    "zod"
+  ]
+}

@@ -1,20 +1,27 @@
 'use client';
 
-import { useCallback, useRef, useState, useSyncExternalStore, type RefCallback } from 'react';
-import { usePathname } from 'next/navigation';
-import { isMediumViewport, subscribeToMediumViewport } from '@/lib/media-queries';
-import { currentHeaderItem, headerMenus, home, type HeaderMenuOpening } from './header-menu-model';
-import IntentLink from './IntentLink';
-import { loadHeaderMenu, prepareHeaderMenu } from './site-menu-loader';
-import { useMenuModule, usePendingMenuDismissal } from './use-menu-module';
 import { Alert, AlertDescription } from './ui/alert';
-import { Button } from './ui/button';
-import { Spinner } from './ui/spinner';
+import { type HeaderMenuOpening, currentHeaderItem, headerMenus, home } from './header-menu-model';
 import {
   InitialNavigationMenuTrigger,
   navigationMenuListStyle,
   navigationMenuTriggerStyle,
 } from './ui/navigation-menu-trigger';
+import {
+  type RefCallback,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { isMediumViewport, subscribeToMediumViewport } from '@/lib/media-queries';
+import { loadHeaderMenu, prepareHeaderMenu } from './site-menu-loader';
+import { useMenuModule, usePendingMenuDismissal } from './use-menu-module';
+import { Button } from './ui/button';
+import IntentLink from './IntentLink';
+import { Spinner } from './ui/spinner';
+import { usePathname } from 'next/navigation';
 
 interface StaticHeaderMenuProps {
   mobile?: boolean;
@@ -43,7 +50,7 @@ function PendingHeaderMenu({ failed, retry }: { failed?: boolean; retry?: () => 
           </Button>
         </Alert>
       ) : (
-        <Alert role="status">
+        <Alert role={undefined} aria-live="polite">
           <Spinner aria-hidden="true" />
           <AlertDescription>Menü wird geladen.</AlertDescription>
         </Alert>
@@ -64,6 +71,29 @@ function StaticHeaderMenu({
   retry,
 }: StaticHeaderMenuProps) {
   const current = currentHeaderItem(pathname);
+  const triggers = useMemo(
+    () =>
+      headerMenus(mobile).map(({ label }) => ({
+        label,
+        enter: (event: React.PointerEvent<HTMLButtonElement>) => {
+          if (event.pointerType === 'mouse') {
+            activate?.(label, 'hover', event.currentTarget);
+          } else if (event.pointerType === 'pen') {
+            prepare?.();
+          }
+        },
+        click: (event: React.MouseEvent<HTMLButtonElement>) =>
+          activate?.(label, 'press', event.currentTarget),
+        keyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
+          if (event.key !== 'ArrowDown') {
+            return;
+          }
+          event.preventDefault();
+          activate?.(label, 'first', event.currentTarget);
+        },
+      })),
+    [mobile, activate, prepare],
+  );
   return (
     <div
       className={`relative max-w-max ${mobile ? 'header-menu-mobile' : 'header-menu-desktop'}`}
@@ -84,7 +114,7 @@ function StaticHeaderMenu({
               </IntentLink>
             </li>
           )}
-          {headerMenus(mobile).map(({ label }) => (
+          {triggers.map(({ label, enter, click, keyDown }) => (
             <li key={label}>
               <InitialNavigationMenuTrigger
                 data-header-control={label}
@@ -93,17 +123,9 @@ function StaticHeaderMenu({
                 aria-busy={(opening?.label === label && !failed) || undefined}
                 onFocus={prepare}
                 onPointerDown={prepare}
-                onPointerEnter={(event) => {
-                  if (event.pointerType === 'mouse')
-                    activate?.(label, 'hover', event.currentTarget);
-                  else if (event.pointerType === 'pen') prepare?.();
-                }}
-                onClick={(event) => activate?.(label, 'press', event.currentTarget)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'ArrowDown') return;
-                  event.preventDefault();
-                  activate?.(label, 'first', event.currentTarget);
-                }}
+                onPointerEnter={enter}
+                onClick={click}
+                onKeyDown={keyDown}
               >
                 {label}
               </InitialNavigationMenuTrigger>
@@ -119,7 +141,9 @@ function StaticHeaderMenu({
 function useHeaderFocus() {
   const previous = useRef<string | null>(null);
   return useCallback<RefCallback<HTMLDivElement>>((node) => {
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     if (previous.current !== null) {
       const controls = [...node.querySelectorAll<HTMLElement>('[data-header-control]')];
       const next = controls.find((control) => control.dataset.headerControl === previous.current);
@@ -130,7 +154,9 @@ function useHeaderFocus() {
     }
     return () => {
       const active = node.ownerDocument.activeElement;
-      if (!node.contains(active)) return;
+      if (!node.contains(active)) {
+        return;
+      }
       previous.current =
         active?.closest<HTMLElement>('[data-header-control]')?.dataset.headerControl ??
         node.querySelector<HTMLElement>('[data-header-control][aria-expanded="true"]')?.dataset
@@ -166,6 +192,29 @@ function HeaderMenuViewport({
   });
   const Menu = module?.HeaderMenu;
 
+  const staticHeaderMenuRetry = useCallback(() => {
+    triggerRef.current?.focus({ preventScroll: true });
+    prepare();
+  }, [triggerRef, prepare]);
+  const staticHeaderMenuDismissHover = useCallback(
+    () => setOpening((previous) => (previous?.reason === 'hover' ? null : previous)),
+    [setOpening],
+  );
+  const staticHeaderMenuActivate = useCallback<
+    NonNullable<React.ComponentProps<typeof StaticHeaderMenu>['activate']>
+  >(
+    (label, reason, button) => {
+      prepare();
+      triggerRef.current = button;
+      setOpening((previous) => {
+        if (previous?.label === label && previous.reason === 'press' && reason === 'press') {
+          return null;
+        }
+        return { label, reason };
+      });
+    },
+    [prepare, triggerRef, setOpening],
+  );
   return (
     <div ref={area} className="contents">
       {Menu ? (
@@ -178,22 +227,9 @@ function HeaderMenuViewport({
           opening={opening}
           failed={failed}
           prepare={prepareHeaderMenu}
-          activate={(label, reason, button) => {
-            prepare();
-            triggerRef.current = button;
-            setOpening((previous) => {
-              if (previous?.label === label && previous.reason === 'press' && reason === 'press')
-                return null;
-              return { label, reason };
-            });
-          }}
-          dismissHover={() =>
-            setOpening((previous) => (previous?.reason === 'hover' ? null : previous))
-          }
-          retry={() => {
-            triggerRef.current?.focus({ preventScroll: true });
-            prepare();
-          }}
+          activate={staticHeaderMenuActivate}
+          dismissHover={staticHeaderMenuDismissHover}
+          retry={staticHeaderMenuRetry}
         />
       )}
     </div>

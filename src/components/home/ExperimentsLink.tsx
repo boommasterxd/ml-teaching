@@ -1,10 +1,12 @@
 'use client';
 
-import type { MouseEvent } from 'react';
-import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 import { Button } from '@/components/ui/button';
-import { useHomePlayback } from './HomePlaybackProvider';
+import type { MouseEvent } from 'react';
 import { prepareHomePreviews } from './prepare-home-previews';
+import { useCallback } from 'react';
+import { useHomePlayback } from './HomePlaybackProvider';
+import { useMemo } from 'react';
+import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
 function scrollToExperiments(event: MouseEvent<HTMLAnchorElement>) {
   if (
@@ -15,15 +17,20 @@ function scrollToExperiments(event: MouseEvent<HTMLAnchorElement>) {
     event.shiftKey ||
     event.altKey ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  ) {
     return;
+  }
 
   const { hash } = event.currentTarget;
   const target = document.getElementById(hash.slice(1));
-  if (!target) return;
+  if (!target) {
+    return;
+  }
 
   event.preventDefault();
-  if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+  if (window.location.hash !== hash) {
+    window.history.pushState(null, '', hash);
+  }
   target.focus({ preventScroll: true });
   target.scrollIntoView({ behavior: 'smooth' });
 }
@@ -31,30 +38,33 @@ function scrollToExperiments(event: MouseEvent<HTMLAnchorElement>) {
 export default function ExperimentsLink() {
   const reduce = useShouldReduceMotion();
   const { paused } = useHomePlayback();
-  const prepare = () => {
-    if (reduce || paused) return;
+  const prepare = useCallback(() => {
+    if (reduce || paused) {
+      return;
+    }
     void Promise.all([
       prepareHomePreviews(),
       import('@/components/network/prepare-example').then(({ prepareExample }) =>
         prepareExample('dog'),
       ),
     ]).catch(() => {});
-  };
+  }, [reduce, paused]);
 
+  const buttonRender = useMemo(
+    () => (
+      <a
+        href="#lernbereiche"
+        aria-label="Mini-Experimente"
+        onClick={scrollToExperiments}
+        onPointerEnter={prepare}
+        onFocus={prepare}
+        onPointerDown={prepare}
+      />
+    ),
+    [prepare],
+  );
   return (
-    <Button
-      variant="outline"
-      size="lg"
-      render={
-        <a
-          href="#lernbereiche"
-          onClick={scrollToExperiments}
-          onPointerEnter={prepare}
-          onFocus={prepare}
-          onPointerDown={prepare}
-        />
-      }
-    >
+    <Button variant="outline" size="lg" render={buttonRender}>
       Mini-Experimente
     </Button>
   );

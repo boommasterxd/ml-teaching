@@ -1,19 +1,20 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import Button from '../Button';
-import AnimatedLink from '../AnimatedLink';
-import Dialog from '../Dialog';
-import ModalContent from '../ModalContent';
-import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
 import { Alert, AlertDescription } from '../ui/alert';
-import { Spinner } from '../ui/spinner';
-import { RotateCcw } from '../icons/rotate-ccw';
+import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import SetupStepTransition, { type SetupStep } from './SetupStepTransition';
+import AnimatedLink from '../AnimatedLink';
+import Button from '../Button';
 import CameraStep from './CameraStep';
 import ConsentStep from './ConsentStep';
+import Dialog from '../Dialog';
 import LoadingStep from './LoadingStep';
+import ModalContent from '../ModalContent';
+import { RotateCcw } from '../icons/rotate-ccw';
 import SetupActionFooter from './SetupActionFooter';
-import SetupStepTransition, { type SetupStep } from './SetupStepTransition';
+import { Spinner } from '../ui/spinner';
+const animatedLinkTransitionTypes = ['nav-back'];
 
 interface TrainingSetupDialogProps {
   initialContent: boolean;
@@ -49,6 +50,13 @@ function WorkspaceStep({
   cancelAction: ReactNode;
 }) {
   const [attempted, setAttempted] = useState(false);
+  const buttonOnClick = useCallback(() => {
+    if (!failed) {
+      return;
+    }
+    setAttempted(true);
+    onRetry?.();
+  }, [failed, setAttempted, onRetry]);
   return (
     <>
       <DialogTitle id="workspace-modal-title" tabIndex={-1}>
@@ -61,7 +69,7 @@ function WorkspaceStep({
               <AlertDescription>Das Bildtraining konnte nicht starten.</AlertDescription>
             </Alert>
           ) : (
-            <DialogDescription className="flex items-center gap-2" role="status">
+            <DialogDescription className="flex items-center gap-2" aria-live="polite">
               <Spinner aria-hidden="true" /> Das Bildtraining wird vorbereitet …
             </DialogDescription>
           )}
@@ -70,14 +78,7 @@ function WorkspaceStep({
       <DialogFooter layout="auto-fit">
         {cancelAction}
         {(failed || attempted) && (
-          <Button
-            aria-disabled={!failed || undefined}
-            onClick={() => {
-              if (!failed) return;
-              setAttempted(true);
-              onRetry?.();
-            }}
-          >
+          <Button aria-disabled={!failed || undefined} onClick={buttonOnClick}>
             Erneut versuchen
           </Button>
         )}
@@ -100,7 +101,7 @@ function ModelLoadError({
       <DialogTitle id="error-modal-title" tabIndex={-1}>
         KI-Modell konnte nicht geladen werden
       </DialogTitle>
-      <DialogBody tabIndex={0} role="region" aria-labelledby="error-modal-title">
+      <DialogBody tabIndex={0} aria-labelledby="error-modal-title">
         <DialogDescription id="error-modal-desc">Prüfe deine Internetverbindung.</DialogDescription>
       </DialogBody>
       <SetupActionFooter>
@@ -144,7 +145,7 @@ function SetupCancelAction({
   onCancel: () => void;
 }) {
   return href ? (
-    <AnimatedLink href={href} variant="secondary" transitionTypes={['nav-back']}>
+    <AnimatedLink href={href} variant="secondary" transitionTypes={animatedLinkTransitionTypes}>
       Abbrechen
     </AnimatedLink>
   ) : (
@@ -161,30 +162,19 @@ function SetupCancelAction({
   );
 }
 
-export default function TrainingSetupDialog({
-  initialContent,
+function useSetupActions({
   step,
-  open = step !== null,
-  onExited,
-  restoreFocus = !onExited,
-  loadingText,
+  onDeclineConsent,
+  onDeclineCamera,
+  declineConsentHref,
+  onDeclineIntent,
   onWithdrawConsent,
   onWithdrawIntent,
-  onDeclineConsent,
-  onDeclineIntent,
-  declineConsentHref,
-  onConfirmConsentIntent,
-  onConfirmConsent,
-  onDeclineCamera,
-  onConfirmCamera,
-  cameraPending,
-  cameraError,
-  onRetryCamera,
-  onRetryModel,
-  workspaceFailed = false,
-  onRetryWorkspace,
 }: TrainingSetupDialogProps) {
-  const dismiss = () => onDeclineConsent(step === 'workspace');
+  const dismiss = useCallback(
+    () => onDeclineConsent(step === 'workspace'),
+    [onDeclineConsent, step],
+  );
   const decline = {
     consent: dismiss,
     camera: onDeclineCamera,
@@ -192,21 +182,49 @@ export default function TrainingSetupDialog({
     error: dismiss,
     workspace: dismiss,
   };
-  const declineAction = (
-    <SetupCancelAction
-      href={step === 'workspace' ? undefined : declineConsentHref}
-      onIntent={onDeclineIntent}
-      onCancel={dismiss}
-    />
+  const declineAction = useMemo(
+    () => (
+      <SetupCancelAction
+        href={step === 'workspace' ? undefined : declineConsentHref}
+        onIntent={onDeclineIntent}
+        onCancel={dismiss}
+      />
+    ),
+    [step, declineConsentHref, onDeclineIntent, dismiss],
   );
-  const withdrawAction = (
-    <SetupWithdrawalAction
-      showIcon={step === 'loading'}
-      onWithdrawConsent={onWithdrawConsent}
-      onWithdrawIntent={onWithdrawIntent}
-    />
+  const withdrawAction = useMemo(
+    () => (
+      <SetupWithdrawalAction
+        showIcon={step === 'loading'}
+        onWithdrawConsent={onWithdrawConsent}
+        onWithdrawIntent={onWithdrawIntent}
+      />
+    ),
+    [step, onWithdrawConsent, onWithdrawIntent],
   );
 
+  return { decline, declineAction, withdrawAction };
+}
+export default function TrainingSetupDialog(props: TrainingSetupDialogProps) {
+  const { decline, declineAction, withdrawAction } = useSetupActions(props);
+  const {
+    initialContent,
+    step,
+    open = step !== null,
+    onExited,
+    restoreFocus = !onExited,
+    loadingText,
+    onConfirmConsentIntent,
+    onConfirmConsent,
+    onDeclineCamera,
+    onConfirmCamera,
+    cameraPending,
+    cameraError,
+    onRetryCamera,
+    onRetryModel,
+    workspaceFailed = false,
+    onRetryWorkspace,
+  } = props;
   return (
     <Dialog
       initialContent={initialContent}

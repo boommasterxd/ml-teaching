@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import type { SubscribePredictionFeatures } from '@/hooks/usePredictionLoop';
 import type { FeatureProjection, ProjectedPosition } from '@/lib/feature-projection';
+import { useEffect, useRef, useState } from 'react';
 import type { MLClass } from '@/types/ml';
 import PredictionPointCloud from './PredictionPointCloud';
+import type { SubscribePredictionFeatures } from '@/hooks/usePredictionLoop';
 
 export { fitFeatureProjection } from '@/lib/feature-projection';
 const sampleIntervalMs = 125;
@@ -21,7 +21,9 @@ export default function PredictionSpace({
 
   useEffect(() => {
     const node = area.current;
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     let visible = false;
     let sampleAfter = 0;
     const observer = new IntersectionObserver(([entry]) => {
@@ -32,12 +34,16 @@ export default function PredictionSpace({
     const unsubscribe = subscribeToFeatures({
       shouldSample() {
         const now = performance.now();
-        if (!visible || now < sampleAfter) return false;
+        if (!visible || now < sampleAfter) {
+          return false;
+        }
         sampleAfter = now + sampleIntervalMs;
         return true;
       },
       onSample(values) {
-        if (visible) setPosition(model.project(values));
+        if (visible) {
+          setPosition(model.project(values));
+        }
       },
     });
     return () => {

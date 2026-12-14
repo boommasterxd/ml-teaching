@@ -5,8 +5,8 @@
  * Replaces the single `useState<string | null>` pattern with categorized
  * `AppError` objects that carry both a category and a human-readable message.
  */
-import { useState, useCallback } from 'react';
-import type { ErrorCategory, AppError } from '../types/errors';
+import type { AppError, ErrorCategory } from '../types/errors';
+import { useCallback, useState } from 'react';
 
 /**
  * Manages a single active `AppError` with category-aware set and clear

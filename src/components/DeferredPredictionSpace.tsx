@@ -1,11 +1,11 @@
-import { useRef } from 'react';
-import type { SubscribePredictionFeatures } from '@/hooks/usePredictionLoop';
-import type { PredictionSpaceResult } from '@/hooks/usePredictionSpacePreparation';
+import { Alert, AlertDescription } from './ui/alert';
+import { useCallback, useRef } from 'react';
+import { Button } from './ui/button';
 import type { MLClass } from '@/types/ml';
 import { PredictionPlotPlaceholder } from './PredictionDiagram';
-import { Alert, AlertDescription } from './ui/alert';
-import { Button } from './ui/button';
+import type { PredictionSpaceResult } from '@/hooks/usePredictionSpacePreparation';
 import { Spinner } from './ui/spinner';
+import type { SubscribePredictionFeatures } from '@/hooks/usePredictionLoop';
 import { Text } from './ui/typography';
 
 export function DeferredPredictionSpace({
@@ -19,13 +19,17 @@ export function DeferredPredictionSpace({
   subscribeToFeatures: SubscribePredictionFeatures;
   onRetry: () => void;
 }) {
-  const region = useRef<HTMLDivElement>(null);
+  const region = useRef<HTMLFieldSetElement>(null);
   const loaded = result && 'Space' in result ? result : undefined;
   const Space = loaded?.Space;
+  const buttonOnClick = useCallback(() => {
+    region.current?.focus({ preventScroll: true });
+    onRetry();
+  }, [region, onRetry]);
   return (
-    <div
+    <fieldset
       ref={region}
-      role="group"
+
       aria-label="Merkmalsraum"
       tabIndex={-1}
       className="grid min-w-0 gap-2"
@@ -43,10 +47,7 @@ export function DeferredPredictionSpace({
                     variant="outline"
                     size="sm"
                     className="h-auto min-h-11 whitespace-normal"
-                    onClick={() => {
-                      region.current?.focus({ preventScroll: true });
-                      onRetry();
-                    }}
+                    onClick={buttonOnClick}
                   >
                     Erneut versuchen
                   </Button>
@@ -56,7 +57,7 @@ export function DeferredPredictionSpace({
           ) : (
             <Text
               variant="muted"
-              role="status"
+              aria-live="polite"
               className="absolute inset-0 flex items-center justify-center gap-2 p-2 text-center"
             >
               <Spinner aria-hidden="true" />
@@ -65,6 +66,6 @@ export function DeferredPredictionSpace({
           )}
         </PredictionPlotPlaceholder>
       )}
-    </div>
+    </fieldset>
   );
 }

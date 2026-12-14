@@ -1,10 +1,10 @@
-import { expect, it, vi } from 'vitest';
-import { ciPlanVersion } from '../../../.github/scripts/plan-ci.ts';
 import {
   canReuseCheckEvidence,
   hasCheckEvidence as readCheckEvidence,
 } from '../../../.github/scripts/pr-check-evidence.ts';
-import { validateResults } from '../../../.github/scripts/validate-ci.ts';
+import { expect, it, vi } from 'vitest';
+import { ciPlanVersion } from '../../../.github/scripts/plan-ci.ts';
+import { validatePlan } from '../../../.github/scripts/validate-ci.ts';
 
 const revisions = { base: 'a'.repeat(40), head: 'b'.repeat(40), merge: 'c'.repeat(40) };
 const identity = `${revisions.base} ${revisions.head} ${revisions.merge}`;
@@ -63,12 +63,14 @@ function jobs(names: string | string[], completedAt = new Date().toISOString(), 
 }
 
 function hasCheckEvidence(
-  request: Parameters<typeof readCheckEvidence>[0],
+  input: Parameters<typeof readCheckEvidence>[0],
   get: Parameters<typeof readCheckEvidence>[1],
 ) {
-  return readCheckEvidence(request, async (path) => {
+  return readCheckEvidence(input, async (path) => {
     const response = await get(path);
-    if (!response || typeof response !== 'object' || 'total_count' in response) return response;
+    if (!response || typeof response !== 'object' || 'total_count' in response) {
+      return response;
+    }
     if ('workflow_runs' in response && Array.isArray(response.workflow_runs)) {
       return { total_count: response.workflow_runs.length, ...response };
     }
@@ -81,20 +83,19 @@ function hasCheckEvidence(
 
 it('only accepts a reused CI plan on the first attempt of a text-only PR edit', () => {
   const plan = { version: ciPlanVersion, ...revisions, reason: 'verified-revision', tests: [] };
-  const results = { plan: 'success', quality: 'skipped' };
   const changes = { title: { from: 'Original title' } };
   const edited = { action: 'edited', changes };
   const firstAttempt = { GITHUB_EVENT_NAME: 'pull_request', GITHUB_RUN_ATTEMPT: '1' };
   const rerun = { ...firstAttempt, GITHUB_RUN_ATTEMPT: '2' };
   const changedBase = { ...edited, changes: { ...changes, base: { from: 'old' } } };
   expect(() =>
-    validateResults(plan, revisions, results, canReuseCheckEvidence(edited, firstAttempt)),
+    validatePlan(plan, revisions, canReuseCheckEvidence(edited, firstAttempt)),
   ).not.toThrow();
+  expect(() => validatePlan(plan, revisions, canReuseCheckEvidence(edited, rerun))).toThrow(
+    /first attempt/,
+  );
   expect(() =>
-    validateResults(plan, revisions, results, canReuseCheckEvidence(edited, rerun)),
-  ).toThrow(/first attempt/);
-  expect(() =>
-    validateResults(plan, revisions, results, canReuseCheckEvidence(changedBase, firstAttempt)),
+    validatePlan(plan, revisions, canReuseCheckEvidence(changedBase, firstAttempt)),
   ).toThrow(/text-only/);
 });
 
@@ -155,3 +156,23 @@ it('runs checks again when a newer attempt failed, data is inaccessible, or the 
   await expect(hasCheckEvidence(request, get)).resolves.toBe(false);
   await expect(hasCheckEvidence(request, get)).resolves.toBe(false);
 });
+
+it.each(['success', 'failure', 'cancelled'])(
+  'rechecks active code runs before reuse on %s',
+  async (conclusion) => {
+    const active = { ...run(2, null), status: 'in_progress' };
+    const completed = run(2, conclusion);
+    const page = { total_count: 2, workflow_runs: [completed, run(1)] };
+    const wait = vi.fn(async () => {});
+    const get = vi
+      .fn<(path: string) => Promise<unknown>>()
+      .mockResolvedValueOnce({ ...page, workflow_runs: [active, run(1)] })
+      .mockResolvedValueOnce(page)
+      .mockResolvedValueOnce({ ...jobs(verified), total_count: 1 })
+      .mockResolvedValueOnce(completed)
+      .mockResolvedValueOnce(page);
+    await expect(readCheckEvidence(request, get, wait)).resolves.toBe(conclusion === 'success');
+    expect(wait).toHaveBeenCalledExactlyOnceWith(5000);
+    expect(get).toHaveBeenCalledTimes(conclusion === 'success' ? 5 : 2);
+  },
+);

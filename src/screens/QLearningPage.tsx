@@ -1,13 +1,20 @@
-import AnimatedLink from '@/components/AnimatedLink';
-import RobotHeroScene from '@/components/hero/RobotHeroScene';
-import ScrollReveal from '@/components/hero/ScrollReveal';
-import { robotPosterImages } from '@/components/hero/poster-assets';
-import { ArrowLeft } from '@/components/icons/arrow-left';
-import { ArrowRight } from '@/components/icons/arrow-right';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heading, Text } from '@/components/ui/typography';
+import AnimatedLink from '@/components/AnimatedLink';
+import { ArrowRight } from '@/components/icons/arrow-right';
+import { Button } from '@/components/ui/button';
+import LearningHubLink from '@/components/LearningHubLink';
+import { RobotHeroScene } from '@/components/hero/HeroScene';
+import ScrollReveal from '@/components/hero/ScrollReveal';
 import { learningPaths } from '@/lib/learning-paths';
+import { robotPosterImages } from '@/components/hero/poster-assets';
+
+const exampleLabel = 'Zum Roboterbeispiel';
+const exampleLink = <a href="#roboter-entscheidung" aria-label={exampleLabel} />;
+const practiceIcon = {
+  content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
+  position: 'end',
+} as const;
 
 function RoboHero() {
   return (
@@ -22,8 +29,8 @@ function RoboHero() {
             näherbringt?
           </Text>
           <div className="hero-actions">
-            <Button size="lg" render={<a href="#roboter-entscheidung" />}>
-              Zum Roboterbeispiel
+            <Button size="lg" render={exampleLink}>
+              {exampleLabel}
               <ArrowRight data-icon="inline-end" aria-hidden="true" />
             </Button>
           </div>
@@ -277,18 +284,7 @@ function LanguageModelExample() {
           </Text>
         </div>
       </ScrollReveal>
-      <AnimatedLink
-        href={learningPaths.hub}
-        transitionTypes={['nav-back']}
-        variant="link"
-        className="mt-4 h-auto min-h-11 px-0"
-        navigationIcon={{
-          content: <ArrowLeft data-icon="inline-start" aria-hidden="true" />,
-          position: 'start',
-        }}
-      >
-        Zum Lernlabor
-      </AnimatedLink>
+      <LearningHubLink className="mt-4 h-auto min-h-11 px-0" />
     </section>
   );
 }
@@ -309,10 +305,7 @@ function QLearningPractice() {
             href={learningPaths.qLearningPractice}
             size="lg"
             className="mobile-action"
-            navigationIcon={{
-              content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
-              position: 'end',
-            }}
+            navigationIcon={practiceIcon}
           >
             Zur Q-Learning-Simulation
           </AnimatedLink>

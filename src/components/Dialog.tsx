@@ -1,12 +1,10 @@
 'use client';
 
-import { useRef, type ReactElement } from 'react';
-import { AnimatePresence } from 'motion/react';
 import {
-  Dialog as DialogRoot,
-  DialogContent,
   DialogBackdrop,
+  DialogContent,
   DialogPortal,
+  Dialog as DialogRoot,
   DialogViewport,
   InitialDialog,
   InitialDialogContent,
@@ -17,6 +15,8 @@ import {
   useDialogExitCallback,
   useDialogReturnFocus,
 } from './dialog-state';
+import { type ReactElement, useCallback, useRef } from 'react';
+import { AnimatePresence } from 'motion/react';
 
 interface DialogProps {
   isOpen: boolean;
@@ -64,6 +64,30 @@ export default function Dialog({
     'aria-describedby': describedBy,
   } as const;
 
+  const dialogRootOnOpenChange = useCallback<
+    NonNullable<React.ComponentProps<typeof DialogRoot>['onOpenChange']>
+  >(
+    (open, details) => {
+      if (open) {
+        return;
+      }
+      if (onClose) {
+        onClose();
+      } else {
+        details.cancel();
+      }
+    },
+    [onClose],
+  );
+  const initialDialogOnCancel = useCallback<
+    NonNullable<React.ComponentProps<typeof InitialDialog>['onCancel']>
+  >(
+    (event) => {
+      event.preventDefault();
+      onClose?.();
+    },
+    [onClose],
+  );
   if (initialContent) {
     return (
       <DialogRoot open={false}>
@@ -71,11 +95,8 @@ export default function Dialog({
           {isOpen && (
             <InitialDialog
               {...labels}
-              role="dialog"
-              onCancel={(event) => {
-                event.preventDefault();
-                onClose?.();
-              }}
+
+              onCancel={initialDialogOnCancel}
             >
               <InitialDialogContent render={children} />
             </InitialDialog>
@@ -90,11 +111,7 @@ export default function Dialog({
       open={isOpen}
       modal="trap-focus"
       disablePointerDismissal
-      onOpenChange={(open, details) => {
-        if (open) return;
-        if (onClose) onClose();
-        else details.cancel();
-      }}
+      onOpenChange={dialogRootOnOpenChange}
     >
       <DialogPortal>
         {(onExited || resolveReturnFocus) && <DialogExitObserver callback={exitCallback} />}

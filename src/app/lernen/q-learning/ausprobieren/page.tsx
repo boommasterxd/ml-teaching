@@ -1,6 +1,6 @@
+import QLearningSimulationPage, { simulationTitle } from '@/screens/QLearningSimulationPage';
 import { learningPaths } from '@/lib/learning-paths';
 import { pageMetadata } from '@/lib/site';
-import QLearningSimulationPage, { simulationTitle } from '@/screens/QLearningSimulationPage';
 
 export const dynamic = 'error';
 export const metadata = {

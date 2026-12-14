@@ -1,6 +1,5 @@
 // Adapted from the official Animate UI Topography registry. See docs/third-party-notices.md.
 import { DIGIT_GEOMETRY, DIGIT_SCENE } from './glass-digit-geometry';
-import { ROBOT_GEOMETRY, ROBOT_SCENE } from './glass-robot-geometry';
 import {
   DROPLET_GEOMETRY,
   LENS,
@@ -18,7 +17,7 @@ void main() {
 }
 `;
 
-export const FIELD_FRAGMENT = `
+const uniforms = `
 precision highp float;
 uniform vec2 size;
 uniform vec2 cssSize;
@@ -29,12 +28,9 @@ uniform vec2 hill;
 uniform vec4 ripples[RIPPLE_CAPACITY];
 uniform float reach;
 uniform float rippleWidth;
+`;
 
-#ifdef GLASS_DIGITS
-${DIGIT_GEOMETRY}
-#elif defined(GLASS_ROBOT)
-${ROBOT_GEOMETRY}
-#else
+const ringGeometry = `
 ${SCENE_VARYINGS}
 ${LENS}
 ${RING_BOUND}
@@ -106,8 +102,9 @@ vec3 traceFront(vec3 origin, vec3 direction, float breath, out float closest) {
   }
   return hit;
 }
-#endif
+`;
 
+const optics = `
 vec3 traceExit(vec3 front, vec3 direction, float breath) {
   float travel = 0.006;
   float stride = 0.006;
@@ -190,11 +187,9 @@ vec3 glass(vec3 n, vec3 back, float thickness, vec2 pulse) {
   return pow(1.0 - exp(-radiance * 1.85), vec3(0.60));
 }
 
-#ifdef GLASS_DIGITS
-${DIGIT_SCENE}
-#elif defined(GLASS_ROBOT)
-${ROBOT_SCENE}
-#else
+`;
+
+const ringScene = `
 vec3 dropletLight(vec3 normal, float beat, float inputForce) {
   vec3 key = normalize(vec3(-0.54 + 0.29 * sin(beat), 0.45 + 0.24 * cos(beat), 0.76));
   float shine = max(0.0, dot(normal, key));
@@ -248,8 +243,19 @@ void main() {
   if (traceSmall) color += dropletLight(frontView, phase * 3.1 + 1.4, smallStretch.w);
   gl_FragColor = vec4(color, clamp(0.5 - 12.0 * closest, 0.0, 1.0));
 }
-#endif
 `;
+
+export type GlassField = 'ring' | 'digits' | { geometry: string; scene: string };
+
+export function fieldFragment(field: GlassField) {
+  if (field === 'ring') {
+    return uniforms + ringGeometry + optics + ringScene;
+  }
+  if (field === 'digits') {
+    return uniforms + DIGIT_GEOMETRY + optics + DIGIT_SCENE;
+  }
+  return uniforms + field.geometry + optics + field.scene;
+}
 
 export const GLASS_FRAGMENT = `
 #extension GL_OES_standard_derivatives : enable

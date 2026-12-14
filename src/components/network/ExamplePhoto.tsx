@@ -1,5 +1,4 @@
-import StaticOptimizedImage from '@/components/StaticOptimizedImage';
-import { exampleImageProps, NETWORK_EXAMPLES, type ExampleSignal } from './examples';
+import { type ExampleSignal, NETWORK_EXAMPLES, exampleImageProps } from './examples';
 
 /** Native responsive delivery without an initial inline style under the shared hash CSP. */
 export default function ExamplePhoto({
@@ -14,7 +13,7 @@ export default function ExamplePhoto({
   sizes?: string;
 }) {
   return (
-    <StaticOptimizedImage
+    <img
       {...exampleImageProps(signal, sizes)}
       alt={decorative ? '' : NETWORK_EXAMPLES[signal].alt}
       className={className}

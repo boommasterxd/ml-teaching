@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type MouseEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { toast } from '@/lib/toast';
+import { type MouseEvent, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Button from '../Button';
 import { ShieldCheck } from '../icons/shield-check';
 import { Spinner } from '../ui/spinner';
+import { createPortal } from 'react-dom';
+import { toast } from '@/lib/toast';
 import { useDeferredModule } from '@/hooks/use-deferred-module';
 
 interface TrainingConsentControlsProps {
@@ -29,11 +29,7 @@ const loadSettings = () => import('./TrainingConsentDialog');
 export default function TrainingConsentControls({
   visible,
   blocked,
-  canRevokeCamera,
-  onRevokeCamera,
-  onRevokeConsent,
-  onRevokeIntent,
-  onExited,
+  ...settings
 }: TrainingConsentControlsProps) {
   const slot = useSyncExternalStore(subscribeToFooter, getFooterSlot, getServerSlot);
   const { module, failed, prepare } = useDeferredModule(loadSettings);
@@ -44,11 +40,14 @@ export default function TrainingConsentControls({
   const FloatingIcon = pending && opening === 'floating' ? Spinner : ShieldCheck;
   const FooterIcon = pending && opening === 'footer' ? Spinner : ShieldCheck;
   const open = available && opening !== null && Boolean(Dialog);
-  if (!available && opening !== null) setOpening(null);
+  if (!available && opening !== null) {
+    setOpening(null);
+  }
 
   useEffect(() => {
-    if (available && failed && opening !== null)
+    if (available && failed && opening !== null) {
       toast.error('Die Einstellungen konnten nicht geladen werden. Versuche es erneut.');
+    }
   }, [available, failed, opening]);
 
   function activate(trigger: Trigger, event: MouseEvent<HTMLButtonElement>) {
@@ -71,7 +70,9 @@ export default function TrainingConsentControls({
       onPointerDown: prepare,
       onFocus: prepare,
       onBlur: () => {
-        if (!Dialog) setOpening(null);
+        if (!Dialog) {
+          setOpening(null);
+        }
       },
       onKeyDown: (event: React.KeyboardEvent) => {
         if (event.key === 'Escape' && !Dialog && active) {
@@ -82,6 +83,7 @@ export default function TrainingConsentControls({
     };
   }
 
+  const dialogOnClose = useCallback(() => setOpening(null), [setOpening]);
   return (
     <>
       {visible && (
@@ -110,21 +112,11 @@ export default function TrainingConsentControls({
           slot,
         )}
       {pending && (
-        <span role="status" className="sr-only">
+        <span aria-live="polite" className="sr-only">
           Einstellungen werden geladen.
         </span>
       )}
-      {Dialog && (
-        <Dialog
-          isOpen={open}
-          canRevokeCamera={canRevokeCamera}
-          onClose={() => setOpening(null)}
-          onRevokeCamera={onRevokeCamera}
-          onRevokeConsent={onRevokeConsent}
-          onRevokeIntent={onRevokeIntent}
-          onExited={onExited}
-        />
-      )}
+      {Dialog && <Dialog isOpen={open} {...settings} onClose={dialogOnClose} />}
     </>
   );
 }

@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { type AnimationPlaybackControls, animate } from 'motion/react';
+import { type Goal, routes } from './RewardBoard';
 import {
   motionTokens,
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import { animate, type AnimationPlaybackControls } from 'motion/react';
-import { routes, type Goal } from './RewardBoard';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 export default function RewardPath({
   goal,
@@ -23,12 +23,15 @@ export default function RewardPath({
   const traveler = useRef<SVGCircleElement>(null);
   const playback = useRef<AnimationPlaybackControls | null>(null);
   const { duration, ease } = useTempoTransition({ duration: 1.9, ease: motionTokens.ease.draw });
+  const isPlaying = useEffectEvent(() => playing);
   const endY = goal === 'star' ? 40 : 244;
 
   useEffect(() => {
     const path = route.current;
     const agent = traveler.current;
-    if (!path || !agent || reduce || !path.getTotalLength) return;
+    if (!path || !agent || reduce || !path.getTotalLength) {
+      return;
+    }
     const length = path.getTotalLength();
     const draw = (progress: number) => {
       const point = path.getPointAtLength(progress * length);
@@ -38,6 +41,7 @@ export default function RewardPath({
     };
     draw(0);
     const controls = animate(0, 1, {
+      autoplay: isPlaying(),
       duration,
       ease,
       onUpdate: draw,
@@ -54,9 +58,12 @@ export default function RewardPath({
   }, [duration, ease, goal, onArrival, reduce]);
 
   useEffect(() => {
-    if (playing) playback.current?.play();
-    else playback.current?.pause();
-  }, [playing, goal, reduce]);
+    if (playing) {
+      playback.current?.play();
+    } else {
+      playback.current?.pause();
+    }
+  }, [playing]);
 
   return (
     <g key={String(reduce)}>

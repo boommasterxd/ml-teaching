@@ -1,8 +1,8 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
-import { ThemeToggler } from '@animate-ui/react/primitives/effects/theme-toggler';
+import { type ReactNode, createContext, useContext, useMemo } from 'react';
 import type { ThemeSelection } from '@/lib/theme';
+import { ThemeToggler } from '@animate-ui/react/primitives/effects/theme-toggler';
 import { useThemePreference } from './useThemePreference';
 
 type ThemeContextValue = Pick<
@@ -13,10 +13,28 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function useTheme() {
   const value = useContext(ThemeContext);
-  if (!value) throw new Error('Theme controls require ThemeProvider.');
+  if (!value) {
+    throw new Error('Theme controls require ThemeProvider.');
+  }
   return value;
 }
 
+function ThemeValues({
+  children,
+  preference,
+  select,
+  setRemember,
+  toggleTheme,
+}: Pick<ReturnType<typeof useThemePreference>, 'select' | 'preference' | 'setRemember'> & {
+  children: ReactNode;
+  toggleTheme: Parameters<ReturnType<typeof useThemePreference>['select']>[1];
+}) {
+  const value = useMemo<ThemeContextValue>(
+    () => ({ preference, select: (theme) => select(theme, toggleTheme), setRemember }),
+    [preference, select, toggleTheme, setRemember],
+  );
+  return <ThemeContext value={value}>{children}</ThemeContext>;
+}
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { preference, select, setRemember, finishWipe } = useThemePreference();
   // Keep the primitive's constant reset style in the hashed static HTML.
@@ -28,11 +46,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       direction="ltr"
     >
       {({ toggleTheme }) => (
-        <ThemeContext
-          value={{ preference, select: (theme) => select(theme, toggleTheme), setRemember }}
+        <ThemeValues
+          preference={preference}
+          select={select}
+          toggleTheme={toggleTheme}
+          setRemember={setRemember}
         >
           {children}
-        </ThemeContext>
+        </ThemeValues>
       )}
     </ThemeToggler>
   );

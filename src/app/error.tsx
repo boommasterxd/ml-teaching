@@ -1,9 +1,11 @@
 'use client';
 
 import AnimatedLink from '@/components/AnimatedLink';
+import AppErrorGlassArtwork from '@/components/hero/AppErrorGlassArtwork';
 import Button from '@/components/Button';
 import PublicErrorScene from '@/components/PublicErrorScene';
-import AppErrorGlassArtwork from '@/components/hero/AppErrorGlassArtwork';
+const animatedLinkTransitionTypes = ['nav-back'];
+const publicErrorSceneArtwork = <AppErrorGlassArtwork />;
 
 export default function ErrorPage({
   reset,
@@ -13,7 +15,7 @@ export default function ErrorPage({
 }) {
   return (
     <PublicErrorScene
-      artwork={<AppErrorGlassArtwork />}
+      artwork={publicErrorSceneArtwork}
       title="Diese Seite konnte nicht geladen werden"
       description="Bitte versuche es erneut."
       announce
@@ -21,7 +23,12 @@ export default function ErrorPage({
       <Button size="lg" onClick={reset}>
         Erneut versuchen
       </Button>
-      <AnimatedLink href="/" transitionTypes={['nav-back']} variant="outline" size="lg">
+      <AnimatedLink
+        href="/"
+        transitionTypes={animatedLinkTransitionTypes}
+        variant="outline"
+        size="lg"
+      >
         Zur Startseite
       </AnimatedLink>
     </PublicErrorScene>

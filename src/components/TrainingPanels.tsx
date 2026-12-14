@@ -1,11 +1,11 @@
-import { Activity, useMemo, ViewTransition } from 'react';
-import { usePredictionSpacePreparation } from '@/hooks/usePredictionSpacePreparation';
-import type { useTrainingWorkspace } from '@/hooks/useTrainingWorkspace';
+import { Activity, ViewTransition, useCallback, useMemo } from 'react';
+import type { TrainingPanelModules, TrainingStep } from './training-panel-loading';
 import type { CameraView } from './CameraControls';
 import type { PendingTrainingDialog } from './DeferredTrainingDialogs';
 import TrainingClassesPanel from './TrainingClassesPanel';
-import type { TrainingPanelModules, TrainingStep } from './training-panel-loading';
 import { useMotionPreference } from './ui/use-motion-preference';
+import { usePredictionSpacePreparation } from '@/hooks/usePredictionSpacePreparation';
+import type { useTrainingWorkspace } from '@/hooks/useTrainingWorkspace';
 
 const stepFlow = {
   default: 'none',
@@ -67,6 +67,13 @@ export default function TrainingPanels({
   const cameraView = useTrainingCameraView(camera);
   const { training: TrainingControls, prediction: PredictionPanel } = modules;
 
+  const trainingControlsOnPredictIntent = useCallback(() => onPrepare('prediction'), [onPrepare]);
+  const trainingControlsOnPredict = useCallback(() => onSelect('prediction'), [onSelect]);
+  const trainingClassesPanelOnContinueIntent = useCallback(
+    () => onPrepare('training'),
+    [onPrepare],
+  );
+  const trainingClassesPanelOnContinue = useCallback(() => onSelect('training'), [onSelect]);
   return (
     <ViewTransition
       name={`training-panel-${step}`}
@@ -85,8 +92,8 @@ export default function TrainingPanels({
             cardActions={cardActions}
             pendingDialog={pendingDialog}
             onAddClass={classes.addClass}
-            onContinue={() => onSelect('training')}
-            onContinueIntent={() => onPrepare('training')}
+            onContinue={trainingClassesPanelOnContinue}
+            onContinueIntent={trainingClassesPanelOnContinueIntent}
             canContinue={data.canTrain}
           />
         )}
@@ -102,8 +109,8 @@ export default function TrainingPanels({
               hasInvalidNames={data.training.hasInvalidNames}
               hasDuplicateNames={data.hasDuplicateNames}
               onTrain={data.trainModel}
-              onPredict={() => onSelect('prediction')}
-              onPredictIntent={() => onPrepare('prediction')}
+              onPredict={trainingControlsOnPredict}
+              onPredictIntent={trainingControlsOnPredictIntent}
             />
           </Activity>
         )}

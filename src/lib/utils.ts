@@ -4,7 +4,7 @@
  * Shared utility functions used across the application.
  * Exports the `cn` helper for composing conditional Tailwind CSS class names.
  */
-import { clsx, type ClassValue } from 'clsx';
+import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 /**

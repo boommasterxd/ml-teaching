@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
 import { Heading, Text } from './ui/typography';
+import type { ReactNode } from 'react';
 
 export default function PageHeader({
   title,

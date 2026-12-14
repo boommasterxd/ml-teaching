@@ -1,8 +1,8 @@
+import { FixtureApi, cache, generations, options, previousHead, run } from './cache-fixtures';
 import { expect, it, vi } from 'vitest';
 import cachePolicy from '../../../.github/cache-policy.json';
-import { runLifecycle } from '../../../.github/scripts/cache-lifecycle/core.cjs';
 import { createGhApi } from '../../../.github/scripts/cache-lifecycle/github.cjs';
-import { cache, FixtureApi, generations, options, previousHead, run } from './cache-fixtures';
+import { runLifecycle } from '../../../.github/scripts/cache-lifecycle/core.cjs';
 
 const codeqlWorkflow = { name: 'Push on main', path: 'dynamic/github-code-scanning/codeql' };
 const codeqlKey = (sha: string) => `codeql-overlay-base-database-1-js-${sha}-20-1`;
@@ -22,8 +22,8 @@ it('removes only API-confirmed closed PR caches without an associated active run
     };
   }
   api.runs = [run({ id: 30, status: 'in_progress', head_branch: 'branch-3' })];
-  const opts = options(api, 'pull_request_target');
-  opts.event = { action: 'closed', pull_request: { number: 1 } };
+  const opts = options(api, 'workflow_run');
+  api.triggering = run({ id: 20, name: 'PR closed', conclusion: 'failure' });
   const incomplete = JSON.stringify([{ total_count: 4, actions_caches: api.caches.slice(0, 1) }]);
   const readInventory = vi.fn(() => incomplete);
   const wait = vi.fn<(milliseconds: number) => void>();
@@ -56,7 +56,7 @@ it('rotates only older compatible generations after successful trusted producer 
   const api = new FixtureApi();
   generations(api);
   api.caches.push(cache(3, 'other-family-old'), cache(4, 'retired-npm-old'));
-  const replacement = api.caches[1];
+  const [, replacement] = api.caches;
   const size = replacement.size_in_bytes;
   replacement.size_in_bytes = 0;
   expect(runLifecycle(options(api)).deleted).toEqual([]);

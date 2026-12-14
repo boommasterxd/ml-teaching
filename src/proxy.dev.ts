@@ -1,8 +1,8 @@
+import { ERROR_RECOVERY_STYLES, VIEW_TRANSITION_RESET } from '@/lib/view-transition-styles';
+import { type NextRequest, NextResponse } from 'next/server';
 import { createHash, randomBytes } from 'node:crypto';
-import { NextResponse, type NextRequest } from 'next/server';
 import { ERROR_RECOVERY_SPECULATION_RULES } from '@/lib/error-recovery-speculation';
 import { THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme';
-import { ERROR_RECOVERY_STYLES, VIEW_TRANSITION_RESET } from '@/lib/view-transition-styles';
 import cspConfig from '../csp.config.mjs';
 import { noncePolicyFor } from '../csp/runtime/policy.mjs';
 

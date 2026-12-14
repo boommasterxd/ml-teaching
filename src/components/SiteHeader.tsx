@@ -1,6 +1,6 @@
-import SiteNavigation from './SiteNavigation';
 import SiteBrand from './SiteBrand';
 import SiteHeaderSurface from './SiteHeaderSurface';
+import SiteNavigation from './SiteNavigation';
 import { ThemeControl } from './theme/ThemeControl';
 
 export default function SiteHeader() {

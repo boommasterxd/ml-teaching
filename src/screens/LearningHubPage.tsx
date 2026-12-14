@@ -1,7 +1,7 @@
-import LearningAreas from '@/components/LearningAreas';
 import { LearningChapterIntro, LearningPrompt } from '@/components/LearningChapter';
 import { EntryReveal } from '@/components/ui/entry-reveal';
 import { Heading } from '@/components/ui/typography';
+import LearningAreas from '@/components/LearningAreas';
 
 /** Required learning-area selection stays available before client hydration. */
 export default function LearningHubPage() {

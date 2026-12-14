@@ -72,11 +72,16 @@ export class FixtureApi implements Api {
   removed: number[] = [];
 
   read(path: string): unknown {
-    if (path === 'repos/owner/project')
+    if (path === 'repos/owner/project') {
       return { full_name: 'owner/project', default_branch: 'main' };
-    if (path.includes('/git/ref/heads/')) return { object: { sha: head } };
-    if (path.includes('/pulls/')) return this.prs[Number(path.split('/').at(-1))];
-    if (path.includes('/compare/'))
+    }
+    if (path.includes('/git/ref/heads/')) {
+      return { object: { sha: head } };
+    }
+    if (path.includes('/pulls/')) {
+      return this.prs[Number(path.split('/').at(-1))];
+    }
+    if (path.includes('/compare/')) {
       return {
         total_commits: 1,
         ahead_by: 1,
@@ -86,17 +91,27 @@ export class FixtureApi implements Api {
         merge_base_commit: { sha: previousHead },
         files: [{ filename: 'src/app.ts' }],
       };
+    }
     const repositoryRuns = path.includes('/actions/runs?');
-    if (repositoryRuns || path.includes('/actions/workflows/warm.yml/runs?'))
+    if (repositoryRuns || path.includes('/actions/workflows/warm.yml/runs?')) {
       return { total_count: 1, workflow_runs: [this.producer] };
-    if (path.endsWith('/actions/runs/10')) return this.producer;
-    if (path.endsWith('/actions/runs/20')) return this.triggering;
+    }
+    if (path.endsWith('/actions/runs/10')) {
+      return this.producer;
+    }
+    if (path.endsWith('/actions/runs/20')) {
+      return this.triggering;
+    }
     throw new Error(`Unexpected read: ${path}`);
   }
 
   list(path: string): unknown[] {
-    if (path.includes('/actions/caches?')) return this.caches.map((item) => ({ ...item }));
-    if (path.includes('/jobs?')) return [warmJob(this.producer)];
+    if (path.includes('/actions/caches?')) {
+      return this.caches.map((item) => ({ ...item }));
+    }
+    if (path.includes('/jobs?')) {
+      return [warmJob(this.producer)];
+    }
     if (path.includes('/actions/runs?status=')) {
       const status = new URLSearchParams(path.split('?')[1]).get('status');
       return this.runs.filter((item) => item.status === status);

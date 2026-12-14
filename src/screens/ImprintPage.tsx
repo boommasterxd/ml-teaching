@@ -1,5 +1,5 @@
-import PageLayout from '../components/PageLayout';
 import PageContent from '../components/PageContent';
+import PageLayout from '../components/PageLayout';
 import { sitePublisherName } from '@/lib/site';
 
 export default function ImprintPage() {

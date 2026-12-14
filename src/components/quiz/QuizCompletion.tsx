@@ -1,8 +1,8 @@
 'use client';
 
-import { CheckCircle2 } from '@/components/icons/check-circle2';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { AnimatedFeedback } from '@/components/ui/animated-feedback';
+import { CheckCircle2 } from '@/components/icons/check-circle2';
 
 export default function QuizCompletion() {
   return (

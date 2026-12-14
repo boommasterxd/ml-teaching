@@ -1,14 +1,15 @@
-import { TableProperties } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Heading } from '@/components/ui/typography';
-import { grid } from '@/lib/q-learning-grid';
 import {
+  type Machine,
+  cellIndex,
+  directionKeys,
   directions,
   displayValue,
-  cellIndex,
   valuesAt,
-  type Machine,
 } from '@/lib/q-learning-command';
+import { Button } from '@/components/ui/button';
+import { Heading } from '@/components/ui/typography';
+import { TableProperties } from 'lucide-react';
+import { grid } from '@/lib/q-learning-grid';
 
 function position(index: number) {
   return `Zeile ${Math.floor(index / grid[0].length) + 1}, Spalte ${(index % grid[0].length) + 1}`;
@@ -42,14 +43,14 @@ export default function LearningTable({
           {last ? 'Vor dem Zug' : 'Aktuelles Feld'} · {position(index)}
         </p>
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-          {Object.entries(values).map(([key, value]) => (
+          {directionKeys.map((key) => (
             <div
               key={key}
               data-chosen={last?.direction === key}
               className="grid gap-1 rounded-xl bg-muted p-2 text-center data-[chosen=true]:bg-primary data-[chosen=true]:text-primary-foreground"
             >
-              <dt>{directions[key as keyof typeof directions]}</dt>
-              <dd className="font-semibold tabular-nums">{displayValue(value)}</dd>
+              <dt>{directions[key]}</dt>
+              <dd className="font-semibold tabular-nums">{displayValue(values[key])}</dd>
             </div>
           ))}
         </dl>
@@ -82,10 +83,9 @@ export default function LearningTable({
                 <div key={key}>
                   <dt className="font-semibold">{position(Number(key))}</dt>
                   <dd>
-                    {Object.entries(row)
+                    {directionKeys
                       .map(
-                        ([direction, value]) =>
-                          `${directions[direction as keyof typeof directions]} ${displayValue(value)}`,
+                        (direction) => `${directions[direction]} ${displayValue(row[direction])}`,
                       )
                       .join(' · ')}
                   </dd>

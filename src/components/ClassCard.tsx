@@ -4,27 +4,27 @@
  * Card component representing a single ML class.
  * Orchestrates camera recording, image upload, and thumbnail gallery via subcomponents.
  */
-import { memo, useCallback, type ComponentProps } from 'react';
-import { useIsPresent } from 'motion/react';
-import type { Control } from 'react-hook-form';
-import { useClassCapture } from '../hooks/useClassCapture';
-import type { CaptureActions } from '../hooks/useClassCapture';
-import { useTrainingClassName } from '../hooks/useClassManagement';
-import type { TrainingClassNames } from '@/lib/training-class-names';
-import { ML } from '../constants';
-import type { MLClass, MLImage } from '../types/ml';
-import CameraPreview from './CameraPreview';
-import type { CameraPreviewProps } from './CameraPreview';
-import { prepareTrainingDialogs, type PendingTrainingDialog } from './DeferredTrainingDialogs';
+import { type ComponentProps, memo, useCallback, useMemo } from 'react';
 import ImageGallery, { prepareImageGallery } from './ImageGallery';
+import type { MLClass, MLImage } from '../types/ml';
+import { type PendingTrainingDialog, prepareTrainingDialogs } from './DeferredTrainingDialogs';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import TrainingClassFrame, {
   ClassManagementActions,
-  trainingClassLabel,
   TrainingClassNameField,
+  trainingClassLabel,
   trainingGalleryLabel,
 } from './TrainingClassFrame';
+import CameraPreview from './CameraPreview';
+import type { CameraPreviewProps } from './CameraPreview';
+import type { CaptureActions } from '../hooks/useClassCapture';
+import type { Control } from 'react-hook-form';
 import { FieldError } from './ui/field';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { ML } from '../constants';
+import type { TrainingClassNames } from '@/lib/training-class-names';
+import { useClassCapture } from '../hooks/useClassCapture';
+import { useIsPresent } from 'motion/react';
+import { useTrainingClassName } from '../hooks/useClassManagement';
 
 /**
  * Callback actions for the ClassCard component, grouped to reduce prop count.
@@ -62,6 +62,7 @@ function EditableClassName({
   ...props
 }: ComponentProps<typeof TrainingClassNameField> & { id: string; error?: string }) {
   const errorId = `${id}-error`;
+  const tooltipTriggerRender = useMemo(() => <TrainingClassNameField {...props} />, [props]);
   return (
     <Tooltip triggerId={id} open={Boolean(error)} disabled={!error}>
       <TooltipTrigger
@@ -69,12 +70,12 @@ function EditableClassName({
         aria-describedby={error ? errorId : undefined}
         aria-errormessage={error ? errorId : undefined}
         aria-invalid={Boolean(error)}
-        render={<TrainingClassNameField {...props} />}
+        render={tooltipTriggerRender}
       />
       <TooltipContent collisionPadding={12} aria-hidden="true">
         {error}
       </TooltipContent>
-      <FieldError id={errorId} role="status" className="sr-only">
+      <FieldError id={errorId} role={undefined} aria-live="polite" className="sr-only">
         {error}
       </FieldError>
     </Tooltip>
@@ -114,20 +115,45 @@ const ClassCard = memo(function ClassCard({
     [onRemoveImages, cls.id],
   );
 
+  const classManagementActionsOnRemove = useCallback(
+    () => actions.onRemove(cls.id),
+    [actions, cls],
+  );
+  const classManagementActionsOnClear = useCallback(() => actions.onClear(cls.id), [actions, cls]);
+  const editableClassNameOnChange = useCallback<
+    NonNullable<React.ComponentProps<typeof EditableClassName>['onChange']>
+  >((event) => edit(event.currentTarget.value), [edit]);
+  const cameraPreviewFileActions = useMemo(
+    () => (
+      <ClassManagementActions
+        cls={cls}
+        position={position}
+        onClear={classManagementActionsOnClear}
+        onRemove={classManagementActionsOnRemove}
+        onPrepare={prepareTrainingDialogs}
+        pendingAction={pendingDialog?.type}
+      />
+    ),
+    [cls, position, classManagementActionsOnClear, classManagementActionsOnRemove, pendingDialog],
+  );
+  const trainingClassFrameNameField = useMemo(
+    () => (
+      <EditableClassName
+        {...field}
+        id={`class-name-${cls.id}`}
+        value={value}
+        error={nameError}
+        onChange={editableClassNameOnChange}
+      />
+    ),
+    [field, cls, value, nameError, editableClassNameOnChange],
+  );
   return (
     <TrainingClassFrame
       cls={cls}
       position={position}
       collectingImages={isRecording || isUploading}
-      nameField={
-        <EditableClassName
-          {...field}
-          id={`class-name-${cls.id}`}
-          value={value}
-          error={nameError}
-          onChange={(event) => edit(event.currentTarget.value)}
-        />
-      }
+      nameField={trainingClassFrameNameField}
     >
       <CameraPreview
         camera={camera}
@@ -140,16 +166,7 @@ const ClassCard = memo(function ClassCard({
         onFileUpload={handleFileUpload}
         videoRef={videoRef}
         onCaptureIntent={prepareImageGallery}
-        fileActions={
-          <ClassManagementActions
-            cls={cls}
-            position={position}
-            onClear={() => actions.onClear(cls.id)}
-            onRemove={() => actions.onRemove(cls.id)}
-            onPrepare={prepareTrainingDialogs}
-            pendingAction={pendingDialog?.type}
-          />
-        }
+        fileActions={cameraPreviewFileActions}
       />
       <ImageGallery
         label={trainingGalleryLabel(cls, position)}

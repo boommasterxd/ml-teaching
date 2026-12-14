@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 export function useDialogExitCallback(onExited?: () => void) {
   const callback = useRef(onExited);
@@ -31,7 +31,7 @@ function getReturnFocusCandidates(opener: HTMLElement | null) {
   const following = classInputs.filter(
     (input) => opener && opener.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
-  const preceding = classInputs.filter((input) => !following.includes(input)).reverse();
+  const preceding = classInputs.filter((input) => !following.includes(input)).toReversed();
   return [
     opener,
     ...following,
@@ -43,7 +43,9 @@ function getReturnFocusCandidates(opener: HTMLElement | null) {
 export function revealReturnedFocus(ref: RefObject<HTMLElement | null>) {
   const target = ref.current;
   ref.current = null;
-  if (!target?.isConnected || document.activeElement !== target) return;
+  if (!target?.isConnected || document.activeElement !== target) {
+    return;
+  }
   const bounds = target.getBoundingClientRect();
   const headerBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
   if (bounds.top < headerBottom || bounds.bottom > innerHeight) {
@@ -65,7 +67,9 @@ export function useDialogReturnFocus(
   useLayoutEffect(() => {
     if (open && !returnFocus.current) {
       returnFocus.current = {
-        candidates: getReturnFocusCandidates(document.activeElement as HTMLElement),
+        candidates: getReturnFocusCandidates(
+          document.activeElement instanceof HTMLElement ? document.activeElement : null,
+        ),
         resolve: resolveReturnFocus,
       };
     }
@@ -73,16 +77,20 @@ export function useDialogReturnFocus(
 
   useEffect(() => {
     const target = returnFocus.current;
-    if (open || !target) return;
+    if (open || !target) {
+      return;
+    }
     const closingPopup = popup.current;
     returnFocus.current = null;
     let pending = true;
     // Let Base UI release the surrounding accessibility tree before moving focus.
     queueMicrotask(() => {
-      if (!pending) return;
+      if (!pending) {
+        return;
+      }
       const active = document.activeElement;
       const nextDialog = document.querySelector(
-        ':is([role="dialog"], [role="alertdialog"])[data-open]',
+        ':is(dialog,[role="dialog"], [role="alertdialog"])[data-open]',
       );
       if (
         (!nextDialog || nextDialog === closingPopup) &&
@@ -91,7 +99,9 @@ export function useDialogReturnFocus(
         const preferred = target.resolve?.() ?? null;
         if (canReturnFocus(preferred)) {
           preferred.focus({ preventScroll: true });
-          if (restoredFocus) restoredFocus.current = preferred;
+          if (restoredFocus) {
+            restoredFocus.current = preferred;
+          }
         } else {
           target.candidates.find(canReturnFocus)?.focus({ preventScroll: true });
         }

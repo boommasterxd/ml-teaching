@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { Alert, AlertDescription } from './ui/alert';
+import { useCallback, useEffect, useRef } from 'react';
 import { AlertCircle } from './icons/alert-circle';
 import Button from './Button';
-import { Alert, AlertDescription } from './ui/alert';
 
 /** Keeps recovery available after a model or camera request fails. */
 export default function TrainingError({
@@ -13,18 +13,24 @@ export default function TrainingError({
   onReturn?: () => void;
   onReturnIntent?: () => void;
 }) {
-  const alertRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLElement>(null);
   useEffect(() => {
     alertRef.current?.focus();
   }, []);
   return (
     <div className="mt-6">
-      <Alert ref={alertRef} tabIndex={-1} variant="destructive">
+      <Alert
+        ref={useCallback((element) => {
+          alertRef.current = element;
+        }, [])}
+        tabIndex={-1}
+        variant="destructive"
+      >
         <AlertCircle aria-hidden="true" />
         <AlertDescription>
           <p>{message}</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <Button className="min-h-11" onClick={() => window.location.reload()}>
+            <Button className="min-h-11" onClick={useCallback(() => window.location.reload(), [])}>
               Seite neu laden
             </Button>
             {onReturn && (

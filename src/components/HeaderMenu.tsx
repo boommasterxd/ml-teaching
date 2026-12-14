@@ -1,28 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState, type RefCallback } from 'react';
-import IntentLink from './IntentLink';
-import { HeaderMenuGroups } from './HeaderMenuPanel';
 import {
+  type HeaderMenuOpening,
   containsCurrentPage,
   currentHeaderItem,
   findHeaderTrigger,
   headerMenus,
   home,
-  type HeaderMenuOpening,
 } from './header-menu-model';
-import { useTrainingEntry } from './training/TrainingEntryContext';
-import { MenuHighlightItem } from './ui/menu-highlight';
 import {
-  firstNavigationMenuLink,
   NavigationMenu,
   NavigationMenuContent,
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
+  firstNavigationMenuLink,
 } from './ui/navigation-menu';
+import { type RefCallback, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HeaderMenuGroups } from './HeaderMenuPanel';
+import IntentLink from './IntentLink';
+import { MenuHighlightItem } from './ui/menu-highlight';
 import { navigationMenuTriggerStyle } from './ui/navigation-menu-trigger';
+import { useTrainingEntry } from './training/TrainingEntryContext';
+const navigationMenuLinkRender = <IntentLink href={home.href} />;
 
 interface HeaderMenuProps {
   mobile: boolean;
@@ -39,7 +40,7 @@ function HomeNavigationItem({ active }: { active: boolean }) {
           data-header-control={home.href}
           active={active}
           className={navigationMenuTriggerStyle}
-          render={<IntentLink href={home.href} />}
+          render={navigationMenuLinkRender}
         >
           {home.label}
         </NavigationMenuLink>
@@ -48,13 +49,57 @@ function HomeNavigationItem({ active }: { active: boolean }) {
   );
 }
 
+function useMenuDestinations(
+  mobile: boolean,
+  menuClass: string,
+  close: () => void,
+  cancel: (() => void) | undefined,
+) {
+  return useMemo(
+    () =>
+      headerMenus(mobile).map(({ label, groups }) => ({
+        label,
+        groups,
+        onCurrentDestination: (link: HTMLAnchorElement) => {
+          cancel?.();
+          close();
+          const root = link.closest(`.${menuClass}`);
+          if (root) {
+            findHeaderTrigger(root, label)?.focus({ preventScroll: true });
+          }
+        },
+        onTrainingEntry: (link: HTMLAnchorElement) => {
+          const root = link.closest(`.${menuClass}`);
+          return {
+            opener: root ? findHeaderTrigger(root, label) : null,
+            onReady: () => close(),
+          };
+        },
+      })),
+    [mobile, menuClass, close, cancel],
+  );
+}
+function focusFirstLink(value: string) {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLButtonElement) || active.dataset.headerControl !== value) {
+    return undefined;
+  }
+  const frame = requestAnimationFrame(() => {
+    if (document.activeElement === active) {
+      firstNavigationMenuLink(active)?.focus();
+    }
+  });
+  return () => cancelAnimationFrame(frame);
+}
 export function HeaderMenu({ mobile, pathname, initialOpening, focusRef }: HeaderMenuProps) {
   const [open, setOpen] = useState<{ pathname: string; value: string | null }>({
     pathname,
     value: null,
   });
   const handoff = useRef(initialOpening && { pathname, opening: initialOpening });
-  if (open.pathname !== pathname) setOpen({ pathname, value: null });
+  if (open.pathname !== pathname) {
+    setOpen({ pathname, value: null });
+  }
   const value = open.pathname === pathname ? open.value : null;
   const current = mobile ? value : currentHeaderItem(pathname);
   const menuClass = mobile ? 'header-menu-mobile' : 'header-menu-desktop';
@@ -69,43 +114,59 @@ export function HeaderMenu({ mobile, pathname, initialOpening, focusRef }: Heade
     }
     // Mount the portal container before opening the queued popup.
     const frame = requestAnimationFrame(() => {
-      if (handoff.current === pending) setOpen({ pathname, value: pending.opening.label });
+      if (handoff.current === pending) {
+        setOpen({ pathname, value: pending.opening.label });
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [pathname]);
 
   useEffect(() => {
     const opening = handoff.current?.opening;
-    if (!opening || opening.label !== value) return;
+    if (!opening || opening.label !== value) {
+      return;
+    }
     handoff.current = null;
-    if (opening.reason !== 'first') return;
-    const active = document.activeElement;
-    if (!(active instanceof HTMLButtonElement) || active.dataset.headerControl !== value) return;
-    const frame = requestAnimationFrame(() => {
-      if (document.activeElement === active) firstNavigationMenuLink(active)?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
+    if (opening.reason !== 'first') {
+      return;
+    }
+    return focusFirstLink(value);
   }, [value]);
 
+  const close = useCallback(() => setOpen({ pathname, value: null }), [pathname]);
+  const menus = useMenuDestinations(
+    mobile,
+    menuClass,
+    close,
+    pendingInMenu ? trainingEntry?.cancelPendingEntry : undefined,
+  );
+  const navigationMenuOnValueChange = useCallback<
+    NonNullable<React.ComponentProps<typeof NavigationMenu>['onValueChange']>
+  >(
+    (next, details) => {
+      if (pendingInMenu && details.reason === 'trigger-hover') {
+        details.cancel();
+        return;
+      }
+      if (pendingInMenu && next !== value) {
+        trainingEntry?.cancelPendingEntry?.();
+      }
+      handoff.current = null;
+      setOpen({ pathname, value: next });
+    },
+    [pendingInMenu, value, trainingEntry, handoff, setOpen, pathname],
+  );
   return (
     <NavigationMenu
       ref={focusRef}
       value={value}
-      onValueChange={(next, details) => {
-        if (pendingInMenu && details.reason === 'trigger-hover') {
-          details.cancel();
-          return;
-        }
-        if (pendingInMenu && next !== value) trainingEntry?.cancelPendingEntry?.();
-        handoff.current = null;
-        setOpen({ pathname, value: next });
-      }}
+      onValueChange={navigationMenuOnValueChange}
       mobilePopup={mobile}
       className={menuClass}
     >
       <NavigationMenuList current={current}>
         {!mobile && <HomeNavigationItem active={pathname === home.href} />}
-        {headerMenus(mobile).map(({ label, groups }) => (
+        {menus.map(({ label, groups, onCurrentDestination, onTrainingEntry }) => (
           <NavigationMenuItem key={label} value={label}>
             <MenuHighlightItem value={label}>
               <NavigationMenuTrigger
@@ -122,19 +183,8 @@ export function HeaderMenu({ mobile, pathname, initialOpening, focusRef }: Heade
               <HeaderMenuGroups
                 groups={groups}
                 current={containsCurrentPage(groups, pathname) ? pathname : null}
-                onCurrentDestination={(link) => {
-                  if (pendingInMenu) trainingEntry?.cancelPendingEntry?.();
-                  setOpen({ pathname, value: null });
-                  const root = link.closest(`.${menuClass}`);
-                  if (root) findHeaderTrigger(root, label)?.focus({ preventScroll: true });
-                }}
-                onTrainingEntry={(link) => {
-                  const root = link.closest(`.${menuClass}`);
-                  return {
-                    opener: root ? findHeaderTrigger(root, label) : null,
-                    onReady: () => setOpen({ pathname, value: null }),
-                  };
-                }}
+                onCurrentDestination={onCurrentDestination}
+                onTrainingEntry={onTrainingEntry}
               />
             </NavigationMenuContent>
           </NavigationMenuItem>

@@ -1,10 +1,13 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { useIsPresent } from 'motion/react';
 import { AutoHeight } from '@animate-ui/react/primitives/effects/auto-height';
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { useIsPresent } from 'motion/react';
+const effectSlide = { direction: 'up', offset: 8 } as const;
+const autoHeightExit = { height: 0 } as const;
+const autoHeightInitial = { height: 0 } as const;
 
 export function AnimatedFeedback({
   children,
@@ -19,17 +22,12 @@ export function AnimatedFeedback({
   return (
     <AutoHeight
       data-slot="animated-feedback"
-      initial={{ height: 0 }}
-      exit={{ height: 0 }}
+      initial={autoHeightInitial}
+      exit={autoHeightExit}
       aria-hidden={present ? undefined : true}
       inert={!present || undefined}
     >
-      <Effect
-        key={contentKey}
-        fade
-        slide={{ direction: 'up', offset: 8 }}
-        className={cn('pt-6', contentClassName)}
-      >
+      <Effect key={contentKey} fade slide={effectSlide} className={cn('pt-6', contentClassName)}>
         {children}
       </Effect>
     </AutoHeight>

@@ -1,13 +1,14 @@
-import { memo, useState, useEffect, useRef, useCallback, useMemo, type RefObject } from 'react';
-import { useInView } from 'motion/react';
-import { createRetryableLoader } from '@/lib/create-retryable-loader';
+import { Alert, AlertDescription } from './ui/alert';
+import { type RefObject, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Button from './Button';
+import type { ImageGalleryRowsProps } from './ImageGalleryRows';
+import type { MLImage } from '../types/ml';
 import TrainingGalleryFrame from './TrainingGalleryFrame';
 import { Trash2 } from './icons/trash2';
 import { X } from './icons/x';
-import { Alert, AlertDescription } from './ui/alert';
-import type { MLImage } from '../types/ml';
-import type { ImageGalleryRowsProps } from './ImageGalleryRows';
+import { createRetryableLoader } from '@/lib/create-retryable-loader';
+import { useDeferredModule } from '@/hooks/use-deferred-module';
+import { useInView } from 'motion/react';
 
 /**
  * Props for the ImageGallery component.
@@ -27,8 +28,6 @@ interface ImageGalleryProps {
   onRemoveImages: (ids: string[]) => void;
 }
 
-type GalleryRowsComponent = typeof import('./ImageGalleryRows').default;
-
 const loadGalleryRows = createRetryableLoader(
   async () => (await import('./ImageGalleryRows')).default,
 );
@@ -39,46 +38,30 @@ export function prepareImageGallery() {
 }
 
 function DeferredGalleryRows(props: ImageGalleryRowsProps) {
-  const [Rows, setRows] = useState<GalleryRowsComponent>();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (Rows) return;
-    // Wait until the scroll host is committed before mounting the virtualizer.
-    let active = true;
-    void loadGalleryRows().then(
-      (loaded) => {
-        if (active) setRows(() => loaded);
-      },
-      () => {
-        if (active) setFailed(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [attempt, Rows]);
-  if (Rows) return <Rows {...props} />;
-  if (!failed)
+  const { module: Rows, failed, prepare } = useDeferredModule(loadGalleryRows);
+  // Wait until the scroll host is committed before mounting the virtualizer.
+  useEffect(prepare, [prepare]);
+  const { scrollContainerRef } = props;
+  const retry = useCallback(() => {
+    scrollContainerRef.current?.focus();
+    prepare();
+  }, [scrollContainerRef, prepare]);
+  if (Rows) {
+    return <Rows {...props} />;
+  }
+  if (!failed) {
     return (
-      <p role="status" className="p-2 text-sm">
+      <p aria-live="polite" className="p-2 text-sm">
         Galerie wird geladen.
       </p>
     );
+  }
   return (
     <div className="grid justify-items-start gap-2">
       <Alert variant="destructive" className="p-2">
         <AlertDescription>Die Galerie konnte nicht geladen werden.</AlertDescription>
       </Alert>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          props.scrollContainerRef.current?.focus();
-          setFailed(false);
-          setAttempt((previous) => previous + 1);
-        }}
-      >
+      <Button size="sm" variant="outline" onClick={retry}>
         Erneut versuchen
       </Button>
     </div>
@@ -111,7 +94,7 @@ function GalleryToolbar({
     <div className="flex min-h-9 shrink-0 items-center justify-between gap-1">
       <div className="text-sm font-medium text-foreground">
         {!isSelectionMode && <span>Bildergalerie</span>}
-        <span role="status" aria-atomic="true">
+        <span aria-live="polite" aria-atomic="true">
           {isSelectionMode ? `${selectedCount} ausgewählt` : ''}
         </span>
       </div>
@@ -120,10 +103,13 @@ function GalleryToolbar({
           ref={modeButtonRef}
           variant="ghost"
           size="sm"
-          onClick={(event) => {
-            event.currentTarget.focus({ preventScroll: true });
-            onToggleMode();
-          }}
+          onClick={useCallback(
+            (event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              onToggleMode();
+            },
+            [onToggleMode],
+          )}
           aria-label={isSelectionMode ? 'Auswahl abbrechen' : 'Mehrere markieren'}
         >
           {isSelectionMode ? (
@@ -199,15 +185,35 @@ const ImageGallery = memo(function ImageGallery({
   }, []);
 
   /** Deletes all currently selected images and exits selection mode. */
-  const handleBulkDelete = () => {
-    if (selectedIds.size === 0) return;
+  const handleBulkDelete = useCallback(() => {
+    if (selectedIds.size === 0) {
+      return;
+    }
     const nextFocus = selectedIds.size === images.length ? scrollContainerRef : modeButtonRef;
     nextFocus.current?.focus({ preventScroll: true });
     onRemoveImages(Array.from(selectedIds));
     setSelectedIds(new Set());
     setIsSelectionMode(false);
-  };
+  }, [selectedIds, images.length, onRemoveImages]);
 
+  const galleryToolbarOnToggleMode = useCallback(() => {
+    if (isSelectionMode) {
+      setSelectedIds(new Set());
+    }
+    setIsSelectionMode(!isSelectionMode);
+  }, [isSelectionMode, setSelectedIds, setIsSelectionMode]);
+  const trainingGalleryFrameToolbar = useMemo(
+    () => (
+      <GalleryToolbar
+        isSelectionMode={isSelectionMode}
+        selectedCount={selectedIds.size}
+        onDelete={handleBulkDelete}
+        modeButtonRef={modeButtonRef}
+        onToggleMode={galleryToolbarOnToggleMode}
+      />
+    ),
+    [isSelectionMode, selectedIds, handleBulkDelete, modeButtonRef, galleryToolbarOnToggleMode],
+  );
   return (
     <TrainingGalleryFrame
       className={className}
@@ -216,20 +222,7 @@ const ImageGallery = memo(function ImageGallery({
       scrollContainerRef={scrollContainerRef}
       scrollFade={showRows}
       onFocusWithinChange={setFocusWithin}
-      toolbar={
-        hasImages && (
-          <GalleryToolbar
-            isSelectionMode={isSelectionMode}
-            selectedCount={selectedIds.size}
-            onDelete={handleBulkDelete}
-            modeButtonRef={modeButtonRef}
-            onToggleMode={() => {
-              if (isSelectionMode) setSelectedIds(new Set());
-              setIsSelectionMode(!isSelectionMode);
-            }}
-          />
-        )
-      }
+      toolbar={hasImages && trainingGalleryFrameToolbar}
     >
       {hasImages && (
         <DeferredGalleryRows

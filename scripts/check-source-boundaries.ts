@@ -1,7 +1,8 @@
+import { type Expression, Visitor, parseSync } from 'oxc-parser';
 import { readFileSync, readdirSync } from 'node:fs';
+import type { IModule } from 'dependency-cruiser';
+import { analyzeSources } from './architecture.ts';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
 
 const code = /\.[cm]?[jt]sx?$/;
 const route = /(?:^|[/\\])app[/\\](?:.*[/\\])?(?:page|layout)\.(?:dev\.ts|[jt]sx?)$/;
@@ -13,238 +14,217 @@ const nativePage = /^src\/pages\/(?:500|_app|_document)\.(?:dev\.ts|[jt]sx?)$/;
 const testSource = /(?:^|\/)__tests__(?:\/|$)|\.(?:test|spec)\./;
 const browserMl = /^@tensorflow(?:-models)?\//;
 const serverPath = /(?:[/\\]server[/\\]|\.server\.[cm]?[jt]sx?$)/;
-const syntaxProgram = ts.createProgram([], { noLib: true, noResolve: true });
 
 function listFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
+    const file = path.posix.join(directory, entry.name);
     return entry.isDirectory() ? listFiles(file) : [file];
   });
 }
 
-export function parseModule(file: string, text: string) {
-  const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+function parseModule(file: string, text: string) {
+  const { program, errors } = parseSync(file, text);
   const directives = [];
-  for (const statement of ast.statements) {
-    if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break;
-    directives.push(statement.expression.text);
+  for (const statement of program.body) {
+    if (statement.type !== 'ExpressionStatement' || statement.directive === undefined) {
+      break;
+    }
+    directives.push(statement.directive);
   }
-  const imports: string[] = [];
+  // Keep the source-level runtime distinction. The analyzer can label a
+  // default import combined with named type imports as entirely type-only.
+  const imports = new Set<string>();
   const allImports: string[] = [];
   const unresolvedImports: string[] = [];
-  function recordImport(specifier: string, runtime: boolean) {
+  function record(specifier: string, runtime: boolean) {
     allImports.push(specifier);
-    if (runtime) imports.push(specifier);
-  }
-  function visit(node: ts.Node) {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier)) {
-      recordImport(node.moduleSpecifier.text, !typeOnlyImport(node.importClause));
-    } else if (
-      ts.isExportDeclaration(node) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    ) {
-      recordImport(node.moduleSpecifier.text, runtimeExport(node));
-    } else if (ts.isImportEqualsDeclaration(node)) {
-      const reference = node.moduleReference;
-      if (
-        ts.isExternalModuleReference(reference) &&
-        reference.expression &&
-        ts.isStringLiteralLike(reference.expression)
-      ) {
-        recordImport(reference.expression.text, !node.isTypeOnly);
-      }
-    } else if (
-      ts.isImportTypeNode(node) &&
-      ts.isLiteralTypeNode(node.argument) &&
-      ts.isStringLiteralLike(node.argument.literal)
-    ) {
-      recordImport(node.argument.literal.text, false);
-    } else if (ts.isCallExpression(node) && node.arguments.length > 0) {
-      const argument = node.arguments[0];
-      const isImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(node.expression) && node.expression.text === 'require';
-      if (isImport || isRequire) {
-        if (ts.isStringLiteralLike(argument)) recordImport(argument.text, true);
-        else unresolvedImports.push(node.getText(ast));
-      }
+    if (runtime) {
+      imports.add(specifier);
     }
-    ts.forEachChild(node, visit);
   }
-  visit(ast);
-  return {
-    directives,
-    imports,
-    allImports,
-    unresolvedImports,
-    diagnostics: syntaxProgram.getSyntacticDiagnostics(ast),
-  };
-}
-
-function runtimeExport(declaration: ts.ExportDeclaration) {
-  if (declaration.isTypeOnly) return false;
-  const bindings = declaration.exportClause;
-  return (
-    !bindings ||
-    !ts.isNamedExports(bindings) ||
-    bindings.elements.length === 0 ||
-    bindings.elements.some((item) => !item.isTypeOnly)
-  );
-}
-
-function typeOnlyImport(clause: ts.ImportClause | undefined): boolean {
-  if (!clause) return false;
-  if (clause.isTypeOnly) return true;
-  const bindings = clause.namedBindings;
-  return !!(
-    !clause.name &&
-    bindings &&
-    ts.isNamedImports(bindings) &&
-    bindings.elements.length > 0 &&
-    bindings.elements.every((item) => item.isTypeOnly)
-  );
-}
-
-function compilerOptions(root: string) {
-  const configFile = ts.findConfigFile(root, ts.sys.fileExists, 'tsconfig.json');
-  if (!configFile) return { moduleResolution: ts.ModuleResolutionKind.Bundler, allowJs: true };
-  const config = ts.readConfigFile(configFile, ts.sys.readFile);
-  if (config.error) throw new Error('Cannot parse tsconfig.json for boundary validation.');
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configFile)).options;
-}
-
-interface BoundaryState {
-  root: string;
-  sourceRoot: string;
-  options: ts.CompilerOptions;
-  modules: Map<string, ReturnType<typeof parseModule>>;
-  errors: string[];
-  visited: Set<string>;
-}
-
-function rejectProxyConsumer(
-  file: string,
-  context: 'server' | 'client',
-  state: BoundaryState,
-  chain: string[],
-) {
-  if (file !== path.join(state.sourceRoot, 'proxy.dev.ts')) return false;
-  if (context === 'server' && chain.length === 0) return false;
-  state.errors.push(`Application imports development-only Proxy: ${[...chain, file].join(' -> ')}`);
-  return true;
-}
-
-function canonicalProxyImport(file: string, target: string, state: BoundaryState) {
-  if (file !== path.join(state.sourceRoot, 'proxy.dev.ts')) return false;
-  return ['csp.config.mjs', 'csp/runtime/policy.mjs'].some(
-    (allowed) => target === path.join(state.root, allowed),
-  );
-}
-
-function traceImports(
-  file: string,
-  context: 'server' | 'client',
-  state: BoundaryState,
-  chain: string[] = [],
-) {
-  if (rejectProxyConsumer(file, context, state, chain)) return;
-  const key = `${context}:${file}`;
-  if (state.visited.has(key)) return;
-  state.visited.add(key);
-  const info = state.modules.get(file);
-  if (!info) return;
-  if (context === 'server' && info.directives.includes('use client')) return;
-  if (context === 'client' && (info.imports.includes('server-only') || serverPath.test(file))) {
-    state.errors.push(`Client imports server code: ${[...chain, file].join(' -> ')}`);
-    return;
-  }
-  for (const expression of info.unresolvedImports) {
-    state.errors.push(`Cannot verify computed ${context} import in ${file}: ${expression}`);
-  }
-  for (const specifier of info.imports) {
-    if (context === 'server' && (browserMl.test(specifier) || specifier === 'client-only')) {
-      state.errors.push(`Server imports browser code: ${[...chain, file, specifier].join(' -> ')}`);
+  function dynamic(argument: Expression, node: Expression) {
+    if (argument.type === 'Literal' && typeof argument.value === 'string') {
+      record(argument.value, true);
+    } else if (argument.type === 'TemplateLiteral' && argument.expressions.length === 0) {
+      record(argument.quasis[0].value.cooked ?? argument.quasis[0].value.raw, true);
+    } else {
+      unresolvedImports.push(text.slice(node.start, node.end));
     }
-    const resolved = ts.resolveModuleName(specifier, file, state.options, ts.sys).resolvedModule;
-    if (resolved && !resolved.isExternalLibraryImport) {
-      const target = path.resolve(resolved.resolvedFileName);
-      if (outsideDirectory(state.sourceRoot, target)) {
-        if (!canonicalProxyImport(file, target, state)) {
-          state.errors.push(`Application imports local module outside src: ${file} -> ${target}`);
+  }
+  new Visitor({
+    ImportDeclaration({ source, importKind, specifiers }) {
+      record(
+        source.value,
+        importKind !== 'type' &&
+          (!specifiers.length ||
+            specifiers.some(
+              (item) => item.type !== 'ImportSpecifier' || item.importKind !== 'type',
+            )),
+      );
+    },
+    ExportNamedDeclaration({ source, exportKind, specifiers }) {
+      if (source) {
+        record(
+          source.value,
+          exportKind !== 'type' &&
+            (!specifiers.length || specifiers.some((item) => item.exportKind !== 'type')),
+        );
+      }
+    },
+    ExportAllDeclaration({ source, exportKind }) {
+      record(source.value, exportKind !== 'type');
+    },
+    TSImportEqualsDeclaration({ moduleReference, importKind }) {
+      if (moduleReference.type === 'TSExternalModuleReference') {
+        record(moduleReference.expression.value, importKind !== 'type');
+      }
+    },
+    TSImportType({ source }) {
+      record(source.value, false);
+    },
+    ImportExpression(node) {
+      dynamic(node.source, node);
+    },
+    CallExpression(node) {
+      const [argument] = node.arguments;
+      if (node.callee.type === 'Identifier' && node.callee.name === 'require' && argument) {
+        if (argument.type === 'SpreadElement') {
+          unresolvedImports.push(text.slice(node.start, node.end));
+        } else {
+          dynamic(argument, node);
         }
-      } else {
-        traceImports(target, context, state, [...chain, file]);
+      }
+    },
+  }).visit(program);
+  return { directives, imports, allImports, unresolvedImports, diagnostics: errors };
+}
+
+const proxy = 'src/proxy.dev.ts';
+const proxyTargets = new Set(['csp.config.mjs', 'csp/runtime/policy.mjs']);
+
+function inspectSource(file: string, errors: string[]) {
+  const info = parseModule(file, readFileSync(file, 'utf8'));
+  const client = info.directives.includes('use client');
+  const native = nativePage.test(file) || file === proxy;
+  if (info.diagnostics.length) {
+    errors.push(`Cannot parse source: ${file}`);
+  }
+  if (client && route.test(file)) {
+    errors.push(`App Router page/layout must remain a Server Component: ${file}`);
+  }
+  if (client && serverAppEntry.test(file)) {
+    errors.push(`Server-only route entry must remain server-rendered: ${file}`);
+  }
+  if (client && native) {
+    errors.push(`Native entry must remain server-rendered: ${file}`);
+  }
+  return { ...info, client, server: native || appEntry.test(file) };
+}
+
+function checkEdges(module: IModule, info: ReturnType<typeof inspectSource>, errors: string[]) {
+  const { source, dependencies } = module;
+  const targets = new Map(dependencies.map((edge) => [(edge.protocol ?? '') + edge.module, edge]));
+  for (const specifier of info.allImports) {
+    if (!targets.has(specifier)) {
+      errors.push(`Missing dependency: ${source} -> ${specifier}`);
+    }
+  }
+  const runtime: string[] = [];
+  for (const specifier of info.imports) {
+    const edge = targets.get(specifier);
+    if (!edge || edge.coreModule || edge.couldNotResolve) {
+      continue;
+    }
+    const target = edge.resolved;
+    if (target.startsWith('src/')) {
+      runtime.push(target);
+    } else if (
+      !target.split('/').includes('node_modules') &&
+      !(source === proxy && proxyTargets.has(target))
+    ) {
+      errors.push(`Application imports local module outside src: ${source} -> ${target}`);
+    }
+  }
+  return runtime;
+}
+
+type Source = ReturnType<typeof inspectSource> & { runtime: string[] };
+
+// Reachability depends on directives and runtime edges at every step. A server
+// traversal stops at a client boundary even when another route shares its helpers.
+function checkContext(
+  modules: Map<string, Source>,
+  context: 'server' | 'client',
+  errors: string[],
+) {
+  const visited = new Set<string>();
+  function visit(file: string, chain: string[]) {
+    const info = modules.get(file);
+    if (!info || visited.has(file) || (context === 'server' && info.client)) {
+      return;
+    }
+    visited.add(file);
+    const trace = [...chain, file];
+    if (context === 'client' && (info.imports.has('server-only') || serverPath.test(file))) {
+      errors.push(`Client imports server code: ${trace.join(' -> ')}`);
+    }
+    for (const expression of info.unresolvedImports) {
+      errors.push(`Cannot verify computed ${context} import in ${file}: ${expression}`);
+    }
+    if (context === 'server') {
+      for (const specifier of info.imports) {
+        if (browserMl.test(specifier) || specifier === 'client-only') {
+          errors.push(`Server imports browser code: ${[...trace, specifier].join(' -> ')}`);
+        }
       }
     }
-  }
-}
-
-function outsideDirectory(directory: string, file: string) {
-  const relative = path.relative(directory, file);
-  return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
-}
-
-function checkTestImports(file: string, state: BoundaryState) {
-  for (const specifier of state.modules.get(file)?.allImports ?? []) {
-    const resolved = ts.resolveModuleName(specifier, file, state.options, ts.sys).resolvedModule;
-    const target =
-      resolved?.resolvedFileName ??
-      (specifier.startsWith('.') ? path.resolve(path.dirname(file), specifier) : '');
-    if (target && !outsideDirectory(path.join(state.root, 'test'), target)) {
-      state.errors.push(`Production source imports test code: ${file} -> ${specifier}`);
-    }
-  }
-}
-
-export function checkSourceBoundaries(root = process.cwd()) {
-  root = path.resolve(root);
-  const sourceRoot = path.join(root, 'src');
-  const sourceFiles = listFiles(sourceRoot);
-  const files = sourceFiles.filter((file) => code.test(file));
-  const modules = new Map(
-    files.map((file) => [path.resolve(file), parseModule(file, readFileSync(file, 'utf8'))]),
-  );
-  const state: BoundaryState = {
-    root,
-    sourceRoot,
-    modules,
-    options: compilerOptions(root),
-    errors: [],
-    visited: new Set(),
-  };
-  const routes = files.filter((file) => appEntry.test(file));
-  if (!files.some((file) => route.test(file)))
-    state.errors.push('No App Router pages/layouts discovered.');
-  for (const file of sourceFiles) {
-    if (testSource.test(path.relative(sourceRoot, file).split(path.sep).join('/'))) {
-      state.errors.push(`Test files must live under test/: ${file}`);
+    for (const target of info.runtime) {
+      visit(target, trace);
     }
   }
   for (const [file, info] of modules) {
-    if (info.diagnostics.length) state.errors.push(`Cannot parse source: ${file}`);
-    if (route.test(file) && info.directives.includes('use client')) {
-      state.errors.push(`App Router page/layout must remain a Server Component: ${file}`);
+    if (info[context]) {
+      visit(file, []);
     }
-    if (serverAppEntry.test(file) && info.directives.includes('use client')) {
-      state.errors.push(`Server-only route entry must remain server-rendered: ${file}`);
-    }
-    if (
-      nativePage.test(path.relative(root, file).split(path.sep).join('/')) ||
-      file === path.join(sourceRoot, 'proxy.dev.ts')
-    ) {
-      routes.push(file);
-      if (info.directives.includes('use client'))
-        state.errors.push(`Native entry must remain server-rendered: ${file}`);
-    }
-    checkTestImports(file, state);
-    if (info.directives.includes('use client')) traceImports(file, 'client', state);
   }
-  for (const file of routes) traceImports(path.resolve(file), 'server', state);
-  return state.errors;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const errors = checkSourceBoundaries();
-  for (const error of errors) console.error(error);
-  if (errors.length) process.exitCode = 1;
+async function checkSourceBoundaries() {
+  const files = listFiles('src');
+  const graph = await analyzeSources();
+  const analyzed = new Map(graph.modules.map((module) => [module.source, module]));
+  const errors = graph.summary.violations.map(
+    ({ rule, from, to }) => `${rule.name}: ${from} -> ${to}`,
+  );
+  const modules = new Map<string, Source>();
+  if (!files.some((file) => route.test(file))) {
+    errors.push('No App Router pages/layouts discovered.');
+  }
+  for (const file of files) {
+    if (testSource.test(file)) {
+      errors.push(`Test files must live under test/: ${file}`);
+    }
+    if (!code.test(file)) {
+      continue;
+    }
+    const analyzedModule = analyzed.get(file);
+    if (!analyzedModule || analyzedModule.couldNotResolve || analyzedModule.matchesDoNotFollow) {
+      errors.push(`Missing dependency-cruiser module: ${file}`);
+      continue;
+    }
+    const info = inspectSource(file, errors);
+    modules.set(file, { ...info, runtime: checkEdges(analyzedModule, info, errors) });
+  }
+  checkContext(modules, 'client', errors);
+  checkContext(modules, 'server', errors);
+  for (const error of errors) {
+    console.error(error);
+  }
+  if (errors.length) {
+    process.exitCode = 1;
+  } else {
+    console.log(`dependency-cruiser checked ${modules.size} source modules.`);
+  }
 }
+
+await checkSourceBoundaries();

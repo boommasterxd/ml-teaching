@@ -1,28 +1,37 @@
-import { useState, type ReactNode } from 'react';
 import {
-  Move,
-  Eye,
-  Repeat2,
-  GitFork,
-  Calculator,
   Brain,
-  Variable,
-  Trash2,
-  Undo2,
+  Calculator,
+  Eye,
+  GitFork,
+  Move,
   Redo2,
-  ZoomIn,
-  ZoomOut,
+  Repeat2,
   Scan,
   SlidersHorizontal,
+  Trash2,
+  Undo2,
+  Variable,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
+import { type Category, categories, categoryKeys, isCategory } from './catalog';
+import { type Editor, type State, locked } from './program-run';
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
-import { Slider } from '@/components/ui/slider';
+import type { Edit } from './editor';
+import { FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 import { maxBlocks } from '@/lib/q-learning-command';
-import type { Edit } from './editor';
-import { categories, categoryKeys, type Category } from './catalog';
-import { locked, type Editor, type State } from './program-run';
 
 type Snapshot = ReturnType<Editor['snapshot']>;
 type Props = { snapshot?: Snapshot; edit: (action: Edit) => void; phase: State['phase'] };
@@ -36,42 +45,70 @@ const icons = {
   variables: Variable,
 };
 
+function commitOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+    event.currentTarget.blur();
+  }
+}
+
+function Parameter({
+  parameter: { blockId, field, value, label },
+  edit,
+  disabled,
+}: {
+  parameter: Snapshot['fields'][number];
+  edit: Props['edit'];
+  disabled: boolean;
+}) {
+  const setValue = useCallback(
+    (next: number) => edit({ blockId, field, value: String(next) }),
+    [edit, blockId, field],
+  );
+  const commit = useCallback(
+    (event: FocusEvent<HTMLInputElement>) =>
+      edit({ blockId, field, value: event.currentTarget.value }),
+    [edit, blockId, field],
+  );
+  if (field === 'PERCENT') {
+    return (
+      <>
+        <span className="text-sm">
+          {label} · {value} %
+        </span>
+        <Slider
+          aria-label={label}
+          aria-valuetext={value + ' Prozent'}
+          disabled={disabled}
+          step={10}
+          value={Number(value)}
+          onValueChange={setValue}
+        />
+      </>
+    );
+  }
+  return (
+    <Label className="grid gap-2">
+      {label}
+      <Input
+        disabled={disabled}
+        type={field === 'NUM' ? 'number' : 'text'}
+        step={field === 'NUM' ? 'any' : undefined}
+        maxLength={20}
+        key={value}
+        defaultValue={value}
+        onBlur={commit}
+        onKeyDown={commitOnEnter}
+      />
+    </Label>
+  );
+}
+
 function Parameters({ snapshot, edit, phase }: Props) {
   return (
     <div className="order-last grid w-full gap-3 rounded-xl bg-muted p-3 sm:grid-cols-2">
-      {snapshot?.fields.map(({ blockId, field, value, label }) => (
-        <div key={blockId} className="grid gap-1">
-          {field === 'PERCENT' ? (
-            <>
-              <span className="text-sm">
-                {label} · {value} %
-              </span>
-              <Slider
-                aria-label={label}
-                aria-valuetext={value + ' Prozent'}
-                disabled={locked(phase)}
-                step={10}
-                value={Number(value)}
-                onValueChange={(n) => edit({ blockId, field, value: String(n) })}
-              />
-            </>
-          ) : (
-            <Label className="grid gap-2">
-              {label}
-              <Input
-                disabled={locked(phase)}
-                type={field === 'NUM' ? 'number' : 'text'}
-                step={field === 'NUM' ? 'any' : undefined}
-                maxLength={20}
-                key={value}
-                defaultValue={value}
-                onBlur={(event) => edit({ blockId, field, value: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur();
-                }}
-              />
-            </Label>
-          )}
+      {snapshot?.fields.map((parameter) => (
+        <div key={parameter.blockId} className="grid gap-1">
+          <Parameter parameter={parameter} edit={edit} disabled={locked(phase)} />
         </div>
       ))}
     </div>
@@ -81,6 +118,7 @@ function Parameters({ snapshot, edit, phase }: Props) {
 function Settings(props: Props) {
   const { snapshot } = props;
   const [settings, setSettings] = useState(false);
+  const toggle = useCallback(() => setSettings((current) => !current), []);
   return (
     <>
       {!!snapshot?.fields.length && (
@@ -89,7 +127,7 @@ function Settings(props: Props) {
           aria-expanded={settings}
           className="ms-auto h-11 max-sm:w-11"
           title="Werte"
-          onClick={() => setSettings(!settings)}
+          onClick={toggle}
         >
           <SlidersHorizontal aria-hidden="true" />
           <span className="max-sm:sr-only">Werte</span>
@@ -109,11 +147,19 @@ function Categories({
   change: (value?: Category) => void;
   disabled: boolean;
 }) {
+  const select = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const { category } = event.currentTarget.dataset;
+      if (isCategory(category)) {
+        change(active === category ? undefined : category);
+      }
+    },
+    [active, change],
+  );
   return (
-    <div
-      role="group"
+    <FieldSet
       aria-label="Blockkategorien"
-      className="grid grid-cols-2 content-start gap-1 border-b bg-background/80 p-2 sm:grid-cols-4 lg:grid-cols-1 lg:border-e lg:border-b-0"
+      className="grid min-w-0 grid-cols-2 content-start gap-1 border-b bg-background/80 p-2 sm:grid-cols-4 lg:grid-cols-1 lg:border-e lg:border-b-0"
     >
       {categoryKeys.map((key) => {
         const Icon = icons[key];
@@ -126,14 +172,14 @@ function Categories({
             aria-expanded={active === key}
             aria-pressed={active === key}
             disabled={disabled}
-            onClick={() => change(active === key ? undefined : key)}
+            onClick={select}
           >
             <Icon aria-hidden="true" />
             {categories[key].label}
           </Button>
         );
       })}
-    </div>
+    </FieldSet>
   );
 }
 
@@ -162,10 +208,33 @@ export default function BlockControls({
   const [destination, setDestination] = useState('root');
   const disabled = locked(phase);
   const target = snapshot?.targets.find((t) => t.key === destination) ?? snapshot?.targets[0];
+  const actions = useMemo(
+    () =>
+      tools.map(([key, label, Icon]) => ({
+        key,
+        label,
+        Icon,
+        activate: () => edit(key),
+      })),
+    [edit],
+  );
+  const remove = useCallback(() => {
+    if (target && !target.empty) {
+      edit({ remove: target.key });
+    }
+  }, [edit, target]);
+  const chooseTarget = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const { value } = event.currentTarget;
+      setDestination(value);
+      selectTarget(value);
+    },
+    [selectTarget],
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-muted/40">
       <div className="flex min-h-11 flex-wrap items-center gap-1 border-b bg-background/80 px-2 max-sm:gap-0 max-sm:px-1">
-        {tools.map(([key, label, Icon]) => (
+        {actions.map(({ key, label, Icon, activate }) => (
           <Button
             key={key}
             variant="ghost"
@@ -174,7 +243,7 @@ export default function BlockControls({
             aria-label={label}
             title={label}
             disabled={disabled || !snapshot}
-            onClick={() => edit(key)}
+            onClick={activate}
           >
             <Icon aria-hidden="true" />
           </Button>
@@ -190,7 +259,7 @@ export default function BlockControls({
           aria-label="Letzten Block entfernen"
           title="Letzten Block entfernen"
           disabled={disabled || !target || target.empty}
-          onClick={() => edit({ remove: target!.key })}
+          onClick={remove}
         >
           <Trash2 aria-hidden="true" />
         </Button>
@@ -207,10 +276,8 @@ export default function BlockControls({
                   variant={target.key === item.key ? 'secondary' : 'ghost'}
                   size="sm"
                   aria-pressed={target.key === item.key}
-                  onClick={() => {
-                    setDestination(item.key);
-                    selectTarget(item.key);
-                  }}
+                  value={item.key}
+                  onClick={chooseTarget}
                 >
                   {item.label}
                 </Button>

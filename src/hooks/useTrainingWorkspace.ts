@@ -1,20 +1,20 @@
 /** Composes browser resources and local training data for the static training route. */
-import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
-import { subscribeToVisibility } from '@/lib/document-visibility';
+import type { CaptureActions, CaptureTarget } from './useClassCapture';
 import { IMAGE_INPUT_LIMITS, IMAGE_UPLOAD_LIMIT_MESSAGE } from '@/lib/image-input-policy';
-import { toast } from '@/lib/toast';
-import type { TrainingStep } from '@/components/training-panel-loading';
-import { ML } from '../constants';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ErrorCategory } from '../types/errors';
+import { ML } from '../constants';
 import type { MLClass } from '../types/ml';
-import { useModalState } from './useModalState';
-import { useImageFeatureExtraction } from './useImageFeatureExtraction';
 import type { TrainingEngine } from './useTrainingEngine';
-import { usePredictionLoop } from './usePredictionLoop';
-import { useModelTraining } from './useModelTraining';
+import type { TrainingStep } from '@/components/training-panel-loading';
+import { subscribeToVisibility } from '@/lib/document-visibility';
+import { toast } from '@/lib/toast';
 import { useClassManagement } from './useClassManagement';
 import { useImageActivity } from './useImageActivity';
-import type { CaptureActions, CaptureTarget } from './useClassCapture';
+import { useImageFeatureExtraction } from './useImageFeatureExtraction';
+import { useModalState } from './useModalState';
+import { useModelTraining } from './useModelTraining';
+import { usePredictionLoop } from './usePredictionLoop';
 
 function notifyError(message: string) {
   toast.error(message);
@@ -22,14 +22,18 @@ function notifyError(message: string) {
 
 function reportOperationError(category: Exclude<ErrorCategory, 'model'>, message: string) {
   // The class fields and training controls already explain invalid input in place.
-  if (category !== 'validation') notifyError(message);
+  if (category !== 'validation') {
+    notifyError(message);
+  }
 }
 
 function useStopPredictionOnHide(stopPredicting: () => void) {
   useEffect(
     () =>
       subscribeToVisibility(() => {
-        if (document.hidden) stopPredicting();
+        if (document.hidden) {
+          stopPredicting();
+        }
       }),
     [stopPredicting],
   );
@@ -60,7 +64,9 @@ function useTrainingResources(step: TrainingStep, engine: TrainingEngine) {
   );
   const { stopPredicting, startPredicting: activatePrediction } = prediction;
   useLayoutEffect(() => {
-    if (!predictionWanted || !predictionVisible || !visible || !camera.stream) return;
+    if (!predictionWanted || !predictionVisible || !visible || !camera.stream) {
+      return;
+    }
     activatePrediction();
     return stopPredicting;
   }, [
@@ -80,7 +86,9 @@ function useTrainingResources(step: TrainingStep, engine: TrainingEngine) {
       requestCameraConsent();
       return;
     }
-    if (error?.category === 'camera') clearError();
+    if (error?.category === 'camera') {
+      clearError();
+    }
     retryCamera();
   }, [cameraConsent, requestCameraConsent, error?.category, clearError, retryCamera]);
   const switchCamera = useCallback(() => {
@@ -131,16 +139,21 @@ function isCurrentCameraStream(
 }
 
 function findCurrentImageClass(classes: MLClass[], target: MLClass, signal?: AbortSignal) {
-  if (signal?.aborted) return;
+  if (signal?.aborted) {
+    return undefined;
+  }
   return classes.find(
     ({ id, captureVersion }) => id === target.id && captureVersion === target.captureVersion,
   );
 }
 
+function validImageStream(source: MediaStream | null, current: MediaStream | null) {
+  return !source || isCurrentCameraStream(source, current);
+}
 function useTrainingImages(
   { models, camera, invalidateModel }: ReturnType<typeof useTrainingResources>,
   classes: ReturnType<typeof useClassManagement>,
-  { beginImage, endImage }: ReturnType<typeof useImageActivity>,
+  { beginImage }: ReturnType<typeof useImageActivity>,
   isTrainingActive: () => boolean,
 ) {
   const { extractFeatures } = useImageFeatureExtraction(models.mobilenetModel);
@@ -159,8 +172,9 @@ function useTrainingImages(
         !targetClass ||
         (targetClass.captureVersion ?? 0) !== version ||
         targetClass.images.length >= ML.MAX_IMAGES_PER_CLASS
-      )
+      ) {
         return;
+      }
       appendImages(classId, images, version);
       invalidateModel();
     },
@@ -172,17 +186,23 @@ function useTrainingImages(
       source: HTMLVideoElement | HTMLImageElement,
       mirror: boolean,
       target?: { signal: AbortSignal; receive?: CaptureTarget['receive'] },
-    ) => {
+    ): Promise<'capacity' | undefined> => {
       const targetClass = currentClasses.current.find((cls) => cls.id === classId);
-      if (target?.signal.aborted || !targetClass) return;
-      if (targetClass.images.length >= ML.MAX_IMAGES_PER_CLASS) return 'capacity' as const;
+      if (target?.signal.aborted || !targetClass) {
+        return undefined;
+      }
+      if (targetClass.images.length >= ML.MAX_IMAGES_PER_CLASS) {
+        return 'capacity';
+      }
       const sourceStream = source instanceof HTMLVideoElement ? camera.streamRef.current : null;
-      if (source instanceof HTMLVideoElement && (!sourceStream || document.hidden)) return;
+      if (source instanceof HTMLVideoElement && (!sourceStream || document.hidden)) {
+        return undefined;
+      }
       if (isTrainingActive()) {
         notifyError('Bitte warte, bis das Training abgeschlossen ist.');
-        return;
+        return undefined;
       }
-      beginImage();
+      const endImage = beginImage();
       try {
         const image = await extractFeatures(source, mirror, source instanceof HTMLImageElement);
         const currentClass = findCurrentImageClass(
@@ -190,33 +210,29 @@ function useTrainingImages(
           targetClass,
           target?.signal,
         );
-        if (
-          image &&
-          currentClass &&
-          (!sourceStream || isCurrentCameraStream(sourceStream, camera.streamRef.current))
-        ) {
-          if (currentClass.images.length >= ML.MAX_IMAGES_PER_CLASS) return 'capacity' as const;
-          if (target?.receive) target.receive(image);
-          else {
-            appendImage(classId, image, targetClass.captureVersion ?? 0);
-            invalidateModel();
-          }
+        if (!image || !currentClass) {
+          return undefined;
         }
+        if (!validImageStream(sourceStream, camera.streamRef.current)) {
+          return undefined;
+        }
+        if (currentClass.images.length >= ML.MAX_IMAGES_PER_CLASS) {
+          return 'capacity';
+        }
+        if (target?.receive) {
+          target.receive(image);
+        } else {
+          appendImage(classId, image, targetClass.captureVersion ?? 0);
+          invalidateModel();
+        }
+        return undefined;
       } catch {
         throw new Error('Das Bild konnte nicht verarbeitet werden. Bitte versuche es erneut.');
       } finally {
         endImage();
       }
     },
-    [
-      isTrainingActive,
-      camera.streamRef,
-      appendImage,
-      extractFeatures,
-      invalidateModel,
-      beginImage,
-      endImage,
-    ],
+    [isTrainingActive, camera.streamRef, appendImage, extractFeatures, invalidateModel, beginImage],
   );
   return { addImage, commitCapture };
 }
@@ -260,14 +276,18 @@ function useUploadNotifications() {
   useEffect(() => {
     const ids = active.current;
     return () => {
-      for (const id of ids) toast.dismiss(id);
+      for (const id of ids) {
+        toast.dismiss(id);
+      }
       ids.clear();
     };
   }, []);
   return useCallback<CaptureActions['onUploadResult']>((classId, report) => {
     const id = `training-upload-${classId}`;
     if (!report) {
-      if (active.current.delete(id)) toast.dismiss(id);
+      if (active.current.delete(id)) {
+        toast.dismiss(id);
+      }
       return;
     }
     const total = report.total + report.capacitySkipped + report.batchSkipped;
@@ -277,14 +297,23 @@ function useUploadNotifications() {
         : `${total} Bilder konnten nicht hinzugefügt werden.`;
     const details = [...report.details];
     const remaining = report.total - details.length;
-    if (remaining === 1) details.push('Eine weitere Datei ist fehlgeschlagen.');
-    if (remaining > 1) details.push(`${remaining} weitere Dateien sind fehlgeschlagen.`);
-    if (report.capacitySkipped) details.push(IMAGE_UPLOAD_LIMIT_MESSAGE);
-    if (report.batchSkipped)
+    if (remaining === 1) {
+      details.push('Eine weitere Datei ist fehlgeschlagen.');
+    }
+    if (remaining > 1) {
+      details.push(`${remaining} weitere Dateien sind fehlgeschlagen.`);
+    }
+    if (report.capacitySkipped) {
+      details.push(IMAGE_UPLOAD_LIMIT_MESSAGE);
+    }
+    if (report.batchSkipped) {
       details.push(
         `Wähle pro Import höchstens ${IMAGE_INPUT_LIMITS.MAX_FILES_PER_BATCH} Dateien aus.`,
       );
-    if (report.total && report.className.trim()) details.unshift(report.className.trim());
+    }
+    if (report.total && report.className.trim()) {
+      details.unshift(report.className.trim());
+    }
     active.current.add(id);
     const showNotice = report.total ? toast.error : toast.info;
     showNotice(title, { id, timeout: 0, description: details.join('\n') });
@@ -305,13 +334,14 @@ export function useTrainingWorkspace(step: TrainingStep, engine: TrainingEngine)
   const handleRemoveImages = useCallback(
     (classId: string, imageIds: string[]) => {
       removeImages(classId, imageIds);
-      const modal = currentModal.current;
+      const activeModal = currentModal.current;
       if (
-        modal.type === 'imagePreview' &&
-        modal.classId === classId &&
-        imageIds.includes(modal.image.id)
-      )
+        activeModal.type === 'imagePreview' &&
+        activeModal.classId === classId &&
+        imageIds.includes(activeModal.image.id)
+      ) {
         closeModal();
+      }
     },
     [removeImages, closeModal],
   );

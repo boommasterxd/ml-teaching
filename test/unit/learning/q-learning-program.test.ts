@@ -1,7 +1,7 @@
+import { type Expression, evaluate } from '@/lib/q-learning-expression';
+import { type Instruction, Program, programIssue } from '@/components/q-learning/program';
+import { type Machine, executeStep, maxCommands } from '@/lib/q-learning-command';
 import { expect, it } from 'vitest';
-import { Program, programIssue, type Instruction } from '@/components/q-learning/program';
-import { executeStep, maxCommands, type Machine } from '@/lib/q-learning-command';
-import { evaluate, type Expression } from '@/lib/q-learning-expression';
 import { initialRound } from '@/lib/q-learning-grid';
 
 const initial: Machine = { round: initialRound, learning: { table: {} } };
@@ -14,10 +14,14 @@ function run(commands: Instruction[]) {
   let machine = initial;
   for (let i = 0; i < maxCommands; i++) {
     const result = executeStep({ ...machine, ...program.command, runId: 1 });
-    if (!result) throw Error('Rejected ' + program.current.type);
+    if (!result) {
+      throw Error('Rejected ' + program.current.type);
+    }
     machine = { round: result.round, learning: result.learning };
     const end = program.advance(machine);
-    if (end) return { ...machine, end };
+    if (end) {
+      return { ...machine, end };
+    }
   }
   throw Error('Command limit ignored');
 }

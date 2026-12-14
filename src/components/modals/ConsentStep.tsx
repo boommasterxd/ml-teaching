@@ -1,7 +1,3 @@
-import { useState, type ReactNode } from 'react';
-import Link from '../IntentLink';
-import Button from '../Button';
-import { Checkbox } from '../ui/checkbox';
 import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
 import {
   Field,
@@ -11,6 +7,11 @@ import {
   FieldLegend,
   FieldSet,
 } from '../ui/field';
+import { type ReactNode, useCallback, useState } from 'react';
+import Button from '../Button';
+import { Checkbox } from '../ui/checkbox';
+import Link from '../IntentLink';
+const fieldDescriptionRender = <span />;
 
 interface ConsentStepProps {
   declineAction: ReactNode;
@@ -45,6 +46,17 @@ function ConsentActions({
   );
 }
 
+function ConsentTitle() {
+  return (
+    <DialogTitle
+      id="consent-modal-title"
+      tabIndex={-1}
+      className="text-xl leading-tight tracking-tight sm:text-3xl sm:text-balance"
+    >
+      Einwilligung zur Datenverarbeitung
+    </DialogTitle>
+  );
+}
 export default function ConsentStep({
   declineAction,
   onConfirmIntent,
@@ -58,14 +70,7 @@ export default function ConsentStep({
 
   return (
     <>
-      <DialogTitle
-        id="consent-modal-title"
-        tabIndex={-1}
-        className="text-xl leading-tight tracking-tight sm:text-3xl sm:text-balance"
-      >
-        Einwilligung zur Datenverarbeitung
-      </DialogTitle>
-
+      <ConsentTitle />
       <DialogBody className="py-0.5">
         <DialogDescription id="consent-modal-desc" className="mb-2">
           Du kannst deine Einwilligung während der Einrichtung und in den Einstellungen zum
@@ -78,7 +83,7 @@ export default function ConsentStep({
               <Checkbox
                 id="privacy-consent"
                 checked={privacyChecked}
-                onCheckedChange={(checked) => setPrivacyChecked(checked === true)}
+                onCheckedChange={setPrivacyChecked}
                 className="mt-0.5 size-5"
               />
               <FieldLabel
@@ -98,7 +103,7 @@ export default function ConsentStep({
               <Checkbox
                 id="model-consent"
                 checked={modelChecked}
-                onCheckedChange={(checked) => setModelChecked(checked === true)}
+                onCheckedChange={setModelChecked}
                 className="mt-0.5 size-5"
               />
               <FieldLabel
@@ -117,7 +122,7 @@ export default function ConsentStep({
                 aria-labelledby="remember-training-consent-label"
                 aria-describedby="remember-training-consent-description"
                 checked={remember}
-                onCheckedChange={(checked) => setRemember(checked === true)}
+                onCheckedChange={setRemember}
                 className="mt-0.5 size-5"
               />
               <FieldLabel
@@ -127,7 +132,10 @@ export default function ConsentStep({
                 <span id="remember-training-consent-label">
                   Für 30 Minuten in diesem Tab merken
                 </span>
-                <FieldDescription id="remember-training-consent-description" render={<span />}>
+                <FieldDescription
+                  id="remember-training-consent-description"
+                  render={fieldDescriptionRender}
+                >
                   Deine Auswahl gilt bis zu 30 Minuten für weitere Trainingsstarts im selben Tab.
                   Ein laufendes Training kann über diese 30 Minuten hinaus weitergehen. Wenn du die
                   Website neu lädst oder verlässt, fragen wir beim nächsten Start erneut. Wenn du
@@ -144,7 +152,7 @@ export default function ConsentStep({
         declineAction={declineAction}
         canConfirm={canConfirm}
         onConfirmIntent={onConfirmIntent}
-        onConfirm={() => onConfirm(remember)}
+        onConfirm={useCallback(() => onConfirm(remember), [onConfirm, remember])}
       />
     </>
   );

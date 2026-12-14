@@ -1,18 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from '@/lib/toast';
 import {
+  type ResolvedTheme,
+  THEME_STORAGE_KEY,
+  type ThemeSelection,
   applyTheme,
   parseTheme,
   readRememberedTheme,
   rememberTheme,
   resolveTheme,
   systemPrefersDark,
-  THEME_STORAGE_KEY,
-  type ResolvedTheme,
-  type ThemeSelection,
 } from '@/lib/theme';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from '@/lib/toast';
 import { useThemeWipe } from './useThemeWipe';
 
 export interface ThemePreference {
@@ -48,7 +48,9 @@ export function useThemePreference() {
     (selection: ThemeSelection, toggleTheme: (selection: ThemeSelection) => void) => {
       const previous = current.current;
       const saved = !previous.remember || rememberTheme(selection);
-      if (!saved) toast.error(rememberUnavailable, { id: 'theme-storage' });
+      if (!saved) {
+        toast.error(rememberUnavailable, { id: 'theme-storage' });
+      }
       const resolved = resolveTheme(selection, systemPrefersDark());
       update({
         selection,
@@ -64,13 +66,14 @@ export function useThemePreference() {
     (remember: boolean) => {
       const previous = current.current;
       const saved = rememberTheme(remember ? previous.selection : null);
-      if (!saved)
+      if (!saved) {
         toast.error(
           remember
             ? rememberUnavailable
             : 'Die gespeicherte Auswahl konnte nicht gelöscht werden. Bitte lösche die Website-Daten in deinem Browser.',
           { id: 'theme-storage' },
         );
+      }
       update({
         ...previous,
         remember: remember && saved,
@@ -100,12 +103,18 @@ export function useThemePreference() {
     const stored = readRememberedTheme();
     applyExternal(stored ?? 'system', stored !== null);
     const changedSystem = () => {
-      if (current.current.selection === 'system') applyExternal('system', current.current.remember);
+      if (current.current.selection === 'system') {
+        applyExternal('system', current.current.remember);
+      }
     };
     const changedStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== THEME_STORAGE_KEY) return;
+      if (event.key !== null && event.key !== THEME_STORAGE_KEY) {
+        return;
+      }
       try {
-        if (event.storageArea && event.storageArea !== window.localStorage) return;
+        if (event.storageArea && event.storageArea !== window.localStorage) {
+          return;
+        }
       } catch {
         return;
       }

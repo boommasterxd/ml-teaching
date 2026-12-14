@@ -1,9 +1,9 @@
 'use client';
 
-import type { ComponentProps } from 'react';
 import { AnimateIcon } from '@animate-ui/react/icons';
-import IntentLink from '@/components/IntentLink';
 import { ChevronRight } from '@/components/icons/chevron-right';
+import type { ComponentProps } from 'react';
+import IntentLink from '@/components/IntentLink';
 import { cn } from '@/lib/utils';
 
 function Breadcrumb({ className, ...props }: ComponentProps<'nav'>) {

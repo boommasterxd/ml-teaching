@@ -34,13 +34,19 @@ export const initialRound: Round = {
 };
 
 function destination(cell: string | undefined) {
-  if (cell === undefined) return 'edge';
-  if (cell === '#') return 'wall';
+  if (cell === undefined) {
+    return 'edge';
+  }
+  if (cell === '#') {
+    return 'wall';
+  }
   return cell === 'G' ? 'goal' : 'free';
 }
 
 export function move(round: Round, direction: Direction): Round {
-  if (round.outcome === 'goal') return round;
+  if (round.outcome === 'goal') {
+    return round;
+  }
 
   const [dy, dx] = offsets[direction];
   const row = round.row + dy;

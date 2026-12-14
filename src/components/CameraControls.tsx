@@ -1,11 +1,11 @@
-import { cn } from '@/lib/utils';
-import Button from './Button';
 import { AlertCircle } from './icons/alert-circle';
+import Button from './Button';
 import { Pause } from './icons/pause';
 import { Play } from './icons/play';
+import { Spinner } from './ui/spinner';
 import { SwitchCamera } from './icons/switch-camera';
 import { VideoOff } from './icons/video-off';
-import { Spinner } from './ui/spinner';
+import { cn } from '@/lib/utils';
 
 export interface CameraView {
   stream: MediaStream | null;
@@ -25,11 +25,9 @@ export default function CameraControls({
   onStartIntent?: () => void;
 }) {
   const { active, stream, pending, failed, onToggle, onSwitch } = camera;
-  const label = active
-    ? 'Kamera pausieren'
-    : failed
-      ? 'Kamera erneut starten'
-      : 'Kamera aktivieren';
+  const startLabel = failed ? 'Kamera erneut starten' : 'Kamera aktivieren';
+  const label = active ? 'Kamera pausieren' : startLabel;
+  const inactiveLabel = failed ? 'Keine Kameraverbindung' : 'Kamera aus';
   const Icon = active ? Pause : Play;
   const prepare = active ? undefined : onStartIntent;
   const cameraOff = !pending && !failed;
@@ -38,7 +36,7 @@ export default function CameraControls({
     <>
       {!stream && (
         <p
-          role="status"
+          aria-live="polite"
           className={cn(
             'absolute inset-0 flex items-center justify-center gap-2 px-3 text-center text-sm text-media-foreground',
             showError && 'flex-col',
@@ -48,7 +46,7 @@ export default function CameraControls({
           {showError && <AlertCircle aria-hidden="true" size={24} animateOnView />}
           {cameraOff && <VideoOff aria-hidden="true" size={24} animateOnView />}
           <span className={showError ? undefined : 'sr-only'}>
-            {pending ? 'Kamera wird verbunden …' : failed ? 'Keine Kameraverbindung' : 'Kamera aus'}
+            {pending ? 'Kamera wird verbunden …' : inactiveLabel}
           </span>
         </p>
       )}

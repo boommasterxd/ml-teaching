@@ -5,42 +5,53 @@
  * source and generates a square JPEG thumbnail. Encapsulates all canvas
  * and TensorFlow tensor operations, including proper tensor disposal.
  */
-import { useRef, useCallback, useEffect } from 'react';
 import type * as tf from '@tensorflow/tfjs-core';
 import { loadTensorFlow, retainModel } from '../lib/ml-runtime';
-import { drawFeatureFrame } from '../lib/feature-frame';
-import type { MLImage } from '../types/ml';
-import { ML } from '../constants';
+import { useCallback, useEffect, useRef } from 'react';
 import type { FeatureExtractor } from '../types/ml-models';
+import { ML } from '../constants';
+import type { MLImage } from '../types/ml';
+import { drawFeatureFrame } from '../lib/feature-frame';
+
+type Release = () => void;
 
 /** One active GPU extraction; uploads wait while disposable camera frames are dropped. */
 function useExtractionQueue() {
   const busyRef = useRef(false);
-  const waitingRef = useRef<Array<(acquired: boolean) => void>>([]);
-  const acquire = useCallback(async (wait: boolean): Promise<boolean> => {
-    if (!busyRef.current) {
-      busyRef.current = true;
-      return true;
-    }
-    if (!wait) return false;
-    if (waitingRef.current.length >= ML.MAX_CLASSES)
-      throw new Error('Image extraction queue is full.');
-    return new Promise((resolve) => {
-      waitingRef.current.push(resolve);
-    });
-  }, []);
-  const release = useCallback(() => {
+  const waitingRef = useRef<Array<(release: Release | undefined) => void>>([]);
+  const release = useCallback(function releaseSlot() {
     const next = waitingRef.current.shift();
-    if (next) next(true);
-    else busyRef.current = false;
+    if (next) {
+      next(releaseSlot);
+    } else {
+      busyRef.current = false;
+    }
   }, []);
+  const acquire = useCallback(
+    async (wait: boolean): Promise<Release | undefined> => {
+      if (!busyRef.current) {
+        busyRef.current = true;
+        return release;
+      }
+      if (!wait) {
+        return undefined;
+      }
+      if (waitingRef.current.length >= ML.MAX_CLASSES) {
+        throw new Error('Image extraction queue is full.');
+      }
+      return new Promise((resolve) => {
+        waitingRef.current.push(resolve);
+      });
+    },
+    [release],
+  );
   useEffect(
     () => () => {
-      waitingRef.current.splice(0).forEach((resolve) => resolve(false));
+      waitingRef.current.splice(0).forEach((resolve) => resolve(undefined));
     },
     [],
   );
-  return { acquire, release };
+  return acquire;
 }
 
 /**
@@ -53,7 +64,7 @@ function useExtractionQueue() {
  */
 export function useImageFeatureExtraction(mobilenetModel: FeatureExtractor | null) {
   const thumbnailCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { acquire, release } = useExtractionQueue();
+  const acquire = useExtractionQueue();
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -87,26 +98,41 @@ export function useImageFeatureExtraction(mobilenetModel: FeatureExtractor | nul
       mirror: boolean,
       waitForTurn = false,
     ): Promise<MLImage | null> => {
-      if (!mobilenetModel || !mountedRef.current) return null;
+      if (!mobilenetModel || !mountedRef.current) {
+        return null;
+      }
 
-      if (!(await acquire(waitForTurn))) return null;
+      const release = await acquire(waitForTurn);
+      if (!release) {
+        return null;
+      }
       let releaseModel: (() => void) | undefined;
       let img: tf.Tensor | null = null;
       let features: tf.Tensor | null = null;
 
       try {
-        if (!mountedRef.current) return null;
+        if (!mountedRef.current) {
+          return null;
+        }
         const runtime = await loadTensorFlow();
-        if (!mountedRef.current) return null;
+        if (!mountedRef.current) {
+          return null;
+        }
         releaseModel = retainModel(mobilenetModel);
-        if (!releaseModel) return null;
+        if (!releaseModel) {
+          return null;
+        }
         thumbnailCanvasRef.current ??= document.createElement('canvas');
         const canvas = thumbnailCanvasRef.current;
-        if (!drawFeatureFrame(source, canvas, mirror)) return null;
+        if (!drawFeatureFrame(source, canvas, mirror)) {
+          return null;
+        }
         img = runtime.browser.fromPixels(canvas);
         features = mobilenetModel.infer(img);
-        const featureArray = Array.from(await features.data()) as number[];
-        if (!mountedRef.current) return null;
+        const featureArray = Array.from<number>(await features.data());
+        if (!mountedRef.current) {
+          return null;
+        }
 
         const dataUrl = canvas.toDataURL('image/jpeg', ML.THUMBNAIL_QUALITY);
 
@@ -117,12 +143,14 @@ export function useImageFeatureExtraction(mobilenetModel: FeatureExtractor | nul
         };
       } finally {
         img?.dispose();
-        if (features) features.dispose();
+        if (features) {
+          features.dispose();
+        }
         releaseModel?.();
         release();
       }
     },
-    [mobilenetModel, acquire, release],
+    [mobilenetModel, acquire],
   );
 
   return { extractFeatures };

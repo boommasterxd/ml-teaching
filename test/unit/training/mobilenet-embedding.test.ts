@@ -1,8 +1,8 @@
-import { createRequire } from 'node:module';
 import * as tf from '@tensorflow/tfjs-core';
 import { afterEach, expect, test, vi } from 'vitest';
-import { loadMobileNetEmbedding } from '@/lib/mobilenet-embedding';
 import contract from './fixtures/mobilenet-v2-embedding.json';
+import { createRequire } from 'node:module';
+import { loadMobileNetEmbedding } from '@/lib/mobilenet-embedding';
 
 const require = createRequire(import.meta.url);
 // Resolve the CPU backend through its declared parent in the locked dependency tree.
@@ -58,10 +58,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 test('loads a graph and returns the pooled feature vector from an RGB image', async () => {
   await tf.setBackend('cpu');
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   vi.stubGlobal('fetch', async (url: string, options?: RequestInit) => {
     expect(options?.signal).toBe(signal);
-    if (url === contract.modelUrl) return Response.json(graph);
+    if (url === contract.modelUrl) {
+      return Response.json(graph);
+    }
     expect(url).toBe(weightsUrl.href);
     return new Response(new Int32Array(contract.embedding.poolSize.slice(1, 3)).buffer);
   });

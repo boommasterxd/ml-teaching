@@ -6,15 +6,15 @@
  * defined by PREDICTION.INTERVAL_MS. Exposes start/stop controls and the
  * latest prediction result as reactive state.
  */
-import { useState, useEffect, useRef, useCallback, useEffectEvent } from 'react';
-import type React from 'react';
 import type * as tf from '@tensorflow/tfjs-core';
-import { loadTensorFlow, retainBackendWork, retainModel } from '../lib/ml-runtime';
-import { drawFeatureFrame } from '../lib/feature-frame';
-import type { Prediction } from '../types/ml';
-import { PREDICTION } from '../constants';
 import type { Classifier, FeatureExtractor } from '../types/ml-models';
+import { loadTensorFlow, retainBackendWork, retainModel } from '../lib/ml-runtime';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ErrorCategory } from '../types/errors';
+import { PREDICTION } from '../constants';
+import type { Prediction } from '../types/ml';
+import type React from 'react';
+import { drawFeatureFrame } from '../lib/feature-frame';
 
 interface PredictionFeatureSampler {
   shouldSample: () => boolean;
@@ -34,17 +34,23 @@ function startFeatureReadback(
   isCurrent: () => boolean,
 ): boolean {
   const sampler = samplerRef.current;
-  if (featureReadPending || !sampler || !sampler.shouldSample()) return false;
+  if (featureReadPending || !sampler || !sampler.shouldSample()) {
+    return false;
+  }
 
   featureReadPending = true;
   const releaseBackend = retainBackendWork();
   void Promise.resolve()
     .then(() => {
-      if (isCurrent() && samplerRef.current === sampler) return features.data();
+      if (isCurrent() && samplerRef.current === sampler) {
+        return features.data();
+      }
+      return undefined;
     })
     .then((values) => {
-      if (isCurrent() && samplerRef.current === sampler && values instanceof Float32Array)
+      if (isCurrent() && samplerRef.current === sampler && values instanceof Float32Array) {
         sampler.onSample(values);
+      }
     })
     .finally(() => {
       try {
@@ -102,16 +108,23 @@ async function runInference(
   let features: tf.Tensor | null = null;
   try {
     const runtime = await loadTensorFlow();
-    if (!isCurrent()) return true;
+    if (!isCurrent()) {
+      return true;
+    }
     releaseModel = retainModel(ctx.mobilenetModel);
     releaseClassifier = retainModel(ctx.classifier);
-    if (!releaseModel || !releaseClassifier) return true;
-    if (!drawFeatureFrame(ctx.video, ctx.canvas, ctx.mirror)) return false;
+    if (!releaseModel || !releaseClassifier) {
+      return true;
+    }
+    if (!drawFeatureFrame(ctx.video, ctx.canvas, ctx.mirror)) {
+      return false;
+    }
     img = runtime.browser.fromPixels(ctx.canvas);
     features = ctx.mobilenetModel.infer(img);
     const result = await ctx.classifier.predictClass(features);
-    if (publish({ label: result.label, confidences: result.confidences }, features))
+    if (publish({ label: result.label, confidences: result.confidences }, features)) {
       features = null;
+    }
     return true;
   } catch (err) {
     // Design decision: Individual prediction errors are intentionally only
@@ -136,7 +149,7 @@ async function runInference(
 async function handleInference(
   ctx: InferenceContext,
   publish: PublishPrediction,
-  consecutiveErrorRef: React.MutableRefObject<number>,
+  consecutiveErrorRef: React.RefObject<number>,
   isCurrent: () => boolean,
 ): Promise<'ok' | 'error' | 'fatal'> {
   const success = await runInference(ctx, publish, isCurrent);
@@ -173,6 +186,19 @@ async function handleInference(
  *   - `startPredicting` — callback that activates the loop.
  *   - `stopPredicting` — callback that deactivates the loop and clears `prediction`.
  */
+function useFeatureSubscription() {
+  const featureSampler = useRef<PredictionFeatureSampler | null>(null);
+  const subscribeToFeatures = useCallback<SubscribePredictionFeatures>((sample) => {
+    featureSampler.current = sample;
+    return () => {
+      if (featureSampler.current === sample) {
+        featureSampler.current = null;
+      }
+    };
+  }, []);
+
+  return { featureSampler, subscribeToFeatures };
+}
 export function usePredictionLoop(
   classifier: Classifier | null,
   mobilenetModel: FeatureExtractor | null,
@@ -188,15 +214,8 @@ export function usePredictionLoop(
   const inferenceRunningRef = useRef(false);
   const lastPredictTimeRef = useRef(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const featureSampler = useRef<PredictionFeatureSampler | null>(null);
   const reportError = useEffectEvent(onError);
-  const subscribeToFeatures = useCallback<SubscribePredictionFeatures>((sample) => {
-    featureSampler.current = sample;
-    return () => {
-      if (featureSampler.current === sample) featureSampler.current = null;
-    };
-  }, []);
-
+  const { featureSampler, subscribeToFeatures } = useFeatureSubscription();
   useEffect(() => {
     const generation = ++generationRef.current;
     const isCurrent = () => shouldPredictRef.current && generationRef.current === generation;
@@ -215,13 +234,15 @@ export function usePredictionLoop(
      * @param timestamp - DOMHighResTimeStamp provided by requestAnimationFrame.
      */
     const predictLoop = async (timestamp: number) => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       if (!classifier || !mobilenetModel || !videoRef.current || classifier.getNumClasses() === 0) {
         return;
       }
 
       if (timestamp - lastPredictTimeRef.current < PREDICTION.INTERVAL_MS) {
-        requestRef.current = requestAnimationFrame(predictLoop);
+        requestRef.current = requestAnimationFrame((time) => void predictLoop(time));
         return;
       }
       lastPredictTimeRef.current = timestamp;
@@ -239,7 +260,9 @@ export function usePredictionLoop(
         const result = await handleInference(
           ctx,
           (value, features) => {
-            if (!isCurrent()) return false;
+            if (!isCurrent()) {
+              return false;
+            }
             setPrediction(value);
             return startFeatureReadback(featureSampler, features, isCurrent);
           },
@@ -247,7 +270,9 @@ export function usePredictionLoop(
           isCurrent,
         );
         inferenceRunningRef.current = false;
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         if (result === 'fatal') {
           reportError(
             'prediction',
@@ -260,7 +285,7 @@ export function usePredictionLoop(
       }
 
       if (isCurrent()) {
-        requestRef.current = requestAnimationFrame(predictLoop);
+        requestRef.current = requestAnimationFrame((time) => void predictLoop(time));
       }
     };
 
@@ -268,28 +293,26 @@ export function usePredictionLoop(
     if (isPredicting) {
       lastPredictTimeRef.current = 0;
       consecutiveErrorRef.current = 0;
-      requestRef.current = requestAnimationFrame(predictLoop);
-    } else {
-      if (requestRef.current) {
-        cancelAnimationFrame(requestRef.current);
-      }
+      requestRef.current = requestAnimationFrame((time) => void predictLoop(time));
+    } else if (requestRef.current) {
+      cancelAnimationFrame(requestRef.current);
     }
 
     return () => {
       shouldPredictRef.current = false;
       canvasRef.current = null;
-      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+      if (requestRef.current) {
+        cancelAnimationFrame(requestRef.current);
+      }
     };
-  }, [isPredicting, classifier, mobilenetModel, videoRef, mirror]);
+  }, [isPredicting, classifier, mobilenetModel, videoRef, mirror, featureSampler]);
 
   /**
    * Sets `isPredicting` to `true`, which triggers the `useEffect` to reset the
    * timestamp reference and schedule the first `predictLoop` frame via
    * requestAnimationFrame.
    */
-  const startPredicting = useCallback(() => {
-    setIsPredicting(true);
-  }, []);
+  const startPredicting = useCallback(() => setIsPredicting(true), []);
 
   /**
    * Sets `isPredicting` to `false`, which causes the `useEffect` to cancel the

@@ -1,9 +1,9 @@
-import { PrivacyOverview } from '@/content/privacy/PrivacyOverview';
+import PageContent from '../components/PageContent';
+import PageLayout from '../components/PageLayout';
+import { PrivacyCollection } from '@/content/privacy/PrivacyCollection';
 import { PrivacyHosting } from '@/content/privacy/PrivacyHosting';
 import { PrivacyInformation } from '@/content/privacy/PrivacyInformation';
-import { PrivacyCollection } from '@/content/privacy/PrivacyCollection';
-import PageLayout from '../components/PageLayout';
-import PageContent from '../components/PageContent';
+import { PrivacyOverview } from '@/content/privacy/PrivacyOverview';
 
 export default function PrivacyPage() {
   return (
