@@ -117,8 +117,30 @@ jobs:
           CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
       - &install
         run: npm ci --no-audit
-      - run: npm run ci:quality
-      - run: node .github/scripts/run-core-tests.ts unit
+      - name: Run quality checks and selected unit tests
+        shell: bash
+        run: |
+          # Give each command its own process group for cancellation.
+          set -m
+          stop_jobs() {
+            for pid in $(jobs -pr); do
+              kill -TERM -- "-$pid" 2>/dev/null || true
+            done
+          }
+          trap stop_jobs EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          npm run ci:quality &
+          quality=$!
+          node .github/scripts/run-core-tests.ts unit &
+          unit=$!
+          quality_status=0
+          unit_status=0
+          wait "$quality" || quality_status=$?
+          wait "$unit" || unit_status=$?
+          trap - EXIT
+          echo "Quality exit $quality_status, unit exit $unit_status"
+          (( quality_status == 0 && unit_status == 0 ))
 
   build:
     name: Build and browser tests

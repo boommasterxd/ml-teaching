@@ -1,8 +1,8 @@
 import { createPlan, testGroups } from '../../../.github/scripts/plan-ci';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
 import { planOutputs, validatePlan } from '../../../.github/scripts/validate-ci';
-import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -106,12 +106,30 @@ it('includes paths renamed out of docs in an earlier PR commit', () => {
   });
 });
 
-function gate(input: unknown, overrides: Record<string, string> = {}) {
+function workflowScript(name: string) {
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const [script] = workflow
-    .split('      - name: Require every selected check')[1]
-    .split('        run: |')[1]
-    .split('      - name: Verified PR revisions');
+  const [, block] = workflow.split(`      - name: ${name}\n`)[1].split('        run: |\n');
+  return block.match(/^(?: {10}[^\n]*\n)+/)?.[0] ?? '';
+}
+
+it.each([
+  [0, 0],
+  [7, 0],
+  [0, 9],
+  [7, 9],
+])('requires quality and unit exits (%i, %i)', (quality, unit) => {
+  const script = workflowScript('Run quality checks and selected unit tests');
+  const commands = `npm() { return ${quality}; }\nnode() { return ${unit}; }`;
+  const result = spawnSync('bash', ['-eo', 'pipefail', '-c', `${commands}\n${script}`], {
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  expect(result.stdout).toContain(`Quality exit ${quality}, unit exit ${unit}`);
+  expect(result.status).toBe(quality || unit ? 1 : 0);
+});
+
+function gate(input: unknown, overrides: Record<string, string> = {}) {
+  const script = workflowScript('Require every selected check');
   const outputs = planOutputs(input, revisions, '214', true);
   execFileSync('bash', ['-c', script], {
     env: {

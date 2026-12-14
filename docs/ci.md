@@ -243,9 +243,17 @@ development-only CSP Proxy has an exact exception for its imports of
 that Proxy remain forbidden.
 
 `npm run build` uses the native Next.js build and its CSP verification hooks.
-Both jobs validate the same plan and install independently. The build job prepares
+Both jobs validate the same plan and install independently. The quality job runs
+`npm run ci:quality` alongside selected Vitest projects with at most two Vitest
+workers. It requires both exit codes to be zero and terminates active process
+groups on cancellation. Route type generation and test reports use separate
+temporary directories. The build job prepares
 Chromium, when selected, alongside the single build and requires both to succeed
-before starting Playwright. The jobs run Vitest and Playwright respectively with native project or file filters for affected groups. Each group
+before starting Playwright. With training selected, Playwright uses two workers
+and schedules independent cases from the same file concurrently. They share one
+production server and use separate browser contexts, synthetic camera streams
+and model routes. Delivery-only runs keep one worker and need no browser.
+Vitest and Playwright use native project or file filters for affected groups. Each group
 must report at least one passing test. Skipped or failed core tests fail the job.
 The full fallback runs both commands without selection filters. Local
 `npm test` and `npm run test:e2e` discover the full suites with or without
@@ -254,7 +262,7 @@ The full fallback runs both commands without selection filters. Local
 The browser training group uses the lockfile-matched full Chromium in headless mode.
 The separate Headless Shell cannot restore a real document from the back-forward
 cache in this setup. The job installs only full Chromium when training browser tests
-are selected. The HTTP delivery checks need no browser binary. Playwright's host
+are selected. Playwright's host
 dependency validation and successful execution remain blocking.
 
 ## Security automation and release boundary
