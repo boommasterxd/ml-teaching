@@ -55,6 +55,8 @@ export function run(overrides: Partial<Run> = {}): Run {
 function warmJob(source: Run) {
   return {
     name: 'warm',
+    started_at: '2026-01-31T23:59:00Z',
+    completed_at: '2026-02-01T00:00:00Z',
     status: 'completed',
     conclusion: 'success',
     run_id: source.id,
@@ -67,7 +69,12 @@ export class FixtureApi implements Api {
   caches: Cache[] = [];
   runs: Run[] = [];
   private readonly producer = run();
-  triggering = run({ id: 20, name: 'CI', path: '.github/workflows/ci.yml' });
+  triggering = run({
+    id: 20,
+    name: 'PR closed',
+    path: '.github/workflows/pr-closed.yml',
+    event: 'pull_request',
+  });
   prs: Record<number, { state: string; head: { sha: string; ref: string } }> = {};
   removed: number[] = [];
 

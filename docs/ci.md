@@ -96,11 +96,13 @@ inputs or cache producer and lifecycle configuration change. Its manual entry
 point also requires `main`. Changes confined to the PR CI workflow do not trigger
 warming. An exact native hit reuses the immutable store without an install.
 On a miss, the producer restores a compatible fallback when available and
-installs locked dependencies. Only a confirmed exact hit skips the direct
-cleanup job. The producer still publishes the receipt for the independent
-completion workflow. Unknown restore outcomes do not suppress cleanup.
-It records the native producer identity without repeating application quality,
-build or browser jobs.
+installs locked dependencies. The producer publishes a receipt for later recovery,
+including on exact hits. A separate cleanup job requires a successful warmup,
+a native miss or fallback, a successful save step and a new nonempty exact
+`main` cache in the API inventory. The save action can report success without
+writing. Cleanup independently verifies creation within the successful warmup
+job's time window before processing any candidates. Exact hits and unconfirmed
+writes do not schedule cleanup.
 Cache availability does not establish a hit-rate or duration improvement.
 
 The `Dependency cache reconciliation` workflow checks the exact key daily at 11:23 UTC
@@ -114,13 +116,13 @@ credentials and require that checkout to match the live default branch. The loca
 cache action uses the runner's Node 24 action runtime for dependency-free
 administration. Project checks, cache key calculation and installs keep Node 26.
 
-The permissionless `PR closed` signal wakes `Cache lifecycle`. Title, scanner,
-producer, reconciliation, CodeQL and other configured completions can retry work
-deferred by active consumers. CI is covered by the downstream `Dependabot auto-merge`
-completion even when its jobs are skipped. No conclusion filter applies.
-The shared job concurrency group coalesces pending reconciliations without
-interrupting active cleanup or replacing the producer's direct receipt job.
-Separate completions can still start multiple jobs for one PR.
+Only completion of the permissionless `PR closed` signal wakes `Cache lifecycle`,
+regardless of conclusion. Its concurrency group coalesces pending runs without
+interrupting active cleanup. Each run considers all cached PR refs, so a later
+close can recover work deferred by active consumers or a superseded signal.
+Ordinary CI, scanner and producer completions do not trigger retries. There is
+no cleanup schedule. Deferred caches may remain until another eligible run
+or provider eviction.
 
 After checking the source and complete cache inventory, a non-producer run
 returns early if there are no PR refs, possible managed or CodeQL generation
@@ -146,7 +148,7 @@ pull request cache candidates. The summary counts deferred candidates separately
 from unverified pull request identities and CodeQL runs. Later lifecycle events
 plan from the current inventory and apply the same safeguards.
 
-Workflow completions can resume deferred main rotation using
+PR closures can resume deferred main rotation using
 a verified producer receipt. Recovery queries each approved producer workflow
 directly so other workflow runs cannot displace eligible receipts from the bounded
 search. It selects the newest producer and checks that its inputs are unchanged
@@ -176,8 +178,7 @@ This is a target, not a measured hit rate; retention and capacity remain unchang
 pending workload evidence, without a separate keepalive job or a paid increase.
 
 The lifecycle engine in `.github/scripts/cache-lifecycle/` is based on the
-GitHub plugin template with its upstream type declarations. It uses the GH 1.8.2
-completion model and retains the local inventory, batching and recovery safeguards. Cleanup manages npm caches and
+GitHub plugin template with its upstream type declarations. It retains the local inventory, batching and recovery safeguards. Cleanup manages npm caches and
 superseded CodeQL overlay database caches. A CodeQL replacement must be nonempty
 and tied to a successful default-setup `Push on main` run at the current `main`
 revision. Cleanup compares only caches in the same family, branch and cache
