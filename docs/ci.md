@@ -11,12 +11,12 @@ both rename endpoints and deletions. It narrows the selection only when the head
 up to date and the simulated merge tree matches it. The plan records the base, head
 and merge revisions. Consumers require the current checkout and event revisions.
 
-| Complete changed scope                                                                                           | Selected work                                             |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Regular Markdown files under root `docs/` only                                                                   | Successful final gate on Slim                             |
-| Local Lighthouse scripts or the Dependabot schedule, optionally with docs                                        | Quality, production audit and build                       |
-| Known learning, training or architecture modules, or core test files                                             | Quality, production audit, build and affected core groups |
-| Shared inputs, fixtures, test deletions, configuration, dependencies, empty diffs or uncertain history or impact | Quality, production audit, build and all core groups      |
+| Complete changed scope                                                                                               | Selected work                                             |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Regular Markdown files under root `docs/` only                                                                       | Successful final gate on Slim                             |
+| Local Lighthouse scripts or the Dependabot schedule, optionally with docs                                            | Quality, production audit and build                       |
+| Known learning, training or architecture modules, or core test files                                                 | Quality, production audit, build and affected core groups |
+| Shared inputs, unclassified fixtures or configuration, test deletions, dependencies, empty diffs or uncertain impact | Quality, production audit, build and all core groups      |
 
 The affected groups accumulate across the diff. New and modified unit test files
 select their own group. Changes to `test/e2e/training.spec.ts` or
@@ -24,7 +24,11 @@ select their own group. Changes to `test/e2e/training.spec.ts` or
 in the [planner](../.github/scripts/plan-ci.ts) covers the quiz data and logic
 (`learning`) plus owned image import, model embedding and consent storage modules
 (`training` and `training-browser`). Changes to `scripts/architecture.ts` or
-`scripts/check-source-boundaries.ts` select `tooling`. A shared or unclassified input selects the
+`scripts/check-source-boundaries.ts` select `tooling`. Cache lifecycle modules and their
+private fixture select `cache`, and the Dependabot policy and its evaluator select
+`dependabot`. The synthetic model fixture selects only `training-browser`.
+Workflow edits and automation entrypoints still select the full suite.
+A shared or unclassified input selects the
 full suite. Only the standalone Lighthouse scripts and Dependabot schedule are
 allowlisted for code-bearing changes without test impact. The docs-only path uses
 the same Markdown predicate as the Vercel build filter.
@@ -33,7 +37,9 @@ the same Markdown predicate as the Vercel build filter.
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `learning`         | Correct everyday quiz feedback and nearest-neighbor voting                                                                                |
 | `training`         | Bounded local image import, consent expiry and revocation, safe camera, model and tensor disposal                                         |
-| `tooling`          | Revision-bound CI and release decisions, source boundaries, CSP integrity and safe cache retirement                                       |
+| `tooling`          | Revision-bound CI and release decisions, source boundaries and CSP integrity                                                              |
+| `cache`            | Safe cache retirement and recovery                                                                                                        |
+| `dependabot`       | Eligibility for automated dependency updates                                                                                              |
 | `training-browser` | Consent before any model or camera access, local training and prediction, cleanup on withdrawal and actual back-forward cache restoration |
 | `delivery`         | Strict policy and cache headers on native HTTP responses, including errors and navigation payloads                                        |
 
