@@ -1,27 +1,24 @@
-import {
-  type CiPlan,
-  type CiRevisions,
-  ciPlanVersion,
-  requiresQuality,
-  testGroups,
-} from './plan-ci.ts';
-import { canReuseCheckEvidence, readEvent } from './pr-check-evidence.ts';
-import { appendFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+// @ts-check
+/** @import { CiPlan, CiRevisions } from "./ci-types.d.ts" */
+import { checkoutRevisions, ciPlanVersion, requiresQuality, testGroups } from './plan-ci.mjs';
 import { pathToFileURL } from 'node:url';
-
 const revision = /^[a-f0-9]{40}$/;
 const reasons = new Set(['docs', 'no-impact', 'affected', 'full', 'verified-revision']);
-
-export function validatePlan(input: unknown, expected: CiRevisions, allowReuse = false): CiPlan {
+/**
+ * @param {unknown} input
+ * @param {CiRevisions} expected
+ * @param {boolean} [allowReuse]
+ * @returns {CiPlan}
+ */
+export function validatePlan(input, expected, allowReuse = false) {
   if (!input || typeof input !== 'object') {
     throw new Error('Invalid CI plan.');
   }
-  const plan = input as Partial<CiPlan>;
+  const plan = /** @type {Partial<CiPlan>} */ (input);
   if (plan.version !== ciPlanVersion || !plan.reason || !reasons.has(plan.reason)) {
     throw new Error('Invalid CI plan.');
   }
-  for (const key of ['base', 'head', 'merge'] as const) {
+  for (const key of /** @type {const} */ (['base', 'head', 'merge'])) {
     if (typeof plan[key] !== 'string' || !revision.test(plan[key]) || plan[key] !== expected[key]) {
       throw new Error(`Stale CI ${key} revision.`);
     }
@@ -34,8 +31,10 @@ export function validatePlan(input: unknown, expected: CiRevisions, allowReuse =
   const tests = validateSelection(plan);
   return { ...expected, version: ciPlanVersion, reason: plan.reason, tests };
 }
-
-function validateSelection({ reason, tests }: Partial<CiPlan>) {
+/**
+ * @param {Partial<CiPlan>} input
+ */
+function validateSelection({ reason, tests }) {
   if (
     !Array.isArray(tests) ||
     tests.some((group) => !testGroups.includes(group)) ||
@@ -52,13 +51,13 @@ function validateSelection({ reason, tests }: Partial<CiPlan>) {
   }
   return tests;
 }
-
-export function planOutputs(
-  input: unknown,
-  expected: CiRevisions,
-  pr: string,
-  allowReuse: boolean,
-) {
+/**
+ * @param {unknown} input
+ * @param {CiRevisions} expected
+ * @param {string} pr
+ * @param {boolean} allowReuse
+ */
+export function planOutputs(input, expected, pr, allowReuse) {
   if (!/^[1-9][0-9]*$/.test(pr)) {
     throw new Error('Missing PR identity.');
   }
@@ -69,42 +68,13 @@ export function planOutputs(
   const binding = [pr, base, head, merge, reason, quality, plan].join(':');
   return { plan, quality, reason, binding };
 }
-
 export function checkoutPlanInput() {
-  const plan: unknown = JSON.parse(process.env.CI_PLAN ?? 'null');
-  const expected = {
-    base: process.env.CHANGE_BASE_SHA ?? '',
-    head: process.env.CHANGE_HEAD_SHA ?? '',
-    merge: process.env.CHANGE_MERGE_SHA ?? '',
-  };
-  const checkedOut = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  if (checkedOut !== expected.merge) {
-    throw new Error('Checked-out source differs from the CI revision.');
-  }
+  /** @type {unknown} */
+  const plan = JSON.parse(process.env.CI_PLAN ?? 'null');
+  const expected = checkoutRevisions();
   return { plan, expected };
 }
-
-function main() {
-  const { plan, expected } = checkoutPlanInput();
-  if (process.argv[2] === '--publish') {
-    const output = process.env.GITHUB_OUTPUT;
-    if (!output) {
-      throw new Error('Missing workflow output.');
-    }
-    const outputs = planOutputs(
-      plan,
-      expected,
-      process.env.PR_NUMBER ?? '',
-      canReuseCheckEvidence(readEvent()),
-    );
-    for (const [key, value] of Object.entries(outputs)) {
-      appendFileSync(output, `${key}=${value}\n`);
-    }
-  } else {
-    validatePlan(plan, expected);
-  }
-}
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+  const { plan, expected } = checkoutPlanInput();
+  validatePlan(plan, expected);
 }

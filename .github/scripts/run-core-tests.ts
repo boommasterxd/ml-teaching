@@ -1,8 +1,9 @@
-import { type CiPlan, browserGroups, browserSpecs, unitGroups } from './plan-ci.ts';
 import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
-import { checkoutPlanInput, validatePlan } from './validate-ci.ts';
+import { browserGroups, browserSpecs, unitGroups } from './plan-ci.mjs';
+import { checkoutPlanInput, validatePlan } from './validate-ci.mjs';
 import { existsSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import type { CiPlan } from './ci-types.d.ts';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 

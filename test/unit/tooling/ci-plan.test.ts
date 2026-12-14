@@ -1,8 +1,8 @@
-import { createPlan, testGroups } from '../../../.github/scripts/plan-ci';
+import { createPlan, testGroups } from '../../../.github/scripts/plan-ci.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
-import { planOutputs, validatePlan } from '../../../.github/scripts/validate-ci';
+import { planOutputs, validatePlan } from '../../../.github/scripts/validate-ci.mjs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 

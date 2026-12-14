@@ -1,10 +1,10 @@
 import {
   canReuseCheckEvidence,
   hasCheckEvidence as readCheckEvidence,
-} from '../../../.github/scripts/pr-check-evidence.ts';
+} from '../../../.github/scripts/pr-check-evidence.mjs';
 import { expect, it, vi } from 'vitest';
-import { ciPlanVersion } from '../../../.github/scripts/plan-ci.ts';
-import { validatePlan } from '../../../.github/scripts/validate-ci.ts';
+import { ciPlanVersion } from '../../../.github/scripts/plan-ci.mjs';
+import { validatePlan } from '../../../.github/scripts/validate-ci.mjs';
 
 const revisions = { base: 'a'.repeat(40), head: 'b'.repeat(40), merge: 'c'.repeat(40) };
 const identity = `${revisions.base} ${revisions.head} ${revisions.merge}`;

@@ -39,18 +39,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: github.event.action == 'edited' && !github.event.changes.base
-        with:
-          node-version: '26.x'
-          check-latest: true
-          package-manager-cache: false
       - id: evidence
         if: github.event.action == 'edited' && !github.event.changes.base
-        run: |
-          test "$(git rev-parse HEAD)" = "$CHANGE_MERGE_SHA"
-          node .github/scripts/pr-check-evidence.ts
+        uses: ./.github/scripts/pr-checks
         env:
+          CHECK_MODE: gitleaks
           CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CHANGE_MERGE_SHA: ${{ github.sha }}

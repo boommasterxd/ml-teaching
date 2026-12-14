@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
-import { isDocumentationPath } from './docs-path.ts';
+import { isDocumentationPath } from './docs-path.mjs';
 import { pathToFileURL } from 'node:url';
 
 const revision = /^[a-f0-9]{40}$/;
@@ -47,10 +47,10 @@ const ciOnlyPaths = new Set([
   '.github/scripts/cache-lifecycle/recovery.cjs',
   '.github/scripts/cache-lifecycle/run.cjs',
   '.github/scripts/cache-lifecycle/types.d.ts',
-  '.github/scripts/plan-ci.ts',
-  '.github/scripts/pr-check-evidence.ts',
+  '.github/scripts/plan-ci.mjs',
+  '.github/scripts/pr-check-evidence.mjs',
   '.github/scripts/run-core-tests.ts',
-  '.github/scripts/validate-ci.ts',
+  '.github/scripts/validate-ci.mjs',
   '.github/workflows/cache-lifecycle.yml',
   '.github/workflows/ci.yml',
   '.github/workflows/commit-style-check.yml',

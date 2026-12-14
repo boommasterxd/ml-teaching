@@ -1,36 +1,22 @@
-export interface Run {
-  id: number;
-  run_number: number;
-  run_attempt: number;
-  workflow_id: number;
-  head_sha: string;
-  event: string;
-  path: string;
-  display_title: string;
-  status: string;
-  conclusion: string | null;
-  repository: { full_name: string };
-  pull_requests: Array<{
-    number: number;
-    head: { sha: string };
-    base: { sha: string; ref: string };
-  }>;
-}
-
-export interface Job {
-  name: string;
-  status: string;
-  conclusion: string | null;
-  steps?: Array<{ name: string; conclusion: string | null; completed_at: string | null }>;
-}
-
-function record(input: unknown): input is Record<string, unknown> {
+// @ts-check
+/** @import { Job, Run } from "./ci-types.d.ts" */
+/**
+ * @param {unknown} input
+ * @returns {input is Record<string, unknown>}
+ */
+function record(input) {
   return input !== null && typeof input === 'object' && !Array.isArray(input);
 }
-function nullableString(input: unknown) {
+/**
+ * @param {unknown} input
+ */
+function nullableString(input) {
   return input === null || typeof input === 'string';
 }
-function isPullRequest(input: unknown) {
+/**
+ * @param {unknown} input
+ */
+function isPullRequest(input) {
   return (
     record(input) &&
     typeof input.number === 'number' &&
@@ -41,7 +27,11 @@ function isPullRequest(input: unknown) {
     typeof input.base.ref === 'string'
   );
 }
-export function isRun(input: unknown): input is Run {
+/**
+ * @param {unknown} input
+ * @returns {input is Run}
+ */
+export function isRun(input) {
   if (!record(input)) {
     return false;
   }
@@ -59,7 +49,10 @@ export function isRun(input: unknown): input is Run {
     input.pull_requests.every(isPullRequest)
   );
 }
-function isStep(input: unknown) {
+/**
+ * @param {unknown} input
+ */
+function isStep(input) {
   return (
     record(input) &&
     typeof input.name === 'string' &&
@@ -67,7 +60,11 @@ function isStep(input: unknown) {
     nullableString(input.completed_at)
   );
 }
-export function isJob(input: unknown): input is Job {
+/**
+ * @param {unknown} input
+ * @returns {input is Job}
+ */
+export function isJob(input) {
   return (
     record(input) &&
     typeof input.name === 'string' &&
@@ -76,6 +73,10 @@ export function isJob(input: unknown): input is Job {
     (input.steps === undefined || (Array.isArray(input.steps) && input.steps.every(isStep)))
   );
 }
-export function isPage(input: unknown): input is Record<string, unknown> & { total_count: number } {
+/**
+ * @param {unknown} input
+ * @returns {input is Record<string, unknown> & { total_count: number }}
+ */
+export function isPage(input) {
   return record(input) && typeof input.total_count === 'number';
 }
