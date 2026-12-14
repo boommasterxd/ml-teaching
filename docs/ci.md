@@ -21,7 +21,7 @@ and merge revisions. Consumers require the current checkout and event revisions.
 The affected groups accumulate across the diff. New and modified unit test files
 select their own group. Changes to `test/e2e/training.spec.ts` or
 `test/e2e/delivery.spec.ts` select the matching group. The explicit source mapping
-in the [planner](../.github/scripts/plan-ci.mjs) covers the quiz data and logic
+in the [planner](../.github/scripts/plan-ci.ts) covers the quiz data and logic
 (`learning`) plus owned image import, model embedding and consent storage modules
 (`training` and `training-browser`). Changes to `scripts/architecture.ts` or
 `scripts/check-source-boundaries.ts` select `tooling`. Cache lifecycle modules and their
@@ -44,8 +44,9 @@ the same Markdown predicate as the Vercel build filter.
 | `delivery`         | Strict policy and cache headers on native HTTP responses, including errors and navigation payloads                                        |
 
 Selection and the final result gate use `ubuntu-slim`, as does Gitleaks. The
-planner and Gitleaks evidence lookup share a dependency-free local JavaScript
-action on the runner's Node 24 action runtime. Neither installs Node or restores
+planner and Gitleaks evidence lookup share a dependency-free local action. Its JavaScript
+entry point loads TypeScript directly with the runner's Node 24 action runtime.
+Neither job installs Node or restores
 packages. Substantive jobs retain the project Node 26 setup. Two standard runners work in parallel. One runs quality
 checks and selected unit tests, the other builds and runs selected browser tests.
 The docs-only and verified-revision paths skip both jobs.
@@ -221,7 +222,8 @@ configurations; it may not exceed 5% with a minimum matching token length of 50.
 lint configuration cannot suppress the architecture rules.
 
 Own CI, boundary, quality and Lighthouse scripts are TypeScript, included in the
-strict application typecheck and executed with Node.js 26's native type stripping.
+strict typecheck and executed with native type stripping on Node.js 26 or, for
+the PR action, the bundled Node.js 24 runtime.
 Root configurations also enter lint, size and duplication checks. `.npmrc` enforces
 the approved engine range for npm operations.
 

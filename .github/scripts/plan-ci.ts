@@ -1,8 +1,7 @@
-// @ts-check
-/** @import { CiPlan, CiRevisions, Work, TestGroup } from "./ci-types.d.ts" */
 import { execFileSync } from 'node:child_process';
-import { isDocumentationPath } from '../../scripts/docs-path.mjs';
-import { reusableCheck } from './pr-check-evidence.mjs';
+import { isDocumentationPath } from '../../scripts/docs-path.ts';
+import { reusableCheck } from './pr-check-evidence.ts';
+
 const revision = /^[a-f0-9]{40}$/;
 const rawChange =
   /^:(?<previousMode>[0-7]{6}) (?<mode>[0-7]{6}) [a-f0-9]{40} [a-f0-9]{40} (?<status>[ADMT])$/;
@@ -35,24 +34,30 @@ const cacheSources = new Set([
   'test/unit/cache/cache-fixtures.ts',
 ]);
 export const ciPlanVersion = 5;
-export const unitGroups = /** @type {const} */ ([
-  'learning',
-  'training',
-  'tooling',
-  'cache',
-  'dependabot',
-]);
-export const browserGroups = /** @type {const} */ (['training-browser', 'delivery']);
-export const browserSpecs = /** @type {const} */ ({
+export const unitGroups = ['learning', 'training', 'tooling', 'cache', 'dependabot'] as const;
+export const browserGroups = ['training-browser', 'delivery'] as const;
+export const browserSpecs = {
   'training-browser': 'test/e2e/training.spec.ts',
   delivery: 'test/e2e/delivery.spec.ts',
-});
-export const testGroups = /** @type {const} */ ([...unitGroups, ...browserGroups]);
-/**
- * @param {string} path
- * @returns {TestGroup[] | undefined}
- */
-function affectedGroups(path) {
+} as const;
+type BrowserGroup = keyof typeof browserSpecs;
+type TestGroup = (typeof unitGroups)[number] | BrowserGroup;
+export const testGroups = [...unitGroups, ...browserGroups] as const;
+
+export interface CiRevisions {
+  base: string;
+  head: string;
+  merge: string;
+}
+
+interface Work {
+  reason: 'docs' | 'no-impact' | 'affected' | 'full' | 'verified-revision';
+  tests: TestGroup[];
+}
+
+export type CiPlan = CiRevisions & Work & { version: typeof ciPlanVersion };
+
+function affectedGroups(path: string): TestGroup[] | undefined {
   if (cacheSources.has(path)) {
     return ['cache'];
   }
@@ -90,19 +95,15 @@ function affectedGroups(path) {
   // Unknown paths require the full plan. An empty array would skip tests.
   return undefined;
 }
-/**
- * @param {ReturnType<typeof readChanges>} changes
- * @returns {Work}
- */
-function selectWork(changes) {
+
+function selectWork(changes: ReturnType<typeof readChanges>): Work {
   if (
     changes.length &&
     changes.every(({ path, document }) => document && isDocumentationPath(path))
   ) {
     return { reason: 'docs', tests: [] };
   }
-  /** @type {Set<TestGroup>} */
-  const affected = new Set();
+  const affected = new Set<TestGroup>();
   for (const { path, regular, document } of changes) {
     if (document && isDocumentationPath(path)) {
       continue;
@@ -118,32 +119,24 @@ function selectWork(changes) {
   const tests = testGroups.filter((group) => affected.has(group));
   return { reason: tests.length ? 'affected' : 'no-impact', tests };
 }
-/**
- * @returns {Work}
- */
-function fullWork() {
+
+function fullWork(): Work {
   return { reason: 'full', tests: [...testGroups] };
 }
-/**
- * @param {Work} input
- */
-export function requiresQuality({ reason }) {
+
+export function requiresQuality({ reason }: Work) {
   return reason !== 'docs' && reason !== 'verified-revision';
 }
-/**
- * @param {string[]} args
- */
-function git(args) {
+
+function git(args: string[]) {
   return execFileSync('git', args, {
     encoding: 'utf8',
     timeout: 10_000,
     maxBuffer: 8 * 1024 * 1024,
   }).trimEnd();
 }
-/**
- * @param {string} diff
- */
-function readChanges(diff) {
+
+function readChanges(diff: string) {
   if (!diff) {
     return [];
   }
@@ -151,6 +144,7 @@ function readChanges(diff) {
   if (fields.pop() !== '' || fields.length % 2 !== 0) {
     throw new Error('Invalid CI diff.');
   }
+
   const changes = [];
   for (let index = 0; index < fields.length; index += 2) {
     const change = rawChange.exec(fields[index]);
@@ -167,11 +161,8 @@ function readChanges(diff) {
   }
   return changes;
 }
-/**
- * @param {CiRevisions} input
- * @param {typeof git} readGit
- */
-function sameMergeTree({ base, head, merge }, readGit) {
+
+function sameMergeTree({ base, head, merge }: CiRevisions, readGit: typeof git) {
   if (readGit(['rev-list', '--parents', '-n', '1', merge]).trim() !== `${merge} ${base} ${head}`) {
     return false;
   }
@@ -180,12 +171,8 @@ function sameMergeTree({ base, head, merge }, readGit) {
     .split('\n');
   return revision.test(headTree) && headTree === mergeTree;
 }
-/**
- * @param {CiRevisions} input
- * @param {typeof git} [readGit]
- * @returns {CiPlan}
- */
-export function createPlan({ base, head, merge }, readGit = git) {
+
+export function createPlan({ base, head, merge }: CiRevisions, readGit = git): CiPlan {
   if (![base, head, merge].every((value) => revision.test(value))) {
     throw new Error('CI requires complete base, head and merge revisions.');
   }
@@ -206,6 +193,7 @@ export function createPlan({ base, head, merge }, readGit = git) {
   }
   return { version: ciPlanVersion, base, head, merge, ...work };
 }
+
 export function checkoutRevisions() {
   const revisions = {
     base: process.env.CHANGE_BASE_SHA ?? '',
@@ -218,14 +206,12 @@ export function checkoutRevisions() {
   return revisions;
 }
 
-/** @param {CiRevisions} revisions */
-export async function selectPlan(revisions) {
+export async function selectPlan(revisions: CiRevisions) {
   const { base, head, merge } = revisions;
   if (git(['rev-list', '--parents', '-n', '1', 'HEAD']) !== `${merge} ${base} ${head}`) {
     throw new Error('Unexpected simulated merge parents.');
   }
-  /** @type {CiPlan} */
-  const plan = (await reusableCheck('ci', revisions))
+  const plan: CiPlan = (await reusableCheck('ci', revisions))
     ? {
         version: ciPlanVersion,
         ...revisions,

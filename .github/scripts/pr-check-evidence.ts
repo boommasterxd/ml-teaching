@@ -1,24 +1,36 @@
-// @ts-check
-/** @import { CiRevisions, Job, Run, Proof, Workflow, EvidenceRequest, ReadEvidence } from "./ci-types.d.ts" */
-import { isJob, isPage, isRun } from './evidence-payload.mjs';
+import { type Job, type Run, isJob, isPage, isRun } from './evidence-payload.ts';
+import type { CiRevisions } from './plan-ci.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
+
 const sha = /^[a-f0-9]{40}$/;
 const githubApiOrigin = 'https://api.github.com';
 const dotSegment = /(?:^|\/)\.{1,2}(?:\/|$)/;
 const maxCandidateRuns = 5;
-const lookupLimits = /** @type {const} */ ({
+const lookupLimits = {
   ci: { checks: 49, requests: 55, duration: 4 * 60_000 },
   gitleaks: { checks: 13, requests: 17, duration: 60_000 },
-});
-const workflows = /** @type {const} */ ({ ci: 'CI', gitleaks: 'gitleaks' });
+} as const;
+const workflows = { ci: 'CI', gitleaks: 'gitleaks' } as const;
 const activeStatuses = new Set(['queued', 'requested', 'pending', 'in_progress']);
+type Workflow = keyof typeof workflows;
+type ReadEvidence = (path: string) => Promise<unknown>;
+type Proof = 'verified' | 'reused' | 'unverified';
+
 class EvidenceLookupError extends Error {}
-/**
- * @param {unknown} event
- * @returns {event is { action: 'edited'; changes: object; number?: unknown }}
- */
-export function isTextOnlyEdit(event) {
+
+interface EvidenceRequest {
+  workflow: Workflow;
+  repository: string;
+  pullRequest: number;
+  revisions: CiRevisions;
+  runId: number;
+  runNumber: number;
+}
+
+export function isTextOnlyEdit(
+  event: unknown,
+): event is { action: 'edited'; changes: object; number?: unknown } {
   if (event === null || typeof event !== 'object' || !('action' in event)) {
     return false;
   }
@@ -43,37 +55,31 @@ export function isTextOnlyEdit(event) {
     })
   );
 }
-/**
- * @param {unknown} event
- * @param {Pick<NodeJS.ProcessEnv, 'GITHUB_EVENT_NAME' | 'GITHUB_RUN_ATTEMPT'>} [env]
- * @returns {event is { number?: unknown }}
- */
+
 export function canReuseCheckEvidence(
-  event,
-  env = {
+  event: unknown,
+  env: Pick<NodeJS.ProcessEnv, 'GITHUB_EVENT_NAME' | 'GITHUB_RUN_ATTEMPT'> = {
     GITHUB_EVENT_NAME: process.env.GITHUB_EVENT_NAME,
     GITHUB_RUN_ATTEMPT: process.env.GITHUB_RUN_ATTEMPT,
   },
-) {
+): event is { number?: unknown } {
   return (
     env.GITHUB_EVENT_NAME === 'pull_request' &&
     env.GITHUB_RUN_ATTEMPT === '1' &&
     isTextOnlyEdit(event)
   );
 }
-/**
- * @param {number} value
- */
-function isPositiveInteger(value) {
+
+function isPositiveInteger(value: number) {
   return Number.isSafeInteger(value) && value > 0;
 }
-/**
- * @param {EvidenceRequest} request
- * @param {ReadEvidence} get
- * @param {(milliseconds: number) => Promise<void>} [wait]
- * @param {(reason: string) => void} [reportFallback]
- */
-export async function hasCheckEvidence(request, get, wait = delay, reportFallback) {
+
+export async function hasCheckEvidence(
+  request: EvidenceRequest,
+  get: ReadEvidence,
+  wait: (milliseconds: number) => Promise<void> = delay,
+  reportFallback?: (reason: string) => void,
+) {
   const { workflow, revisions, pullRequest, runId, runNumber } = request;
   if (
     !Object.values(revisions).every((value) => sha.test(value)) ||
@@ -82,24 +88,19 @@ export async function hasCheckEvidence(request, get, wait = delay, reportFallbac
     reportFallback?.('The pull request run identity was incomplete.');
     return false;
   }
+
   const identity = `${revisions.base} ${revisions.head} ${revisions.merge}`;
   const { checks, requests, duration } = lookupLimits[workflow];
   const deadline = performance.now() + duration;
-  /** @type {number} */
-  let remainingRequests = requests;
-  /** @type {ReadEvidence} */
-  const boundedGet = (path) => {
+  let remainingRequests: number = requests;
+  const boundedGet: ReadEvidence = (path) => {
     if (remainingRequests === 0 || performance.now() >= deadline) {
       throw new EvidenceLookupError('The evidence lookup budget was exhausted.');
     }
     remainingRequests--;
     return get(path);
   };
-  /**
-   * @param {number} check
-   * @returns {Promise<boolean>}
-   */
-  async function poll(check) {
+  async function poll(check: number): Promise<boolean> {
     const result = await findCheckEvidence(request, identity, boundedGet);
     const remaining = deadline - performance.now();
     if (remaining <= 0) {
@@ -130,11 +131,8 @@ export async function hasCheckEvidence(request, get, wait = delay, reportFallbac
   reportFallback?.('No current successful attempt could be verified.');
   return false;
 }
-/**
- * @param {Run} run
- * @param {EvidenceRequest} request
- */
-function matchesWorkflow(run, request) {
+
+function matchesWorkflow(run: Run, request: EvidenceRequest) {
   const { workflow, repository, revisions } = request;
   return (
     run.event === 'pull_request' &&
@@ -144,11 +142,8 @@ function matchesWorkflow(run, request) {
     [run.id, run.run_number, run.run_attempt, run.workflow_id].every(isPositiveInteger)
   );
 }
-/**
- * @param {Run} run
- * @param {EvidenceRequest} request
- */
-function matchesPullRequest(run, request) {
+
+function matchesPullRequest(run: Run, request: EvidenceRequest) {
   const { pullRequest, revisions } = request;
   return (
     matchesWorkflow(run, request) &&
@@ -162,11 +157,8 @@ function matchesPullRequest(run, request) {
     )
   );
 }
-/**
- * @param {Run[]} runs
- * @param {number} count
- */
-function isCompleteRunPage(runs, count) {
+
+function isCompleteRunPage(runs: Run[], count: number) {
   return (
     Array.isArray(runs) &&
     count === runs.length &&
@@ -176,11 +168,8 @@ function isCompleteRunPage(runs, count) {
     new Set(runs.map((run) => run.workflow_id)).size <= 1
   );
 }
-/**
- * @param {Run} run
- * @param {EvidenceRequest} request
- */
-function classifyRun(run, request) {
+
+function classifyRun(run: Run, request: EvidenceRequest) {
   const { runId, runNumber, pullRequest } = request;
   if (run.id === runId || run.run_number === runNumber) {
     return run.id === runId && run.run_number === runNumber ? 'skip' : 'unverified';
@@ -198,11 +187,8 @@ function classifyRun(run, request) {
   }
   return matchesPullRequest(run, request) ? 'candidate' : 'unverified';
 }
-/**
- * @param {EvidenceRequest} request
- * @param {ReadEvidence} get
- */
-async function readCandidateRuns(request, get) {
+
+async function readCandidateRuns(request: EvidenceRequest, get: ReadEvidence) {
   const { workflow, revisions } = request;
   const filters = `event=pull_request&head_sha=${revisions.head}&per_page=${maxCandidateRuns}`;
   const page = await get(`workflows/${workflow}.yml/runs?${filters}`);
@@ -215,12 +201,8 @@ async function readCandidateRuns(request, get) {
   }
   return runs.toSorted((left, right) => right.run_number - left.run_number);
 }
-/**
- * @param {Run} left
- * @param {Run} right
- * @param {EvidenceRequest} request
- */
-function sameCandidate(left, right, request) {
+
+function sameCandidate(left: Run, right: Run, request: EvidenceRequest) {
   return (
     left.id === right.id &&
     left.run_number === right.run_number &&
@@ -232,24 +214,18 @@ function sameCandidate(left, right, request) {
     classifyRun(left, request) === classifyRun(right, request)
   );
 }
-/**
- * @param {EvidenceRequest} request
- * @param {string} identity
- * @param {ReadEvidence} get
- */
-async function findCheckEvidence(request, identity, get) {
+
+async function findCheckEvidence(request: EvidenceRequest, identity: string, get: ReadEvidence) {
   const { pullRequest } = request;
   const candidates = await readCandidateRuns(request, get);
   if (!candidates) {
     return 'unverified';
   }
+
   const codeRunName = `Check PR ${pullRequest} revisions ${identity}`;
   const metadataRunName = `Metadata PR ${pullRequest} revisions ${identity}`;
-  /**
-   * @param {number} index
-   * @returns {Promise<'verified' | 'missing' | 'active' | 'unverified'>}
-   */
-  async function inspect(index) {
+
+  async function inspect(index: number): Promise<'verified' | 'missing' | 'active' | 'unverified'> {
     const run = candidates?.[index];
     if (!run || !candidates) {
       return 'missing';
@@ -290,13 +266,8 @@ async function findCheckEvidence(request, identity, get) {
   }
   return inspect(0);
 }
-/**
- * @param {Job} job
- * @param {string} identity
- * @param {boolean} isCodeRun
- * @returns {Proof}
- */
-function jobProof(job, identity, isCodeRun) {
+
+function jobProof(job: Job, identity: string, isCodeRun: boolean): Proof {
   const markers = job.steps?.filter(
     (step) => step.conclusion === 'success' && /^(?:Verified|Reused) PR revisions /.test(step.name),
   );
@@ -312,15 +283,14 @@ function jobProof(job, identity, isCodeRun) {
   }
   return 'unverified';
 }
-/**
- * @param {Run} run
- * @param {EvidenceRequest} request
- * @param {string} identity
- * @param {boolean} isCodeRun
- * @param {ReadEvidence} get
- * @returns {Promise<Proof>}
- */
-async function inspectRun(run, request, identity, isCodeRun, get) {
+
+async function inspectRun(
+  run: Run,
+  request: EvidenceRequest,
+  identity: string,
+  isCodeRun: boolean,
+  get: ReadEvidence,
+): Promise<Proof> {
   const page = await get(`runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
   if (!isPage(page)) {
     return 'unverified';
@@ -340,12 +310,8 @@ async function inspectRun(run, request, identity, isCodeRun, get) {
   }
   return (await isCurrentSuccessfulAttempt(run, request, get)) ? proof : 'unverified';
 }
-/**
- * @param {Run} run
- * @param {EvidenceRequest} request
- * @param {ReadEvidence} get
- */
-async function isCurrentSuccessfulAttempt(run, request, get) {
+
+async function isCurrentSuccessfulAttempt(run: Run, request: EvidenceRequest, get: ReadEvidence) {
   const latest = await get(`runs/${run.id}`);
   if (!isRun(latest)) {
     return false;
@@ -361,20 +327,16 @@ async function isCurrentSuccessfulAttempt(run, request, get) {
     matchesPullRequest(latest, request)
   );
 }
-/**
- * @param {{ completed_at: string | null }} step
- */
-function isFresh(step) {
+
+function isFresh(step: { completed_at: string | null }) {
   if (!step.completed_at) {
     return false;
   }
   const age = Date.now() - Date.parse(step.completed_at);
   return age >= 0 && age < 7 * 24 * 60 * 60 * 1000;
 }
-/**
- * @returns {unknown}
- */
-export function readEvent() {
+
+export function readEvent(): unknown {
   const path = process.env.GITHUB_EVENT_PATH;
   if (!path) {
     return null;
@@ -385,17 +347,12 @@ export function readEvent() {
     return null;
   }
 }
-/**
- * @param {string} reason
- */
-function reportEvidenceFallback(reason) {
+
+function reportEvidenceFallback(reason: string) {
   console.warn(`PR check evidence unavailable. ${reason} Running regular checks.`);
 }
-/**
- * @param {string} repository
- * @param {string} path
- */
-function evidenceUrl(repository, path) {
+
+function evidenceUrl(repository: string, path: string) {
   const prefix = `/repos/${repository}/actions/`;
   const [endpoint] = path.split('?', 1);
   const pathname = `${prefix}${endpoint}`;
@@ -411,12 +368,8 @@ function evidenceUrl(repository, path) {
   }
   return url;
 }
-/**
- * @param {string} repository
- * @param {string} path
- * @param {string} token
- */
-async function readGitHubEvidence(repository, path, token) {
+
+async function readGitHubEvidence(repository: string, path: string, token: string) {
   const response = await fetch(evidenceUrl(repository, path), {
     headers: {
       Accept: 'application/vnd.github+json',
@@ -437,11 +390,8 @@ async function readGitHubEvidence(repository, path, token) {
   }
   return response.json();
 }
-/**
- * @param {Workflow} workflow
- * @param {CiRevisions} revisions
- */
-export async function reusableCheck(workflow, revisions) {
+
+export async function reusableCheck(workflow: Workflow, revisions: CiRevisions) {
   const event = readEvent();
   if (!canReuseCheckEvidence(event)) {
     return false;

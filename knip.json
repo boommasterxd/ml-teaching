@@ -5,7 +5,6 @@
     "scripts/*.{ts,mjs}",
     ".github/scripts/*.{ts,mjs}",
     ".github/scripts/dependabot/run.cjs",
-    ".github/scripts/pr-checks/run.mjs",
     ".github/scripts/cache-lifecycle/types.d.ts"
   ],
   "project": [

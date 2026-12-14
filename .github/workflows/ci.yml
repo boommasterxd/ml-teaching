@@ -80,7 +80,7 @@ jobs:
           package-manager-cache: false
       - &validate
         name: Validate source revision
-        run: node .github/scripts/validate-ci.mjs
+        run: node .github/scripts/validate-ci.ts
       - &configure
         name: Resolve compatible npm cache
         id: cache-config

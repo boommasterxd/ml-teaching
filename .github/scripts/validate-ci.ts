@@ -1,24 +1,25 @@
-// @ts-check
-/** @import { CiPlan, CiRevisions } from "./ci-types.d.ts" */
-import { checkoutRevisions, ciPlanVersion, requiresQuality, testGroups } from './plan-ci.mjs';
+import {
+  type CiPlan,
+  type CiRevisions,
+  checkoutRevisions,
+  ciPlanVersion,
+  requiresQuality,
+  testGroups,
+} from './plan-ci.ts';
 import { pathToFileURL } from 'node:url';
+
 const revision = /^[a-f0-9]{40}$/;
 const reasons = new Set(['docs', 'no-impact', 'affected', 'full', 'verified-revision']);
-/**
- * @param {unknown} input
- * @param {CiRevisions} expected
- * @param {boolean} [allowReuse]
- * @returns {CiPlan}
- */
-export function validatePlan(input, expected, allowReuse = false) {
+
+export function validatePlan(input: unknown, expected: CiRevisions, allowReuse = false): CiPlan {
   if (!input || typeof input !== 'object') {
     throw new Error('Invalid CI plan.');
   }
-  const plan = /** @type {Partial<CiPlan>} */ (input);
+  const plan = input as Partial<CiPlan>;
   if (plan.version !== ciPlanVersion || !plan.reason || !reasons.has(plan.reason)) {
     throw new Error('Invalid CI plan.');
   }
-  for (const key of /** @type {const} */ (['base', 'head', 'merge'])) {
+  for (const key of ['base', 'head', 'merge'] as const) {
     if (typeof plan[key] !== 'string' || !revision.test(plan[key]) || plan[key] !== expected[key]) {
       throw new Error(`Stale CI ${key} revision.`);
     }
@@ -31,10 +32,8 @@ export function validatePlan(input, expected, allowReuse = false) {
   const tests = validateSelection(plan);
   return { ...expected, version: ciPlanVersion, reason: plan.reason, tests };
 }
-/**
- * @param {Partial<CiPlan>} input
- */
-function validateSelection({ reason, tests }) {
+
+function validateSelection({ reason, tests }: Partial<CiPlan>) {
   if (
     !Array.isArray(tests) ||
     tests.some((group) => !testGroups.includes(group)) ||
@@ -51,13 +50,13 @@ function validateSelection({ reason, tests }) {
   }
   return tests;
 }
-/**
- * @param {unknown} input
- * @param {CiRevisions} expected
- * @param {string} pr
- * @param {boolean} allowReuse
- */
-export function planOutputs(input, expected, pr, allowReuse) {
+
+export function planOutputs(
+  input: unknown,
+  expected: CiRevisions,
+  pr: string,
+  allowReuse: boolean,
+) {
   if (!/^[1-9][0-9]*$/.test(pr)) {
     throw new Error('Missing PR identity.');
   }
@@ -68,12 +67,12 @@ export function planOutputs(input, expected, pr, allowReuse) {
   const binding = [pr, base, head, merge, reason, quality, plan].join(':');
   return { plan, quality, reason, binding };
 }
+
 export function checkoutPlanInput() {
-  /** @type {unknown} */
-  const plan = JSON.parse(process.env.CI_PLAN ?? 'null');
-  const expected = checkoutRevisions();
-  return { plan, expected };
+  const plan: unknown = JSON.parse(process.env.CI_PLAN ?? 'null');
+  return { plan, expected: checkoutRevisions() };
 }
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { plan, expected } = checkoutPlanInput();
   validatePlan(plan, expected);
