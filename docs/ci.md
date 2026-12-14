@@ -39,8 +39,9 @@ the same Markdown predicate as the Vercel build filter.
 
 Selection and the final result gate use `ubuntu-slim`, as does Gitleaks. Their
 Node.js setup disables the action's automatic package-manager caching with
-`package-manager-cache: false`. One regular runner performs the quality checks,
-build and selected tests. The docs-only and verified-revision paths skip that job.
+`package-manager-cache: false`. Two standard runners work in parallel. One runs quality
+checks and selected unit tests, the other builds and runs selected browser tests.
+The docs-only and verified-revision paths skip both jobs.
 CI and Gitleaks group code and base-change runs by PR number. GitHub cancels an
 in-progress run or replaces a pending run in the same
 group when another run arrives. GitHub schedules by concurrency queue arrival,
@@ -51,7 +52,7 @@ original run ID in a separate group and require fresh checks. A partial rerun
 cannot approve a reuse plan from the first attempt. Manual Gitleaks scans use a separate
 group per ref and supersede earlier manual scans on that ref.
 The unconditional final `CI` check requires successful planning and the exact
-result expected from the substantive job. Invalid or stale plans, test failures,
+result expected from each substantive job. Invalid or stale plans, test failures,
 cancellations and unexpected skips fail.
 The workflow, planner and final validation run from the simulated PR merge checkout.
 After an edit limited to the title or description, CI and Gitleaks can each reuse
@@ -65,8 +66,9 @@ ambiguous.
 
 A metadata run can wait for an active code run for the exact pull request and
 revision set. The first eligible attempt reads evidence through the GitHub
-Actions API with a read-only job token. The CI lookup is limited to ten minutes
-and a fixed number of API requests. Gitleaks keeps its shorter lookup budget.
+Actions API with a read-only job token. Active code runs are checked every five
+seconds for up to four minutes for CI (55 requests) or one minute for Gitleaks
+(17 requests), including verification requests.
 Metadata runs in the same revision group may be queued behind each other, so a
 metadata run never waits for another.
 A missing match gets a short initial retry. Missing, failed, expired or unavailable
@@ -75,7 +77,7 @@ selection or scanning. Changes to the base run the regular checks.
 
 ## Dependency cache lifecycle
 
-The PR quality job restores only npm's `_cacache` content store.
+Each substantive PR job restores only npm's `_cacache` content store.
 `.github/scripts/cache.ts` computes the same install-input digest for PR jobs,
 the producer and reconciliation from `.npmrc`, `package.json` and `package-lock.json`.
 The `mlteaching-npm-v1-` prefix retains Linux x64, Node.js 26 and the active npm
@@ -236,8 +238,9 @@ development-only CSP Proxy has an exact exception for its imports of
 that Proxy remain forbidden.
 
 `npm run build` uses the native Next.js build and its CSP verification hooks.
-The quality job validates the plan, installs once and builds once. It runs Vitest
-and Playwright with native project or file filters for affected groups. Each group
+Both jobs validate the same plan and install independently. The build job prepares
+Chromium, when selected, alongside the single build and requires both to succeed
+before starting Playwright. The jobs run Vitest and Playwright respectively with native project or file filters for affected groups. Each group
 must report at least one passing test. Skipped or failed core tests fail the job.
 The full fallback runs both commands without selection filters. Local
 `npm test` and `npm run test:e2e` discover the full suites with or without

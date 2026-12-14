@@ -63,8 +63,10 @@ export function validateResults(
     throw new Error('CI planning did not succeed.');
   }
   const required = requiresQuality(plan) ? 'success' : 'skipped';
-  if (results.quality !== required) {
-    throw new Error(`Unexpected quality result: ${String(results.quality)}`);
+  for (const job of ['quality', 'build']) {
+    if (results[job] !== required) {
+      throw new Error(`Unexpected ${job} result: ${String(results[job])}`);
+    }
   }
 }
 

@@ -153,5 +153,13 @@ if (tests.length) {
 } else {
   console.log('The verified diff has no affected core tests.');
 }
-verifyUnitTests(unitGroups.filter((group) => tests.includes(group)));
-verifyBrowserTests(tests);
+switch (process.argv[2]) {
+  case 'unit':
+    verifyUnitTests(unitGroups.filter((group) => tests.includes(group)));
+    break;
+  case 'browser':
+    verifyBrowserTests(tests);
+    break;
+  default:
+    throw new Error('Expected a unit or browser test selection.');
+}

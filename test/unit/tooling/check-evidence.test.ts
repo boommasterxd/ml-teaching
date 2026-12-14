@@ -82,7 +82,7 @@ function hasCheckEvidence(
 
 it('only accepts a reused CI plan on the first attempt of a text-only PR edit', () => {
   const plan = { version: ciPlanVersion, ...revisions, reason: 'verified-revision', tests: [] };
-  const results = { plan: 'success', quality: 'skipped' };
+  const results = { plan: 'success', quality: 'skipped', build: 'skipped' };
   const changes = { title: { from: 'Original title' } };
   const edited = { action: 'edited', changes };
   const firstAttempt = { GITHUB_EVENT_NAME: 'pull_request', GITHUB_RUN_ATTEMPT: '1' };
@@ -141,3 +141,23 @@ it('runs checks again when a newer attempt failed, data is inaccessible, or the 
   await expect(hasCheckEvidence(request, get)).resolves.toBe(false);
   await expect(hasCheckEvidence(request, get)).resolves.toBe(false);
 });
+
+it.each(['success', 'failure', 'cancelled'])(
+  'rechecks active code runs before reuse on %s',
+  async (conclusion) => {
+    const active = { ...run(2, null), status: 'in_progress' };
+    const completed = run(2, conclusion);
+    const page = { total_count: 2, workflow_runs: [completed, run(1)] };
+    const wait = vi.fn(async () => {});
+    const get = vi
+      .fn<(path: string) => Promise<unknown>>()
+      .mockResolvedValueOnce({ ...page, workflow_runs: [active, run(1)] })
+      .mockResolvedValueOnce(page)
+      .mockResolvedValueOnce({ ...jobs(verified), total_count: 1 })
+      .mockResolvedValueOnce(completed)
+      .mockResolvedValueOnce(page);
+    await expect(readCheckEvidence(request, get, wait)).resolves.toBe(conclusion === 'success');
+    expect(wait).toHaveBeenCalledExactlyOnceWith(5000);
+    expect(get).toHaveBeenCalledTimes(conclusion === 'success' ? 5 : 2);
+  },
+);
