@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       replacements: ${{ steps.receipt.outputs.replacements }}
+      all_hits: ${{ steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +85,8 @@ jobs:
   cleanup:
     name: Retire replaced caches
     needs: warm
+    # The completion workflow can recover the receipt even when this job skips.
+    if: needs.warm.outputs.all_hits != 'true'
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -93,15 +96,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.x'
-          check-latest: true
-          package-manager-cache: false
       - name: Verify replacement and retire eligible caches
-        run: node .github/scripts/cache-lifecycle/run.cjs .github/cache-policy.json
+        uses: ./.github/scripts/cache-lifecycle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CACHE_POLICY: .github/cache-policy.json
           CACHE_REPLACEMENTS: ${{ needs.warm.outputs.replacements }}

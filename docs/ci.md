@@ -94,8 +94,11 @@ profiles are not cached.
 The separate `Dependency cache` workflow runs on trusted `main` when install
 inputs or cache producer and lifecycle configuration change. Its manual entry
 point also requires `main`. Changes confined to the PR CI workflow do not trigger
-warming. An exact cache hit reuses the immutable cache. On a miss, the producer
-restores a compatible fallback when available and installs locked dependencies.
+warming. An exact native hit reuses the immutable store without an install.
+On a miss, the producer restores a compatible fallback when available and
+installs locked dependencies. Only a confirmed exact hit skips the direct
+cleanup job. The producer still publishes the receipt for the independent
+completion workflow. Unknown restore outcomes do not suppress cleanup.
 It records the native producer identity without repeating application quality,
 build or browser jobs.
 Cache availability does not establish a hit-rate or duration improvement.
@@ -106,12 +109,23 @@ without downloading the cache. It confirms an apparent miss against the current
 independent fallback also covers missed dispatches after a token-authored merge.
 
 `.github/cache-policy.json` declares the managed family, producer and input
-boundaries. Cleanup runs from the current trusted `main` source after a successful
-cache producer or a declared workflow completion. The permissionless `PR closed`
-workflow runs only an echo on `pull_request: closed`. Its completion wakes the
-serialized `Cache lifecycle` workflow, as do CI, merge, producer, reconciliation
-and other configured workflow completions, regardless of conclusion. Cleanup
-uses live PR state and ignores signal contents. It verifies
+boundaries. Both cleanup jobs check out the trusted event SHA without persisting
+credentials and require that checkout to match the live default branch. The local
+cache action uses the runner's Node 24 action runtime for dependency-free
+administration. Project checks, cache key calculation and installs keep Node 26.
+
+The permissionless `PR closed` signal wakes `Cache lifecycle`. Title, scanner,
+producer, reconciliation, CodeQL and other configured completions can retry work
+deferred by active consumers. CI is covered by the downstream `Dependabot auto-merge`
+completion even when its jobs are skipped. No conclusion filter applies.
+The shared job concurrency group coalesces pending reconciliations without
+interrupting active cleanup or replacing the producer's direct receipt job.
+Separate completions can still start multiple jobs for one PR.
+
+After checking the source and complete cache inventory, a non-producer run
+returns early if there are no PR refs, possible managed or CodeQL generation
+pairs, or applicable retired prefixes. This only rules out work. A possible
+candidate still needs all live checks. Cleanup uses live PR state, verifies
 replacement receipts and active runs, reads and validates the returned inventory pages,
 and refreshes the inventory, active runs and trusted branch identity before
 deletion. Each run deletes up to 100 revalidated cache IDs and checks the

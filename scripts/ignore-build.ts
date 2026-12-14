@@ -40,6 +40,7 @@ const ciOnlyPaths = new Set([
   '.github/gitleaks-version.json',
   '.github/gitleaks.toml',
   '.github/scripts/cache.ts',
+  '.github/scripts/cache-lifecycle/action.yml',
   '.github/scripts/cache-lifecycle/core.cjs',
   '.github/scripts/cache-lifecycle/github.cjs',
   '.github/scripts/cache-lifecycle/planner.cjs',
