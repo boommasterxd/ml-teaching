@@ -96,12 +96,15 @@ Cache availability does not establish a hit-rate or duration improvement.
 The `Dependency cache reconciliation` workflow checks the exact key daily at 11:23 UTC
 without downloading the cache. It confirms an apparent miss against the current
 `main` revision and cache inventory before dispatching the trusted producer. This
-independent check covers changes for which GitHub suppresses a push-triggered
-workflow after a `GITHUB_TOKEN` action.
+independent fallback also covers missed dispatches after a token-authored merge.
 
 `.github/cache-policy.json` declares the managed family, producer and input
 boundaries. Cleanup runs from the current trusted `main` source after a successful
-cache producer, closed pull requests or declared workflow completion. It verifies
+cache producer or a declared workflow completion. The permissionless `PR closed`
+workflow runs only an echo on `pull_request: closed`. Its completion wakes the
+serialized `Cache lifecycle` workflow, as do CI, merge, producer, reconciliation
+and other configured workflow completions, regardless of conclusion. Cleanup
+uses live PR state and ignores signal contents. It verifies
 replacement receipts and active runs, reads and validates the returned inventory pages,
 and refreshes the inventory, active runs and trusted branch identity before
 deletion. Each run deletes up to 100 revalidated cache IDs and checks the
@@ -117,13 +120,12 @@ runs and current default-branch revision.
 
 For large inventories, the GitHub workflow run number rotates the window of
 identities checked. Planning verifies up to 100 distinct pull requests and 25
-CodeQL runs. A closed pull request that triggered cleanup has a reserved place
-in the window if its cache exists. Before deletion, cleanup rechecks up to 100
+CodeQL runs. Before deletion, cleanup rechecks up to 100
 pull request cache candidates. The summary counts deferred candidates separately
 from unverified pull request identities and CodeQL runs. Later lifecycle events
 plan from the current inventory and apply the same safeguards.
 
-Workflow completions and PR closures can both resume deferred main rotation using
+Workflow completions can resume deferred main rotation using
 a verified producer receipt. Recovery queries each approved producer workflow
 directly so other workflow runs cannot displace eligible receipts from the bounded
 search. It selects the newest producer and checks that its inputs are unchanged
@@ -153,14 +155,14 @@ This is a target, not a measured hit rate; retention and capacity remain unchang
 pending workload evidence, without a separate keepalive job or a paid increase.
 
 The lifecycle engine in `.github/scripts/cache-lifecycle/` is based on the
-GitHub plugin template with its upstream type declarations. The core adapts the
-version 1.5.6 template for serialized cleanup recovery. Cleanup manages npm caches and
+GitHub plugin template with its upstream type declarations. It uses the GH 1.8.2
+completion model and retains the local inventory, batching and recovery safeguards. Cleanup manages npm caches and
 superseded CodeQL overlay database caches. A CodeQL replacement must be nonempty
 and tied to a successful default-setup `Push on main` run at the current `main`
 revision. Cleanup compares only caches in the same family, branch and cache
 version. The local `.github/scripts/cache.ts` adapter uses the strict TypeScript
-project. `tsconfig.cache-lifecycle.json` typechecks the CommonJS runtime with
-`checkJs`, and Knip includes it in dead-code discovery. The runtime and adapter
+project. `tsconfig.cache-lifecycle.json` typechecks the cache and Dependabot CommonJS
+runtimes with `checkJs`. Knip includes both in dead-code discovery. The runtime and adapter
 retain the same file, function, complexity and duplication gates.
 
 ## Local interfaces and limits
@@ -277,10 +279,40 @@ secrets on GitHub, and push protection blocks supported secrets during pushes. T
 maintainer's decision to keep the repository public.
 
 `Validate PR Title` checks Conventional Commit titles with the intentional Dependabot
-actor exception. Dependabot auto-merge reads metadata without executing PR code and
-enables ordinary protected squash auto-merge only for same-repository npm minor or
-patch updates authored and triggered by Dependabot. Major and GitHub Actions updates
-require manual integration.
+actor exception.
+
+## Dependabot updates
+
+Both root ecosystems run weekly on Monday at 02:00 Europe/Berlin. The first
+matching version group wins. Keep the npm `routine` patterns in
+[Dependabot configuration](../.github/dependabot.yml) aligned with the explicit
+library list in the [merge policy](../.github/dependabot-policy.json).
+Remaining minor and patch updates share a review group per ecosystem, including
+build tools (including the CSP parser `parse5`), runtime and ML packages,
+current pre-1.0 packages and new names.
+Majors have separate review groups. Security updates remain independent.
+All GitHub Actions currently require manual integration. Future approval requires
+individual action names including subpaths and exact workflow paths. The guard
+accepts only complete pin changes with both SHAs verified against upstream
+version tags and an increasing stable version within the same major.
+
+After successful PR CI, the read-only guard checks one verified GitHub-signed
+Dependabot commit on a same-repository branch targeting `main`. Only modified
+root npm manifest and lock files qualify. Every signed update must be a permitted
+stable patch or minor (patch only before 1.0), including development and security
+updates. Unlisted transitive updates need review. Group names grant no authority. The jobs run trusted default-branch
+code without PR checkout, PR artifacts, dependency installation or caches.
+
+After a two-minute review window the isolated merge job repeats inspection.
+It verifies the CI attempt and simulated merge revision, strict branch rules,
+required GitHub Actions results and clean merge state. Discussion, reactions,
+review requests, uncertain evidence or a stale revision defer integration.
+A late check alone does not restart this workflow. The job requests a direct protected squash for that exact head and verifies the
+result. It never schedules a future merge. A separate Actions-write job dispatches
+only the existing npm producer on `main` after a confirmed npm squash because
+token-authored merges can suppress push and close events.
+
+## Repository controls
 
 The active GitHub rules require `CI`, `gitleaks` and `Validate PR Title`, enforce an
 up-to-date branch and allow only squash integration. GitHub defaults to the

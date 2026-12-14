@@ -33,6 +33,10 @@ const nonRuntime = [
 const ciOnlyPaths = new Set([
   '.github/cache-policy.json',
   '.github/dependabot.yml',
+  '.github/dependabot-policy.json',
+  '.github/scripts/dependabot/policy.cjs',
+  '.github/scripts/dependabot/run.cjs',
+  '.github/workflows/pr-closed.yml',
   '.github/gitleaks-version.json',
   '.github/gitleaks.toml',
   '.github/scripts/cache.ts',
@@ -54,6 +58,8 @@ const ciOnlyPaths = new Set([
   '.github/workflows/dependency-cache.yml',
   '.github/workflows/gitleaks.yml',
   '.github/workflows/update-gitleaks.yml',
+  'knip.json',
+  'scripts/ignore-build.ts',
   'tsconfig.cache-lifecycle.json',
 ]);
 

@@ -1,55 +1,91 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
+
+concurrency:
+  group: dependabot-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+env:
+  RUNTIME: .github/scripts/dependabot/run.cjs
 
 jobs:
   inspect:
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
     if: >-
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.base.repo.full_name == github.repository &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.head.repo.fork
-    outputs:
-      ecosystem: ${{ steps.metadata.outputs.package-ecosystem }}
-      update: ${{ steps.metadata.outputs.update-type }}
-    steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-  auto-merge:
-    needs: inspect
+      github.repository == 'boommasterxd/ml-teaching' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      eligible: ${{ steps.guard.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.x'
+          check-latest: true
+          package-manager-cache: false
+      - id: guard
+        run: node "$RUNTIME" .github/dependabot-policy.json inspect
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Allow initial review to start
+        if: steps.guard.outputs.eligible == 'true'
+        run: sleep 120
+
+  merge:
+    outputs:
+      merged: ${{ steps.squash.outputs.merged }}
+    needs: inspect
+    if: needs.inspect.outputs.eligible == 'true'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
       contents: write
       pull-requests: write
-    if: >-
-      needs.inspect.result == 'success' &&
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.base.repo.full_name == github.repository &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.head.repo.fork &&
-      needs.inspect.outputs.ecosystem == 'npm_and_yarn' &&
-      (needs.inspect.outputs.update == 'version-update:semver-minor' ||
-      needs.inspect.outputs.update == 'version-update:semver-patch')
+      issues: read
     steps:
-      - name: Enable protected squash auto-merge
-        run: |
-          gh pr merge --auto --squash "$PR_URL"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.x'
+          check-latest: true
+          package-manager-cache: false
+      - id: squash
+        run: node "$RUNTIME" .github/dependabot-policy.json merge
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  warm:
+    needs: merge
+    if: needs.merge.outputs.merged == 'true' && startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/')
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Request the trusted npm producer after a token-authored squash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          timeout 30s gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/dependency-cache.yml/dispatches" -f ref=main

@@ -22,8 +22,8 @@ it('removes only API-confirmed closed PR caches without an associated active run
     };
   }
   api.runs = [run({ id: 30, status: 'in_progress', head_branch: 'branch-3' })];
-  const opts = options(api, 'pull_request_target');
-  opts.event = { action: 'closed', pull_request: { number: 1 } };
+  const opts = options(api, 'workflow_run');
+  api.triggering = run({ id: 20, name: 'PR closed', conclusion: 'failure' });
   const incomplete = JSON.stringify([{ total_count: 4, actions_caches: api.caches.slice(0, 1) }]);
   const readInventory = vi.fn(() => incomplete);
   const wait = vi.fn<(milliseconds: number) => void>();
