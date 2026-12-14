@@ -9,8 +9,8 @@ const githubApiOrigin = 'https://api.github.com';
 const dotSegment = /(?:^|\/)\.{1,2}(?:\/|$)/;
 const maxCandidateRuns = 5;
 const lookupLimits = {
-  ci: { checks: 41, requests: 47, duration: 10 * 60_000 },
-  gitleaks: { checks: 5, requests: 9, duration: 90_000 },
+  ci: { checks: 49, requests: 55, duration: 4 * 60_000 },
+  gitleaks: { checks: 13, requests: 17, duration: 60_000 },
 } as const;
 const workflows = { ci: 'CI', gitleaks: 'gitleaks' } as const;
 const activeStatuses = new Set(['queued', 'requested', 'pending', 'in_progress']);
@@ -113,7 +113,7 @@ export async function hasCheckEvidence(
     if (result === 'missing' && check === 0) {
       await wait(2000);
     } else if (result === 'active' && check + 1 < checks) {
-      await wait(Math.min(15_000, remaining));
+      await wait(Math.min(5000, remaining));
     } else {
       return false;
     }

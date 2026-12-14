@@ -33,16 +33,16 @@ it('skips substantive checks only for docs and skips tests only for proven no-im
   const docs = planFor(['docs/guide.md']);
   expect(docs).toMatchObject({ reason: 'docs', tests: [] });
   expect(() =>
-    validateResults(docs, revisions, { plan: 'success', quality: 'skipped' }),
+    validateResults(docs, revisions, { plan: 'success', quality: 'skipped', build: 'skipped' }),
   ).not.toThrow();
 
   const tooling = planFor(['docs/guide.md', 'scripts/check-lighthouse.ts']);
   expect(tooling).toMatchObject({ reason: 'no-impact', tests: [] });
   expect(() =>
-    validateResults(tooling, revisions, { plan: 'success', quality: 'success' }),
+    validateResults(tooling, revisions, { plan: 'success', quality: 'success', build: 'success' }),
   ).not.toThrow();
   expect(() =>
-    validateResults(tooling, revisions, { plan: 'success', quality: 'skipped' }),
+    validateResults(tooling, revisions, { plan: 'success', quality: 'skipped', build: 'skipped' }),
   ).toThrow();
 });
 
@@ -114,18 +114,31 @@ it('includes paths renamed out of docs in an earlier PR commit', () => {
 it('rejects stale or malformed plans and fails closed on missing or failed job results', () => {
   const plan = planFor(['test/e2e/delivery.spec.ts']);
   expect(() =>
-    validateResults(plan, revisions, { plan: 'success', quality: 'success' }),
+    validateResults(plan, revisions, { plan: 'success', quality: 'success', build: 'success' }),
   ).not.toThrow();
   for (const tests of [[], ['unknown'], ['delivery', 'delivery'], null]) {
     expect(() =>
-      validateResults({ ...plan, tests }, revisions, { plan: 'success', quality: 'success' }),
+      validateResults({ ...plan, tests }, revisions, {
+        plan: 'success',
+        quality: 'success',
+        build: 'success',
+      }),
     ).toThrow();
   }
   expect(() =>
-    validateResults({ ...plan, base: head }, revisions, { plan: 'success', quality: 'success' }),
+    validateResults({ ...plan, base: head }, revisions, {
+      plan: 'success',
+      quality: 'success',
+      build: 'success',
+    }),
   ).toThrow();
-  for (const quality of ['skipped', 'failure', 'cancelled', undefined]) {
-    expect(() => validateResults(plan, revisions, { plan: 'success', quality })).toThrow();
+  for (const result of ['skipped', 'failure', 'cancelled', undefined]) {
+    for (const job of ['quality', 'build']) {
+      const results = { plan: 'success', quality: 'success', build: 'success', [job]: result };
+      expect(() => validateResults(plan, revisions, results)).toThrow();
+    }
   }
-  expect(() => validateResults(plan, revisions, { plan: 'failure', quality: 'success' })).toThrow();
+  expect(() =>
+    validateResults(plan, revisions, { plan: 'failure', quality: 'success', build: 'success' }),
+  ).toThrow();
 });

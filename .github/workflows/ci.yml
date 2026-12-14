@@ -58,32 +58,37 @@ jobs:
             github.token || '' }}
 
   quality:
-    name: Quality, build and core tests
+    name: Quality and unit tests
     needs: plan
     if: needs.plan.outputs.quality == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 9
-    env:
+    env: &work-env
       CI_PLAN: ${{ needs.plan.outputs.plan }}
       CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       CHANGE_MERGE_SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.x'
           check-latest: true
           package-manager-cache: false
-      - name: Validate source revision
+      - &validate
+        name: Validate source revision
         run: node .github/scripts/validate-ci.ts
-      - name: Resolve compatible npm cache
+      - &configure
+        name: Resolve compatible npm cache
         id: cache-config
         continue-on-error: true
         run: node .github/scripts/cache.ts configure
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - &restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: cache
         if: steps.cache-config.outcome == 'success'
         continue-on-error: true
@@ -91,26 +96,58 @@ jobs:
           path: ${{ steps.cache-config.outputs.path }}
           key: ${{ steps.cache-config.outputs.key }}
           restore-keys: ${{ steps.cache-config.outputs.prefix }}
-      - name: Record restore evidence
+      - &summary
+        name: Record restore evidence
         continue-on-error: true
         run: node .github/scripts/cache.ts summary
         env:
           CACHE_PRIMARY_KEY: ${{ steps.cache.outputs.cache-primary-key }}
           CACHE_MATCHED_KEY: ${{ steps.cache.outputs.cache-matched-key }}
           CACHE_RESTORE_OUTCOME: ${{ steps.cache.outcome }}
-      - run: npm ci --no-audit
+      - &install
+        run: npm ci --no-audit
       - run: npm run ci:quality
-      - run: npm run build
-      - name: Install the locked Chromium browser
-        if: contains(fromJSON(needs.plan.outputs.plan).tests, 'training-browser')
-        run: npx --no-install playwright install chromium --no-shell
-      - name: Run selected core tests
-        run: node .github/scripts/run-core-tests.ts
+      - run: node .github/scripts/run-core-tests.ts unit
+
+  build:
+    name: Build and browser tests
+    needs: plan
+    if: needs.plan.outputs.quality == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env: *work-env
+    steps:
+      - *checkout
+      - *node
+      - *validate
+      - *configure
+      - *restore
+      - *summary
+      - *install
+      - name: Build and prepare selected browser
+        env:
+          TRAINING: ${{ contains(fromJSON(needs.plan.outputs.plan).tests, 'training-browser') }}
+        run: |
+          if [[ "$TRAINING" != true ]]; then
+            npm run build
+            exit
+          fi
+          npx --no-install playwright install chromium --no-shell &
+          browser=$!
+          trap 'kill "$browser" 2>/dev/null || true' EXIT
+          build_status=0
+          browser_status=0
+          npm run build || build_status=$?
+          wait "$browser" || browser_status=$?
+          trap - EXIT
+          echo "Build exit $build_status, browser install exit $browser_status"
+          (( build_status == 0 && browser_status == 0 ))
+      - run: node .github/scripts/run-core-tests.ts browser
 
   CI:
     name: CI
     if: always()
-    needs: [plan, quality]
+    needs: [plan, quality, build]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
@@ -126,7 +163,7 @@ jobs:
         run: node .github/scripts/validate-ci.ts --results
         env:
           CI_PLAN: ${{ needs.plan.outputs.plan }}
-          CI_RESULTS: '{"plan":"${{ needs.plan.result }}","quality":"${{ needs.quality.result }}"}'
+          CI_RESULTS: '{"plan":"${{ needs.plan.result }}","quality":"${{ needs.quality.result }}","build":"${{ needs.build.result }}"}'
           CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CHANGE_MERGE_SHA: ${{ github.sha }}
