@@ -4,7 +4,7 @@ import {
 } from '../../../.github/scripts/pr-check-evidence.ts';
 import { expect, it, vi } from 'vitest';
 import { ciPlanVersion } from '../../../.github/scripts/plan-ci.ts';
-import { validateResults } from '../../../.github/scripts/validate-ci.ts';
+import { validatePlan } from '../../../.github/scripts/validate-ci.ts';
 
 const revisions = { base: 'a'.repeat(40), head: 'b'.repeat(40), merge: 'c'.repeat(40) };
 const identity = `${revisions.base} ${revisions.head} ${revisions.merge}`;
@@ -82,20 +82,19 @@ function hasCheckEvidence(
 
 it('only accepts a reused CI plan on the first attempt of a text-only PR edit', () => {
   const plan = { version: ciPlanVersion, ...revisions, reason: 'verified-revision', tests: [] };
-  const results = { plan: 'success', quality: 'skipped', build: 'skipped' };
   const changes = { title: { from: 'Original title' } };
   const edited = { action: 'edited', changes };
   const firstAttempt = { GITHUB_EVENT_NAME: 'pull_request', GITHUB_RUN_ATTEMPT: '1' };
   const rerun = { ...firstAttempt, GITHUB_RUN_ATTEMPT: '2' };
   const changedBase = { ...edited, changes: { ...changes, base: { from: 'old' } } };
   expect(() =>
-    validateResults(plan, revisions, results, canReuseCheckEvidence(edited, firstAttempt)),
+    validatePlan(plan, revisions, canReuseCheckEvidence(edited, firstAttempt)),
   ).not.toThrow();
+  expect(() => validatePlan(plan, revisions, canReuseCheckEvidence(edited, rerun))).toThrow(
+    /first attempt/,
+  );
   expect(() =>
-    validateResults(plan, revisions, results, canReuseCheckEvidence(edited, rerun)),
-  ).toThrow(/first attempt/);
-  expect(() =>
-    validateResults(plan, revisions, results, canReuseCheckEvidence(changedBase, firstAttempt)),
+    validatePlan(plan, revisions, canReuseCheckEvidence(changedBase, firstAttempt)),
   ).toThrow(/text-only/);
 });
 

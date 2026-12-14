@@ -35,6 +35,8 @@ jobs:
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
       quality: ${{ steps.plan.outputs.quality }}
+      reason: ${{ steps.plan.outputs.reason }}
+      binding: ${{ steps.plan.outputs.binding }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +47,7 @@ jobs:
           node-version: '26.x'
           check-latest: true
           package-manager-cache: false
-      - id: plan
+      - id: select
         run: node .github/scripts/plan-ci.ts
         env:
           CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -56,6 +58,15 @@ jobs:
             github.run_attempt == 1 &&
             (github.event.changes.title != null || github.event.changes.body != null) &&
             github.token || '' }}
+
+      - id: plan
+        run: node .github/scripts/validate-ci.ts --publish
+        env:
+          CI_PLAN: ${{ steps.select.outputs.plan }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHANGE_MERGE_SHA: ${{ github.sha }}
 
   quality:
     name: Quality and unit tests
@@ -149,27 +160,42 @@ jobs:
     if: always()
     needs: [plan, quality, build]
     runs-on: ubuntu-slim
-    timeout-minutes: 5
+    permissions: {}
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.x'
-          check-latest: true
-          package-manager-cache: false
       - name: Require every selected check
-        run: node .github/scripts/validate-ci.ts --results
+        shell: bash
         env:
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
+          BINDING: ${{ needs.plan.outputs.binding }}
+          MODE: ${{ needs.plan.outputs.reason }}
+          WORK: ${{ needs.plan.outputs.quality }}
           CI_PLAN: ${{ needs.plan.outputs.plan }}
-          CI_RESULTS: '{"plan":"${{ needs.plan.result }}","quality":"${{ needs.quality.result }}","build":"${{ needs.build.result }}"}'
-          CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          CHANGE_MERGE_SHA: ${{ github.sha }}
+          PLAN: ${{ needs.plan.result }}
+          QUALITY: ${{ needs.quality.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          set -euo pipefail
+          [[ "$PLAN" == success && "$PR" =~ ^[1-9][0-9]*$ && -n "$CI_PLAN" ]]
+          for sha in "$BASE" "$HEAD" "$MERGE"; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ && ! "$sha" =~ ^0+$ ]]
+          done
+          [[ "$BINDING" == "$PR:$BASE:$HEAD:$MERGE:$MODE:$WORK:$CI_PLAN" ]]
+          case "$MODE:$WORK" in
+            docs:false) required=skipped ;;
+            verified-revision:false)
+              [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+              required=skipped ;;
+            no-impact:true|affected:true|full:true) required=success ;;
+            *) exit 1 ;;
+          esac
+          [[ "$QUALITY" == "$required" && "$BUILD" == "$required" ]]
       - name: Verified PR revisions ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} ${{ github.sha }}
-        if: fromJSON(needs.plan.outputs.plan).reason != 'verified-revision'
+        if: needs.plan.outputs.reason != 'verified-revision'
         run: echo 'Required checks passed for the checked-out revisions.'
       - name: Reused PR revisions ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} ${{ github.sha }}
-        if: fromJSON(needs.plan.outputs.plan).reason == 'verified-revision'
+        if: needs.plan.outputs.reason == 'verified-revision'
         run: echo 'Required checks already passed for the checked-out revisions.'

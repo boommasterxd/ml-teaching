@@ -37,8 +37,8 @@ the same Markdown predicate as the Vercel build filter.
 | `training-browser` | Consent before any model or camera access, local training and prediction, cleanup on withdrawal and actual back-forward cache restoration |
 | `delivery`         | Strict policy and cache headers on native HTTP responses, including errors and navigation payloads                                        |
 
-Selection and the final result gate use `ubuntu-slim`, as does Gitleaks. Their
-Node.js setup disables the action's automatic package-manager caching with
+Selection and the final result gate use `ubuntu-slim`, as does Gitleaks. The
+planner and scanner disable the action's automatic package-manager caching with
 `package-manager-cache: false`. Two standard runners work in parallel. One runs quality
 checks and selected unit tests, the other builds and runs selected browser tests.
 The docs-only and verified-revision paths skip both jobs.
@@ -54,7 +54,12 @@ group per ref and supersede earlier manual scans on that ref.
 The unconditional final `CI` check requires successful planning and the exact
 result expected from each substantive job. Invalid or stale plans, test failures,
 cancellations and unexpected skips fail.
-The workflow, planner and final validation run from the simulated PR merge checkout.
+Before publishing outputs, the planner checks the simulated merge checkout and
+both parents, validates the complete plan and restricts reuse to eligible edits.
+It binds the serialized plan, mode and work selection to the PR number and all
+three revisions. The final job needs no repository permissions, checkout or Node
+setup. Bash compares that binding with the event and job outputs, rejects reuse
+on reruns and allows a revision marker only after both results match the mode.
 After an edit limited to the title or description, CI and Gitleaks can each reuse
 a successful result from the same repository, pull request and workflow for the
 exact base, head and simulated merge revisions. The required job must contain
