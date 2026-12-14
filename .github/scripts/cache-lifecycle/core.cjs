@@ -41,7 +41,7 @@ function isLifecycleRun(entry) {
   return (
     entry.name === "Cache lifecycle" &&
     entry.path === ".github/workflows/cache-lifecycle.yml" &&
-    ["pull_request_target", "workflow_run"].includes(entry.event)
+    entry.event === "workflow_run"
   );
 }
 
@@ -94,20 +94,13 @@ function context(options, rules, base) {
     producerContext(options, rules, base, head);
     return { head, producer: true };
   }
-  if (options.eventName === "pull_request_target") {
-    if (options.event.action !== "closed") {
-      throw new Error("Cleanup accepts only closed PR events");
-    }
-    identifier(object(options.event.pull_request).number);
-    return { head, producer: false };
-  }
   if (options.eventName !== "workflow_run" || options.event.action !== "completed") {
     throw new Error("Unsupported cleanup event");
   }
   const eventRun = object(options.event.workflow_run);
   const triggering = run(options.api.read(`${base}/actions/runs/${identifier(eventRun.id)}`));
-  if (triggering.status !== "completed") {
-    throw new Error("Triggering run is still active");
+  if (triggering.id !== eventRun.id || triggering.status !== "completed") {
+    throw new Error("Triggering run identity or completion could not be verified");
   }
   return { head, producer: false };
 }
@@ -183,29 +176,15 @@ function planPullRequests(caches, options, base, active) {
   const ids = [...new Set(numbers.filter((number) => number !== undefined))].toSorted(
     (a, b) => a - b,
   );
-  const current =
-    options.eventName === "pull_request_target"
-      ? identifier(object(options.event.pull_request).number)
-      : undefined;
-  const prioritize = current !== undefined && ids.includes(current);
-  const selected = new Set(
-    verificationWindow(
-      prioritize ? ids.filter((id) => id !== current) : ids,
-      prioritize ? pullRequestLimit - 1 : pullRequestLimit,
-      options.runNumber,
-    ),
-  );
-  if (prioritize) {
-    selected.add(current);
-  }
-  const eligible = new Set([...selected].filter(closedWithoutActiveRun(options, base, active)));
+  const selected = verificationWindow(ids, pullRequestLimit, options.runNumber);
+  const eligible = new Set(selected.filter(closedWithoutActiveRun(options, base, active)));
   const candidates = caches.flatMap((cache, index) => {
     const number = numbers[index];
     return number !== undefined && eligible.has(number)
       ? [{ cache, reason: "closed PR without active runs" }]
       : [];
   });
-  return { candidates, unverified: ids.length - selected.size };
+  return { candidates, unverified: ids.length - selected.length };
 }
 
 /** @param {Cache[]} caches @param {Options} options @param {string} head @param {string} base */
