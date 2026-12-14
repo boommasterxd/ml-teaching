@@ -26,8 +26,17 @@ const trainingSources = new Set([
   'src/lib/training-consent-storage.ts',
 ]);
 const unitTest = /\.test\.(?:ts|tsx|mjs)$/;
-export const ciPlanVersion = 4;
-export const unitGroups = ['learning', 'training', 'tooling'] as const;
+const cacheSources = new Set([
+  '.github/cache-policy.json',
+  '.github/scripts/cache-lifecycle/core.cjs',
+  '.github/scripts/cache-lifecycle/github.cjs',
+  '.github/scripts/cache-lifecycle/planner.cjs',
+  '.github/scripts/cache-lifecycle/recovery.cjs',
+  '.github/scripts/cache-lifecycle/types.d.ts',
+  'test/unit/cache/cache-fixtures.ts',
+]);
+export const ciPlanVersion = 5;
+export const unitGroups = ['learning', 'training', 'tooling', 'cache', 'dependabot'] as const;
 export const browserGroups = ['training-browser', 'delivery'] as const;
 export const browserSpecs = {
   'training-browser': 'test/e2e/training.spec.ts',
@@ -51,6 +60,18 @@ interface Work {
 export type CiPlan = CiRevisions & Work & { version: typeof ciPlanVersion };
 
 function affectedGroups(path: string): TestGroup[] | undefined {
+  if (cacheSources.has(path)) {
+    return ['cache'];
+  }
+  if (
+    path === '.github/dependabot-policy.json' ||
+    path === '.github/scripts/dependabot/policy.cjs'
+  ) {
+    return ['dependabot'];
+  }
+  if (path === 'test/e2e/synthetic-model.ts') {
+    return ['training-browser'];
+  }
   if (path === 'scripts/architecture.ts' || path === 'scripts/check-source-boundaries.ts') {
     return ['tooling'];
   }
