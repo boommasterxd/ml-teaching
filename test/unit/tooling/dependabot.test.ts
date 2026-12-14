@@ -1,5 +1,5 @@
+import { type Policy, eligible } from '../../../.github/scripts/dependabot/policy.cjs';
 import { expect, it } from 'vitest';
-import { eligible } from '../../../.github/scripts/dependabot/policy.cjs';
 import policy from '../../../.github/dependabot-policy.json';
 
 const branch = 'dependabot/npm_and_yarn/routine-example';
@@ -13,7 +13,7 @@ function update(name: string, version: string, kind = 'minor') {
   dependency-group: routine`;
 }
 
-function accepts(entries: string[], files = [lock]) {
+function accepts(entries: string[], files = [lock], rules: Policy = policy) {
   const message = `Bump group
 
 ---
@@ -22,10 +22,61 @@ ${entries.join('\n')}
 ...
 
 Signed-off-by: dependabot[bot] <support@github.com>`;
-  return eligible(policy, branch, message, files, () => {
+  return eligible(rules, branch, message, files, () => {
     throw new Error('npm updates must never resolve action tags');
   });
 }
+
+// Include each candidate explicitly so the library allowlist cannot mask a broken exclusion.
+function acceptsCandidate(name: string, rules: Policy = policy) {
+  return accepts([update(name, '1.2.0')], [lock], { ...rules, libraries: [name] });
+}
+
+it('preserves the former exact names and anchored prefixes without widening exclusions', () => {
+  for (const name of [
+    'NEXT',
+    'parse5',
+    'react',
+    'React-DOM',
+    'sharp',
+    'typescript',
+    'TypeScript-cruiser',
+    '@tensorflow',
+    '@tensorflow/tfjs-core',
+    '@TensorFlow-models/knn-classifier',
+    '@types/react',
+    '@types/react-dom',
+    '@types/reactive',
+  ]) {
+    expect(acceptsCandidate(name), name).toBe(false);
+  }
+  for (const name of [
+    'next-auth',
+    'parse50',
+    'react-hook-form',
+    'react-dom-extra',
+    'sharpish',
+    'my-typescript',
+    'tensorflow',
+    '@other/react',
+    '@types/preact',
+  ]) {
+    expect(acceptsCandidate(name), name).toBe(true);
+  }
+});
+
+it('treats scopes and metacharacters literally with optional case-insensitive prefixes', () => {
+  const { excludePrefixes, ...rules } = { ...policy, exclude: ['@UI/', 'pkg.name', '['] };
+  expect(acceptsCandidate('@ui/button', rules)).toBe(false);
+  expect(acceptsCandidate('@ui-kit/button', rules)).toBe(true);
+  expect(acceptsCandidate('PKG.NAME', rules)).toBe(false);
+  expect(acceptsCandidate('pkgXname', rules)).toBe(true);
+  expect(acceptsCandidate('[', rules)).toBe(false);
+  expect(acceptsCandidate('typescript', rules)).toBe(true);
+  const prefixes = { ...rules, excludePrefixes: [...excludePrefixes, 'Kit.'] };
+  expect(acceptsCandidate('kit.core', prefixes)).toBe(false);
+  expect(acceptsCandidate('kitXcore', prefixes)).toBe(true);
+});
 
 it('requires a permitted stable version for every member regardless of the group label', () => {
   const first = update('motion', '15.1.0');
