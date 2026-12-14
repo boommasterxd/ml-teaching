@@ -114,14 +114,15 @@ function successfulWarmJob(api, base, source, name) {
     return false;
   }
   if (source.conclusion !== "failure") {
-    return true;
+    return warm[0];
   }
   const incomplete = jobs.filter((job) => !completedJobOfAttempt(job, source, "success"));
   return (
     incomplete.length === 1 &&
     jobs.filter((job) => job.name === cleanupJobName).length === 1 &&
     incomplete[0].name === cleanupJobName &&
-    completedJobOfAttempt(incomplete[0], source, "failure")
+    completedJobOfAttempt(incomplete[0], source, "failure") &&
+    warm[0]
   );
 }
 

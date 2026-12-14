@@ -50,6 +50,9 @@ it('removes only API-confirmed closed PR caches without an associated active run
   expect(runLifecycle(opts).deleted.map(({ id }) => id)).toEqual([1]);
   expect(wait.mock.calls).toEqual([[250], [1000]]);
   expect(api.caches.map(({ id }) => id)).toEqual([2, 3, 4]);
+  api.runs = [];
+  expect(runLifecycle(opts).deleted.map(({ id }) => id)).toEqual([3]);
+  expect(api.caches.map(({ id }) => id)).toEqual([2, 4]);
 });
 
 it('rotates only older compatible generations after successful trusted producer proof', () => {
@@ -61,6 +64,11 @@ it('rotates only older compatible generations after successful trusted producer 
   replacement.size_in_bytes = 0;
   expect(runLifecycle(options(api)).deleted).toEqual([]);
   replacement.size_in_bytes = size;
+  replacement.created_at = '2026-01-31T23:58:59Z';
+  expect(runLifecycle(options(api)).deleted).toEqual([]);
+  replacement.created_at = '2026-02-01T00:00:01Z';
+  expect(runLifecycle(options(api)).deleted).toEqual([]);
+  replacement.created_at = '2026-02-01T00:00:00.500Z';
   expect(runLifecycle(options(api)).deleted.map(({ id }) => id)).toEqual([1]);
   expect(api.caches.map(({ id }) => id)).toEqual([2, 3, 4]);
 });
@@ -101,6 +109,10 @@ it('preserves main caches when a consumer starts during PR cache removal', () =>
 
   expect(runLifecycle(options(api))).toMatchObject({ deferred: 1, activeRuns: 1 });
   expect(api.removed).toEqual([3]);
+  api.runs = [];
+  const close = options(api, 'workflow_run');
+  close.replacements = [];
+  expect(runLifecycle(close).deleted.map(({ id }) => id)).toEqual([1]);
 });
 
 it('defers PR caches if the PR reopened or acquired an active run before deletion', () => {
