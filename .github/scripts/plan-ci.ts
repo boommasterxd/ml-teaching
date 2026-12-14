@@ -184,6 +184,10 @@ async function main() {
   if (revisions.merge !== process.env.CHANGE_MERGE_SHA) {
     throw new Error('Checked-out source differs from the CI revision.');
   }
+  const { base, head, merge } = revisions;
+  if (git(['rev-list', '--parents', '-n', '1', 'HEAD']) !== `${merge} ${base} ${head}`) {
+    throw new Error('Unexpected simulated merge parents.');
+  }
   const plan: CiPlan = (await reusableCheck('ci', revisions))
     ? {
         version: ciPlanVersion,
@@ -196,13 +200,7 @@ async function main() {
   if (!output) {
     throw new Error('CI requires GITHUB_OUTPUT.');
   }
-  const outputs = {
-    plan: JSON.stringify(plan),
-    quality: requiresQuality(plan),
-  };
-  for (const [key, value] of Object.entries(outputs)) {
-    appendFileSync(output, `${key}=${value}\n`);
-  }
+  appendFileSync(output, `plan=${JSON.stringify(plan)}\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

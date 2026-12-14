@@ -6,6 +6,7 @@ import {
   testGroups,
 } from './plan-ci.ts';
 import { canReuseCheckEvidence, readEvent } from './pr-check-evidence.ts';
+import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
@@ -52,22 +53,21 @@ function validateSelection({ reason, tests }: Partial<CiPlan>) {
   return tests;
 }
 
-export function validateResults(
+export function planOutputs(
   input: unknown,
   expected: CiRevisions,
-  results: Record<string, unknown>,
-  allowReuse = false,
+  pr: string,
+  allowReuse: boolean,
 ) {
-  const plan = validatePlan(input, expected, allowReuse);
-  if (results.plan !== 'success') {
-    throw new Error('CI planning did not succeed.');
+  if (!/^[1-9][0-9]*$/.test(pr)) {
+    throw new Error('Missing PR identity.');
   }
-  const required = requiresQuality(plan) ? 'success' : 'skipped';
-  for (const job of ['quality', 'build']) {
-    if (results[job] !== required) {
-      throw new Error(`Unexpected ${job} result: ${String(results[job])}`);
-    }
-  }
+  const validated = validatePlan(input, expected, allowReuse);
+  const { base, head, merge, reason } = validated;
+  const plan = JSON.stringify(validated);
+  const quality = requiresQuality(validated);
+  const binding = [pr, base, head, merge, reason, quality, plan].join(':');
+  return { plan, quality, reason, binding };
 }
 
 export function checkoutPlanInput() {
@@ -86,12 +86,20 @@ export function checkoutPlanInput() {
 
 function main() {
   const { plan, expected } = checkoutPlanInput();
-  if (process.argv[2] === '--results') {
-    const results = process.env.CI_RESULTS;
-    if (!results) {
-      throw new Error('The final CI gate requires job results.');
+  if (process.argv[2] === '--publish') {
+    const output = process.env.GITHUB_OUTPUT;
+    if (!output) {
+      throw new Error('Missing workflow output.');
     }
-    validateResults(plan, expected, JSON.parse(results), canReuseCheckEvidence(readEvent()));
+    const outputs = planOutputs(
+      plan,
+      expected,
+      process.env.PR_NUMBER ?? '',
+      canReuseCheckEvidence(readEvent()),
+    );
+    for (const [key, value] of Object.entries(outputs)) {
+      appendFileSync(output, `${key}=${value}\n`);
+    }
   } else {
     validatePlan(plan, expected);
   }

@@ -1,10 +1,10 @@
 import { createPlan, testGroups } from '../../../.github/scripts/plan-ci';
 import { expect, it } from 'vitest';
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
+import { planOutputs, validatePlan } from '../../../.github/scripts/validate-ci';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { validateResults } from '../../../.github/scripts/validate-ci';
 
 const base = '1'.repeat(40);
 const head = '2'.repeat(40);
@@ -32,18 +32,13 @@ function planFor(paths: string[], mergeTree = tree) {
 it('skips substantive checks only for docs and skips tests only for proven no-impact changes', () => {
   const docs = planFor(['docs/guide.md']);
   expect(docs).toMatchObject({ reason: 'docs', tests: [] });
-  expect(() =>
-    validateResults(docs, revisions, { plan: 'success', quality: 'skipped', build: 'skipped' }),
-  ).not.toThrow();
+  expect(() => gate(docs, { QUALITY: 'skipped', BUILD: 'skipped' })).not.toThrow();
+  expect(() => gate(docs)).toThrow();
 
   const tooling = planFor(['docs/guide.md', 'scripts/check-lighthouse.ts']);
   expect(tooling).toMatchObject({ reason: 'no-impact', tests: [] });
-  expect(() =>
-    validateResults(tooling, revisions, { plan: 'success', quality: 'success', build: 'success' }),
-  ).not.toThrow();
-  expect(() =>
-    validateResults(tooling, revisions, { plan: 'success', quality: 'skipped', build: 'skipped' }),
-  ).toThrow();
+  expect(() => gate(tooling)).not.toThrow();
+  expect(() => gate(tooling, { QUALITY: 'skipped', BUILD: 'skipped' })).toThrow();
 });
 
 it('selects each affected group once and falls back when the merge tree or impact is uncertain', () => {
@@ -111,34 +106,60 @@ it('includes paths renamed out of docs in an earlier PR commit', () => {
   });
 });
 
-it('rejects stale or malformed plans and fails closed on missing or failed job results', () => {
+function gate(input: unknown, overrides: Record<string, string> = {}) {
+  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const [script] = workflow
+    .split('      - name: Require every selected check')[1]
+    .split('        run: |')[1]
+    .split('      - name: Verified PR revisions');
+  const outputs = planOutputs(input, revisions, '214', true);
+  execFileSync('bash', ['-c', script], {
+    env: {
+      NODE_ENV: 'test',
+      PR: '214',
+      BASE: base,
+      HEAD: head,
+      MERGE: merge,
+      CI_PLAN: outputs.plan,
+      MODE: outputs.reason,
+      WORK: String(outputs.quality),
+      BINDING: outputs.binding,
+      PLAN: 'success',
+      QUALITY: 'success',
+      BUILD: 'success',
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_RUN_ATTEMPT: '1',
+      ...overrides,
+    },
+  });
+}
+
+it('rejects stale or malformed plans before publishing any results', () => {
   const plan = planFor(['test/e2e/delivery.spec.ts']);
-  expect(() =>
-    validateResults(plan, revisions, { plan: 'success', quality: 'success', build: 'success' }),
-  ).not.toThrow();
   for (const tests of [[], ['unknown'], ['delivery', 'delivery'], null]) {
-    expect(() =>
-      validateResults({ ...plan, tests }, revisions, {
-        plan: 'success',
-        quality: 'success',
-        build: 'success',
-      }),
-    ).toThrow();
+    expect(() => validatePlan({ ...plan, tests }, revisions)).toThrow();
   }
-  expect(() =>
-    validateResults({ ...plan, base: head }, revisions, {
-      plan: 'success',
-      quality: 'success',
-      build: 'success',
-    }),
-  ).toThrow();
-  for (const result of ['skipped', 'failure', 'cancelled', undefined]) {
-    for (const job of ['quality', 'build']) {
-      const results = { plan: 'success', quality: 'success', build: 'success', [job]: result };
-      expect(() => validateResults(plan, revisions, results)).toThrow();
+  expect(() => validatePlan({ ...plan, base: head }, revisions)).toThrow();
+});
+
+it('requires both jobs and the exact validated PR plan in the final workflow step', () => {
+  const plan = planFor(['test/e2e/delivery.spec.ts']);
+  expect(() => gate(plan)).not.toThrow();
+  expect(() => gate(planFor(['package.json']))).not.toThrow();
+  for (const result of ['skipped', 'failure', 'cancelled', '']) {
+    for (const job of ['PLAN', 'QUALITY', 'BUILD']) {
+      expect(() => gate(plan, { [job]: result })).toThrow();
     }
   }
-  expect(() =>
-    validateResults(plan, revisions, { plan: 'failure', quality: 'success', build: 'success' }),
-  ).toThrow();
+  for (const field of ['PR', 'BASE', 'HEAD', 'MERGE', 'CI_PLAN', 'MODE', 'WORK', 'BINDING']) {
+    expect(() => gate(plan, { [field]: tree })).toThrow();
+  }
+});
+
+it('rejects partial reruns of an earlier evidence-only plan', () => {
+  const plan = { ...planFor(['docs/guide.md']), reason: 'verified-revision' };
+  const skipped = { QUALITY: 'skipped', BUILD: 'skipped' };
+  expect(() => gate(plan, skipped)).not.toThrow();
+  expect(() => gate(plan, { ...skipped, GITHUB_RUN_ATTEMPT: '2' })).toThrow();
+  expect(() => gate(plan, { ...skipped, GITHUB_EVENT_NAME: 'push' })).toThrow();
 });
