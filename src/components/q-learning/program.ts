@@ -27,6 +27,15 @@ export function isMove(command: Command) {
   return command.type === 'move' || command.type === 'act';
 }
 
+function savesValues(commands: Instruction[]): boolean {
+  return commands.some(
+    (command) =>
+      command.type === 'save' ||
+      savesValues(command.body ?? []) ||
+      savesValues(command.otherwise ?? []),
+  );
+}
+
 function frame(sequence: Instruction[], remaining = 1): Frame {
   return { sequence, index: 0, remaining };
 }
@@ -37,8 +46,10 @@ export class Program {
   private count = 0;
   private moves = 0;
   private looping: boolean;
+  private readonly autoLearn: boolean;
 
   constructor(commands: Instruction[]) {
+    this.autoLearn = !savesValues(commands);
     this.stack = [frame(commands)];
     this.looping = commands.some(
       (item) => item.type === 'repeat' || item.type === 'until' || item.type === 'times',
@@ -52,11 +63,11 @@ export class Program {
     return this.top.sequence[this.top.index];
   }
 
-  get command(): Command {
+  get command(): Command & { autoLearn: boolean } {
     const command = { ...this.current };
     delete command.body;
     delete command.otherwise;
-    return command;
+    return { ...command, autoLearn: this.autoLearn };
   }
 
   private next(condition?: boolean) {

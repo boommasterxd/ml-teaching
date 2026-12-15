@@ -113,5 +113,5 @@ test('a learner can assemble the update, keep it across attempts and change the 
   await click('Start');
   await expect(editor.getByText('Q-Wert: -0,5 → -1')).toBeVisible({ timeout: 10000 });
   await table.getByRole('button').click();
-  await expect(table.getByText('Alle gelernten Felder')).toHaveCount(0);
+  await expect(table.getByRole('cell')).toHaveText(['0', '0', '0', '0']);
 });

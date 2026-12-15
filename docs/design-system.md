@@ -101,9 +101,15 @@ the display groups arithmetic by move to avoid rapid scrolling. Only status
 transitions are announced automatically. Playback and pause lock editing and
 manual movement. The main action switches between start, pause and resume.
 The board shows position, last direction and reward, step count and total.
-Below `lg`, compact results and links to the board and table follow the controls.
-The table shows four action values for the previous field after a move, with
-all learned rows available on demand. A separate reset clears learned values.
+Below `lg`, compact results follow the controls. The Q-values card appears from task 1
+onward, after the controls on small screens and below the board on desktop.
+A link next to the task switch jumps directly to the card. A field selector and
+the full table cover all non-wall cells, including unvisited zero rows.
+Each programmed move updates the previous field with a learning rate and discount of 0.5
+unless the program contains an explicit save block. In that case the learner's
+calculation owns the update. A new attempt retains the table until explicitly cleared.
+The prepared rightward step uses a separate read-only Blockly workspace and
+table. Its confirmed move drives the board, block highlight and marked cell.
 Below `sm`, public learning CTAs use the shared `mobile-action` full-width rule.
 The learning hub links share available space and wrap at their card's content
 width. Stacked links fill narrow cards. Their 20rem maximum width also applies

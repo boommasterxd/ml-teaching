@@ -1,4 +1,5 @@
-import { type Machine, type StepRequest, executeStep } from '@/lib/q-learning-command';
+import { type Machine, type StepRequest, executeStep, valuesAt } from '@/lib/q-learning-command';
+import { exampleStart, exampleStep } from '@/lib/q-learning-example';
 import { expect, it } from 'vitest';
 import { initialRound } from '@/lib/q-learning-grid';
 
@@ -88,4 +89,42 @@ it('uses the learned best direction without exploration and rejects invalid prob
   expect(selected.learning.chosen).toBe('down');
   expect(executeStep({ ...selected, type: 'act' })?.round.direction).toBe('down');
   expect(executeStep({ ...choice, percent: 101 })).toBeNull();
+});
+
+it('starts every unvisited field at zero without seeding the example', () => {
+  for (let index = 0; index < 25; index++) {
+    expect(valuesAt(request.learning, index)).toEqual({ up: 0, right: 0, down: 0, left: 0 });
+  }
+  expect(request.learning.table).toEqual({});
+});
+
+it('updates only the right action in row one, column two in the prepared step', () => {
+  const { round, learning } = exampleStep();
+  expect(round).toMatchObject({ row: 0, column: 2, direction: 'right', reward: -1 });
+  expect(learning.last).toEqual({ from: 1, direction: 'right', old: 0, best: 6 });
+  expect(learning.update).toEqual({ target: 2, value: 1 });
+  expect(learning.table).toEqual({
+    1: { up: 0, right: 1, down: 0, left: 0 },
+    2: { up: 0, right: 6, down: 0, left: 0 },
+  });
+  expect(exampleStart.learning.table[1]).toBeUndefined();
+});
+
+it('preserves adjacent actions and keeps precision across updates', () => {
+  const row = { up: 0.12345, right: 7, down: 2, left: 3 };
+  const result = executeStep({ ...request, autoLearn: true, learning: { table: { 6: row } } })!;
+  expect(result.learning.table[6]).toEqual({ ...row, up: row.up + 0.5 * (-1 - row.up) });
+  expect(row.up).toBe(0.12345);
+});
+
+it('uses a zero continuation on an automatic goal move even with a nonzero goal row', () => {
+  const result = executeStep({
+    ...request,
+    autoLearn: true,
+    direction: 'down',
+    round: { ...initialRound, row: 0, column: 4 },
+    learning: { table: { 9: { up: 100, right: 0, down: 0, left: 0 } } },
+  })!;
+  expect(result.learning.last?.best).toBe(0);
+  expect(result.learning.table[4].down).toBe(5);
 });
