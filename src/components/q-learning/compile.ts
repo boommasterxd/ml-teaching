@@ -1,3 +1,4 @@
+import * as Blockly from 'blockly/core';
 import {
   type Expression,
   arithmetic,
@@ -39,7 +40,15 @@ function variable(block: Block) {
   return name;
 }
 
-function readValue(block: Block, name: string): Expression {
+export function decimalValue(text: string) {
+  const raw = text.trim().replace(',', '.');
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw) || Math.abs(Number(raw)) > 10000) {
+    throw Error('Gib eine Zahl zwischen −10.000 und 10.000 ein.');
+  }
+  return Number(raw);
+}
+
+export function readValue(block: Block, name: string): Expression {
   const item = block.getInputTargetBlock(name);
   if (!item) {
     throw Error('Füge einen passenden Wert in die freie Stelle ein.');
@@ -49,6 +58,11 @@ function readValue(block: Block, name: string): Expression {
   }
   const type = item.type.slice(6);
   switch (type) {
+    case 'decimal':
+      return { kind: 'number', value: decimalValue(field(item, 'NUM')) };
+    case 'points':
+    case 'next':
+      return { kind: 'source', key: type === 'points' ? 'reward' : 'future' };
     case 'number':
       return { kind: 'number', value: Number(field(item, 'NUM')) };
     case 'goal':
@@ -57,12 +71,13 @@ function readValue(block: Block, name: string): Expression {
       return { kind: 'chance', percent: Number(field(item, 'PERCENT')) };
     case 'variable':
       return { kind: 'variable', name: variable(item) };
+    case 'combine':
     case 'logic':
     case 'compare':
     case 'math':
       return {
         kind: 'binary',
-        op: readOperator(item, type),
+        op: readOperator(item, type === 'combine' ? 'math' : type),
         left: readValue(item, 'LEFT'),
         right: readValue(item, 'RIGHT'),
       };
@@ -145,4 +160,21 @@ export function compile(start: Block) {
   } catch (error) {
     return { commands: null, issue: error instanceof Error ? error.message : 'Prüfe die Blöcke.' };
   }
+}
+
+export function firstSlot(block: Blockly.Block): Blockly.Connection | null {
+  for (const { connection, type } of block.inputList) {
+    if (!connection || type !== Blockly.inputs.inputTypes.VALUE) {
+      continue;
+    }
+    const value = connection.targetBlock();
+    if (!value) {
+      return connection;
+    }
+    const nested = firstSlot(value);
+    if (nested) {
+      return nested;
+    }
+  }
+  return null;
 }

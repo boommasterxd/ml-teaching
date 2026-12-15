@@ -108,8 +108,16 @@ the full table cover all non-wall cells, including unvisited zero rows.
 Each programmed move updates the previous field with a learning rate and discount of 0.5
 unless the program contains an explicit save block. In that case the learner's
 calculation owns the update. A new attempt retains the table until explicitly cleared.
-The prepared rightward step uses a separate read-only Blockly workspace and
-table. Its confirmed move drives the board, block highlight and marked cell.
+Switching tasks stops playback and keeps both workspaces, hints and results in
+memory until the simulation unmounts. Both tasks use the same Blockly editor,
+toolbar, flyout and value settings with independent undo histories. Task 2
+restricts the palette to sensing, arithmetic and learning. Its fixed rightward
+move precedes an editable target. The toolbox fills the first open operand
+or wraps a complete expression with addition or multiplication. A hint replaces
+the draft with a partial expression. The first step moves without writing, the
+second applies the target at a fixed learning rate of 0.5. Restart restores the
+prepared board and table while keeping the draft and the last two distinct
+calculations for the same cell.
 Below `sm`, public learning CTAs use the shared `mobile-action` full-width rule.
 The learning hub links share available space and wrap at their card's content
 width. Stacked links fill narrow cards. Their 20rem maximum width also applies

@@ -131,6 +131,23 @@ function define(piece: (typeof palette)[number]) {
 }
 
 Blockly.common.defineBlocksWithJsonArray([
+  {
+    ...block('adjust', 'learning', 'Q-Wert anpassen auf %1 %2', [
+      { type: 'input_dummy' },
+      input('VALUE', 'Number'),
+    ]),
+    nextStatement: undefined,
+  },
+  block('points', 'sensing', 'Erhaltene Punkte', [], 'Number'),
+  block('next', 'learning', 'Bester Q-Wert am neuen Feld', [], 'Number'),
+  block('decimal', 'math', '%1', [{ type: 'field_input', name: 'NUM', text: '0,5' }], 'Number'),
+  binary(
+    'combine',
+    'math',
+    { plus: arithmetic.plus, multiply: arithmetic.multiply },
+    'Number',
+    'Number',
+  ),
   { type: startType, message0: 'Wenn du startest', nextStatement: statement, colour: '#354569' },
   ...palette
     .filter((piece, index) => palette.findIndex((p) => p.type === piece.type) === index)

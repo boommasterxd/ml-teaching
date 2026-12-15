@@ -51,7 +51,7 @@ export type Learning = {
   chosen?: Direction;
   last?: Transition;
   calculation?: number;
-  update?: { value: number; target?: number };
+  update?: { value: number; target?: number; formula?: string };
   message?: string;
 };
 export type Machine = { round: Round; learning: Learning };
@@ -145,9 +145,11 @@ function save(learning: Learning, last: Transition, value: number, target?: numb
   };
 }
 
-function learn({ round, learning }: Machine): Machine | null {
-  const last = learning.last!;
-  const target = round.reward + discount * last.best;
+export function adjustValue({ round, learning }: Machine, target: number): Machine | null {
+  const { last } = learning;
+  if (!last || !Number.isFinite(target)) {
+    return null;
+  }
   const value = last.old + alpha * (target - last.old);
   return Number.isFinite(value) ? { round, learning: save(learning, last, value, target) } : null;
 }
@@ -279,6 +281,9 @@ export function executeStep(request: StepRequest): StepResult | null {
   const { runId, blockId } = request;
   const result = apply(request);
   const automatic = request.autoLearn && (request.type === 'move' || request.type === 'act');
-  const next = result && automatic ? learn(result) : result;
+  const next =
+    result && automatic && result.learning.last
+      ? adjustValue(result, result.round.reward + discount * result.learning.last.best)
+      : result;
   return next && { runId, blockId, ...next };
 }

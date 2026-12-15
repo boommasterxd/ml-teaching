@@ -14,8 +14,9 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { type Category, categories, categoryKeys, isCategory } from './catalog';
+import { type Category, categories, categoryKeys, exampleCategories, isCategory } from './catalog';
 import { type Editor, type State, locked } from './program-run';
+import { FieldError, FieldSet } from '@/components/ui/field';
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -27,7 +28,6 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import type { Edit } from './editor';
-import { FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -52,11 +52,13 @@ function commitOnEnter(event: KeyboardEvent<HTMLInputElement>) {
 }
 
 function Parameter({
-  parameter: { blockId, field, value, label },
+  parameter: { blockId, field, value, label, decimal },
+  invalid,
   edit,
   disabled,
 }: {
   parameter: Snapshot['fields'][number];
+  invalid: boolean;
   edit: Props['edit'];
   disabled: boolean;
 }) {
@@ -91,8 +93,11 @@ function Parameter({
       {label}
       <Input
         disabled={disabled}
-        type={field === 'NUM' ? 'number' : 'text'}
-        step={field === 'NUM' ? 'any' : undefined}
+        type={field === 'NUM' && !decimal ? 'number' : 'text'}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? 'example-issue' : undefined}
+        inputMode={decimal ? 'decimal' : undefined}
+        step={field === 'NUM' && !decimal ? 'any' : undefined}
         maxLength={20}
         key={value}
         defaultValue={value}
@@ -108,7 +113,12 @@ function Parameters({ snapshot, edit, phase }: Props) {
     <div className="order-last grid w-full gap-3 rounded-xl bg-muted p-3 sm:grid-cols-2">
       {snapshot?.fields.map((parameter) => (
         <div key={parameter.blockId} className="grid gap-1">
-          <Parameter parameter={parameter} edit={edit} disabled={locked(phase)} />
+          <Parameter
+            invalid={snapshot.draft?.problem === parameter.blockId}
+            parameter={parameter}
+            edit={edit}
+            disabled={locked(phase)}
+          />
         </div>
       ))}
     </div>
@@ -134,16 +144,23 @@ function Settings(props: Props) {
         </Button>
       )}
       {!!snapshot?.fields.length && settings && <Parameters {...props} />}
+      {snapshot?.draft?.issue && (
+        <FieldError id="example-issue" className="order-last w-full py-2">
+          {snapshot.draft.issue}
+        </FieldError>
+      )}
     </>
   );
 }
 
 function Categories({
   active,
+  keys,
   change,
   disabled,
 }: {
   active?: Category;
+  keys: Category[];
   change: (value?: Category) => void;
   disabled: boolean;
 }) {
@@ -161,7 +178,7 @@ function Categories({
       aria-label="Blockkategorien"
       className="grid min-w-0 grid-cols-2 content-start gap-1 border-b bg-background/80 p-2 sm:grid-cols-4 lg:grid-cols-1 lg:border-e lg:border-b-0"
     >
-      {categoryKeys.map((key) => {
+      {keys.map((key) => {
         const Icon = icons[key];
         return (
           <Button
@@ -191,6 +208,18 @@ const tools = [
   ['home', 'Zum Startblock', Scan],
 ] as const;
 
+function useActions(edit: Props['edit']) {
+  return useMemo(
+    () =>
+      tools.map(([key, label, Icon]) => ({
+        key,
+        label,
+        Icon,
+        activate: () => edit(key),
+      })),
+    [edit],
+  );
+}
 export default function BlockControls({
   snapshot,
   edit,
@@ -208,16 +237,7 @@ export default function BlockControls({
   const [destination, setDestination] = useState('root');
   const disabled = locked(phase);
   const target = snapshot?.targets.find((t) => t.key === destination) ?? snapshot?.targets[0];
-  const actions = useMemo(
-    () =>
-      tools.map(([key, label, Icon]) => ({
-        key,
-        label,
-        Icon,
-        activate: () => edit(key),
-      })),
-    [edit],
-  );
+  const actions = useActions(edit);
   const remove = useCallback(() => {
     if (target && !target.empty) {
       edit({ remove: target.key });
@@ -265,7 +285,12 @@ export default function BlockControls({
         </Button>
       </div>
       <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
-        <Categories active={active} change={selectCategory} disabled={disabled || !snapshot} />
+        <Categories
+          keys={snapshot?.draft ? exampleCategories : categoryKeys}
+          active={active}
+          change={selectCategory}
+          disabled={disabled || !snapshot}
+        />
         <div className="flex min-w-0 flex-col">
           {snapshot && target && !disabled && snapshot.targets.length > 1 && (
             <div className="flex flex-wrap items-center gap-1 border-b p-2 text-xs">

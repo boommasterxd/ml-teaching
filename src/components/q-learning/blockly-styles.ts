@@ -26,10 +26,16 @@ Css.inject(container, true, media);
 commonSheet.replaceSync(staging.textContent);
 blockRendering.register(renderer, RobotRenderer);
 
+let users = 0;
 export function installStyles() {
   const sheets = [commonSheet, rendererSheet];
-  document.adoptedStyleSheets.push(...sheets);
+  if (++users === 1) {
+    document.adoptedStyleSheets.push(...sheets);
+  }
   return () => {
+    if (--users) {
+      return;
+    }
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
       (sheet) => !sheets.includes(sheet),
     );

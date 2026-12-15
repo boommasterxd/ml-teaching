@@ -1,8 +1,15 @@
 import * as Blockly from 'blockly/core';
 import * as german from 'blockly/msg/de';
-import { type Category, type Piece, categories, palette } from './catalog';
+import { type Category, type Piece, categories, examplePalette, palette } from './catalog';
+import {
+  arrangeExample,
+  insertHint,
+  inspectExample,
+  preparedMove,
+  wrapTarget,
+} from './example-blocks';
+import { compile, firstSlot } from './compile';
 import { installStyles, media, renderer } from './blockly-styles';
-import { compile } from './compile';
 import { maxBlocks } from '@/lib/q-learning-command';
 import { startType } from './blocks';
 
@@ -13,7 +20,7 @@ for (const [key, value] of Object.entries(german)) {
   }
 }
 Blockly.setLocale(messages);
-function createWorkspace(host: HTMLElement, close: () => void) {
+function createWorkspace(host: HTMLElement, example: boolean, close: () => void) {
   const horizontalLayout = host.clientWidth < 450;
   const Drawer: new (options: Blockly.Options) => Blockly.IFlyout = horizontalLayout
     ? Blockly.HorizontalFlyout
@@ -40,7 +47,9 @@ function createWorkspace(host: HTMLElement, close: () => void) {
     collapse: false,
     move: { scrollbars: true, drag: true, wheel: true },
     zoom: {
-      startScale: Math.min(0.84, Math.max(0.6, (host.clientWidth - 32) / 305)),
+      startScale: example
+        ? Math.min(0.84, Math.max(0.5, (host.clientWidth - 24) / 505))
+        : Math.min(0.84, Math.max(0.6, (host.clientWidth - 32) / 305)),
       minScale: 0.5,
       maxScale: 1.25,
       scaleSpeed: 1.15,
@@ -54,6 +63,7 @@ type Insertion = { piece: Piece; target: string };
 export type Edit =
   | Insertion
   | { field: string; blockId: string; value: string }
+  | 'hint'
   | 'undo'
   | 'redo'
   | 'in'
@@ -61,35 +71,18 @@ export type Edit =
   | 'home'
   | { remove: string };
 
-function createStart(workspace: Blockly.WorkspaceSvg) {
+function createStart(workspace: Blockly.WorkspaceSvg, example: boolean) {
   return Blockly.serialization.blocks.append(
     {
       type: startType,
-      x: workspace.horizontalLayout ? 18 : 330,
+      x: workspace.horizontalLayout || example ? 18 : 330,
       y: workspace.horizontalLayout ? 130 : 20,
       movable: false,
       deletable: false,
-      next: { block: { type: 'robot_move', fields: { DIRECTION: 'up' } } },
+      next: { block: example ? preparedMove : { type: 'robot_move', fields: { DIRECTION: 'up' } } },
     },
     workspace,
   );
-}
-
-function firstSlot(block: Blockly.Block): Blockly.Connection | null {
-  for (const { connection, type } of block.inputList) {
-    if (!connection || type !== Blockly.inputs.inputTypes.VALUE) {
-      continue;
-    }
-    const value = connection.targetBlock();
-    if (!value) {
-      return connection;
-    }
-    const nested = firstSlot(value);
-    if (nested) {
-      return nested;
-    }
-  }
-  return null;
 }
 
 const fieldNames: Record<string, string> = {
@@ -99,6 +92,7 @@ const fieldNames: Record<string, string> = {
   rate: 'Lernrate',
   times: 'Wiederholungen',
   number: 'Zahl',
+  decimal: 'Zahl',
   set: 'Variable',
   variable: 'Variable',
 };
@@ -106,7 +100,13 @@ const fieldNames: Record<string, string> = {
 function slots(start: Blockly.Block) {
   const blocks = start.getDescendants(true);
   const targets = [{ key: 'root', label: 'Hauptprogramm', connection: start.nextConnection! }];
-  const fields: { blockId: string; field: string; label: string; value: string }[] = [];
+  const fields: {
+    blockId: string;
+    field: string;
+    decimal: boolean;
+    label: string;
+    value: string;
+  }[] = [];
   let open: Blockly.Connection | null = null;
   for (const [index, block] of blocks.entries()) {
     if (!open && !block.outputConnection) {
@@ -127,6 +127,7 @@ function slots(start: Blockly.Block) {
         fields.push({
           blockId: block.id,
           field,
+          decimal: type === 'decimal',
           label: `${fieldNames[type]} · Block ${index}`,
           value: String(block.getFieldValue(field)),
         });
@@ -151,6 +152,30 @@ function blockState(piece: Piece) {
   };
 }
 
+function extendExample(move: Blockly.Block, piece: Piece, state: ReturnType<typeof blockState>) {
+  const writer = move.getNextBlock();
+  if (writer) {
+    return piece.type === 'combine' ? wrapTarget(writer, state) : undefined;
+  }
+  if (piece.type !== 'adjust' || !move.workspace.remainingCapacity()) {
+    return undefined;
+  }
+  const block = Blockly.serialization.blocks.append(state, move.workspace, { recordUndo: true });
+  move.nextConnection!.connect(block.previousConnection!);
+  return block.id;
+}
+
+function removeLast(root: Blockly.Block, key: string) {
+  const socket = slots(root).targets.find((item) => item.key === key)?.connection;
+  if (socket?.isConnected()) {
+    const last =
+      root.type === 'robot_move'
+        ? socket.targetBlock()!.getDescendants(true).at(-1)!
+        : end(socket).getSourceBlock();
+    last.dispose(false);
+  }
+}
+
 function insert(
   workspace: Blockly.WorkspaceSvg,
   start: Blockly.Block,
@@ -158,6 +183,10 @@ function insert(
 ) {
   const { targets, open } = slots(start);
   const socket = targets.find((item) => item.key === target)?.connection ?? start.nextConnection!;
+  const state = blockState(piece);
+  if (start.type === 'robot_move' && !open) {
+    return extendExample(start, piece, state);
+  }
   const tail = end(socket);
   const { output } = piece;
   const wrap = output && !open;
@@ -167,7 +196,6 @@ function insert(
   if (open && (!output || (open.getCheck() && !open.getCheck()?.includes(output)))) {
     return undefined;
   }
-  const state = blockState(piece);
   const block = Blockly.serialization.blocks.append(
     wrap ? { type: 'robot_read', inputs: { VALUE: { block: state } } } : state,
     workspace,
@@ -181,13 +209,22 @@ function insert(
   return block.id;
 }
 
-function program(workspace: Blockly.WorkspaceSvg) {
-  const start = createStart(workspace);
+function program(workspace: Blockly.WorkspaceSvg, example: boolean) {
+  const start = createStart(workspace, example);
+  const root = example ? start.getNextBlock()! : start;
+  if (example) {
+    root.setEditable(false);
+    // Keep the prepared connection intact while narrowing both ends.
+    root.previousConnection!.setCheck(['prepared', 'robot_move']);
+    start.nextConnection!.setCheck('prepared');
+    root.previousConnection!.setCheck('prepared');
+  }
   workspace.clearUndo();
   function snapshot() {
-    const { open, targets, fields } = slots(start);
+    const { open, targets, fields } = slots(root);
     return {
-      ...compile(start),
+      ...(example ? { commands: null, issue: undefined } : compile(start)),
+      draft: example ? inspectExample(root) : undefined,
       fields,
       count: maxBlocks - workspace.remainingCapacity(),
       pending: open ? (open.getCheck()?.[0] ?? 'Any') : null,
@@ -214,20 +251,20 @@ function program(workspace: Blockly.WorkspaceSvg) {
       workspace.undo(action === 'redo');
       return undefined;
     }
-    if ('field' in action) {
+    if (typeof action === 'object' && 'field' in action) {
       workspace.getBlockById(action.blockId)?.setFieldValue(action.value, action.field);
       return action.blockId;
     }
-    if ('remove' in action) {
-      const socket = slots(start).targets.find((item) => item.key === action.remove)?.connection;
-      if (socket?.isConnected()) {
-        end(socket).getSourceBlock().dispose(false);
-      }
+    if (typeof action === 'object' && 'remove' in action) {
+      removeLast(root, action.remove);
       return undefined;
     }
     Blockly.Events.setGroup(true);
     try {
-      return insert(workspace, start, action);
+      if (action === 'hint') {
+        return insertHint(root);
+      }
+      return insert(workspace, root, action);
     } finally {
       Blockly.Events.setGroup(false);
     }
@@ -246,8 +283,9 @@ function showBlocks(
   category: Category,
   addPiece: (piece: Piece) => void,
   signal: AbortSignal,
+  available: Piece[],
 ) {
-  const pieces = palette.filter((piece) => piece.category === category);
+  const pieces = available.filter((piece) => piece.category === category);
   drawer.show(pieces.map((piece) => ({ kind: 'block', gap: 12, ...blockState(piece) })));
   drawer.scrollToStart();
   const canvas = drawer.getWorkspace().getCanvas();
@@ -268,7 +306,10 @@ function showBlocks(
     }
     const label = () => {
       option.removeAttribute('aria-owns');
-      option.setAttribute('aria-label', block.toString());
+      option.setAttribute(
+        'aria-label',
+        available === examplePalette ? pieces[index].label : block.toString(),
+      );
     };
     label();
     option.tabIndex = 0;
@@ -309,17 +350,59 @@ function showBlocks(
   }
 }
 
-export function mountEditor(host: HTMLElement, changed: () => void, close: () => void) {
+function watchChanges(
+  editor: Blockly.WorkspaceSvg,
+  snapshot: ReturnType<typeof program>['snapshot'],
+  changed: () => void,
+) {
+  let previous = JSON.stringify(snapshot());
+  function sync() {
+    const next = JSON.stringify(snapshot());
+    if (previous === next) {
+      return;
+    }
+    previous = next;
+    changed();
+  }
+  editor.addChangeListener((event) => {
+    if (!event.isUiEvent) {
+      sync();
+    }
+  });
+  return sync;
+}
+function observeSize(host: HTMLElement, workspace: Blockly.WorkspaceSvg, example: boolean) {
+  const observer = new ResizeObserver(() => {
+    if (host.clientWidth) {
+      Blockly.svgResize(workspace);
+      if (example) {
+        arrangeExample(workspace, host.clientWidth);
+      }
+    }
+  });
+  if (example) {
+    workspace.addChangeListener((event) => {
+      if (event instanceof Blockly.Events.BlockCreate) {
+        arrangeExample(workspace, host.clientWidth);
+      }
+    });
+  }
+  observer.observe(host);
+  return observer;
+}
+
+export function mountEditor(
+  host: HTMLElement,
+  changed: () => void,
+  close: () => void,
+  example = false,
+) {
   const removeStyles = installStyles();
   let workspace: Blockly.WorkspaceSvg | undefined;
   let options: AbortController | undefined;
-  const observer = new ResizeObserver(() => {
-    if (workspace) {
-      Blockly.svgResize(workspace);
-    }
-  });
+  let observer: ResizeObserver | undefined;
   function dispose() {
-    observer.disconnect();
+    observer?.disconnect();
     options?.abort();
     workspace?.dispose();
     workspace = undefined;
@@ -327,7 +410,7 @@ export function mountEditor(host: HTMLElement, changed: () => void, close: () =>
     host.replaceChildren();
   }
   try {
-    const editor = createWorkspace(host, () => {
+    const editor = createWorkspace(host, example, () => {
       options?.abort();
       close();
     });
@@ -336,7 +419,7 @@ export function mountEditor(host: HTMLElement, changed: () => void, close: () =>
     drawer.autoClose = true;
     drawer.hide();
     editor.scroll(0, 0);
-    const blocks = program(editor);
+    const blocks = program(editor, example);
     let target = 'root';
     function reveal(id: string) {
       const block = editor.getBlockById(id);
@@ -345,24 +428,10 @@ export function mountEditor(host: HTMLElement, changed: () => void, close: () =>
       }
     }
     const { snapshot } = blocks;
-    let previous = JSON.stringify(snapshot());
-    function sync() {
-      const next = JSON.stringify(snapshot());
-      if (previous === next) {
-        return;
-      }
-      previous = next;
-      changed();
-    }
-    editor.addChangeListener((event) => {
-      if (!event.isUiEvent) {
-        sync();
-      }
-    });
-    observer.observe(host);
+    const sync = watchChanges(editor, snapshot, changed);
+    observer = observeSize(host, editor, example);
 
     return {
-      mountExample,
       get startId() {
         return blocks.startId;
       },
@@ -377,7 +446,13 @@ export function mountEditor(host: HTMLElement, changed: () => void, close: () =>
           return drawer.hide();
         }
         const listeners = new AbortController();
-        showBlocks(drawer, category, (piece) => this.edit({ piece, target }), listeners.signal);
+        showBlocks(
+          drawer,
+          category,
+          (piece) => this.edit({ piece, target }),
+          listeners.signal,
+          example ? examplePalette : palette,
+        );
         options = listeners;
       },
       lock(locked: boolean) {
@@ -407,36 +482,4 @@ export function mountEditor(host: HTMLElement, changed: () => void, close: () =>
     dispose();
     throw error;
   }
-}
-
-// The editable workspace owns the shared styles and stays mounted during the example.
-function mountExample(host: HTMLElement, command: { blockId: string; direction: string }) {
-  const workspace = Blockly.inject(host, {
-    renderer,
-    media,
-    css: false,
-    sounds: false,
-    readOnly: true,
-    move: { scrollbars: false },
-    zoom: { startScale: 0.84 },
-  });
-  Blockly.serialization.blocks.append(
-    {
-      type: 'robot_move',
-      id: command.blockId,
-      fields: { DIRECTION: command.direction },
-      x: 16,
-      y: 16,
-    },
-    workspace,
-  );
-  const observer = new ResizeObserver(() => Blockly.svgResize(workspace));
-  observer.observe(host);
-  return {
-    highlight: (id: string | null) => workspace.highlightBlock(id),
-    dispose() {
-      observer.disconnect();
-      workspace.dispose();
-    },
-  };
 }

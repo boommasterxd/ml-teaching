@@ -90,3 +90,20 @@ export function isCategory(key: unknown): key is Category {
 }
 
 export const categoryKeys = Object.keys(categories).filter(isCategory);
+
+export const examplePalette: Piece[] = [
+  { type: 'points', label: 'Erhaltene Punkte', category: 'sensing', output: 'Number' },
+  { type: 'decimal', label: 'Zahl', category: 'math', output: 'Number' },
+  ...options(
+    'math',
+    'combine',
+    'OP',
+    { plus: arithmetic.plus, multiply: arithmetic.multiply },
+    'Number',
+  ),
+  { type: 'next', label: 'Bester Q-Wert am neuen Feld', category: 'learning', output: 'Number' },
+  { type: 'adjust', label: 'Q-Wert anpassen', category: 'learning' },
+];
+export const exampleCategories = categoryKeys.filter((key) =>
+  examplePalette.some((piece) => piece.category === key),
+);
