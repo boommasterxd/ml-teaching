@@ -42,22 +42,29 @@ and branch, with `VERCEL_GIT_COMMIT_SHA`, which must match the checked-out `HEAD
 It skips a build only when the verified, nonempty diff contains changes exclusively
 within these categories:
 
-- Markdown files anywhere under `docs/`, plus the root `README.md` and `AGENTS.md`.
-- `.ts`, `.tsx` and `.mjs` files under `test/unit/` or `test/e2e/`, plus `test/setup.ts`.
-- CI and tooling paths listed explicitly in the [build filter](../scripts/ignore-build.ts).
-- `package.json` changes confined to script names on the build filter's allowlist.
+- All files under the repository-root `doc/`, `docs/`, `test/` and `tests/` trees,
+  including binary fixtures, additions, moves and deletions. Keep runtime content,
+  generated build inputs and release hooks outside these trees. Production TypeScript
+  uses `tsconfig.build.json` and Tailwind scans sources under `src/`.
+- Root `README.md`, `AGENTS.md` and exact CI and quality tooling paths listed in
+  the [build filter](../scripts/ignore-build.ts), including the PR planning action.
+- Reviewed quality commands in `package.json`, including additions and removals.
+  Both manifests must match the reviewed script commands. New hooks, wrappers or
+  unknown commands invalidate this proof because they can call quality scripts
+  indirectly. Review the command lists when changing the script graph.
 
-A change to `SECURITY.md`, a non-Markdown file under `docs/`, or any other path
-outside the allowlist triggers a build, even in a mixed diff. Changes to runtime,
-build, dependency or engine settings also trigger a build. Missing history,
-divergent ancestry, malformed input, an empty diff or any Git error also build.
+The PR planner retains its own narrower documentation rule and required checks.
+Git reports both sides of moves without rename detection. A move across the
+runtime boundary, an unknown path, filter or deployment configuration change,
+dependency or engine edit, missing history, divergent ancestry, malformed input,
+empty diff or Git error triggers a build.
 Git reads have a five-second timeout and a bounded output buffer. Comparing the
 entire deployment gap preserves runtime changes from skipped intermediate commits.
 
 Keep the native Git checkout metadata available to the Ignore Build Step. Vercel
 already excludes local `.git` metadata from CLI uploads by default.
 
-The command logs one fixed decision code prefixed with `[ignore-build]`.
+The command logs `[ignore-build]`, `SKIP` or `BUILD`, and one fixed reason.
 The codes distinguish missing revisions, checkout or ancestry problems, failed
 diff or manifest checks, and the classification of a valid diff. The diagnostic
 omits revision values, changed paths and Git error output.

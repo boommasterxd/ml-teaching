@@ -1,8 +1,7 @@
 import { type Job, type Run, isJob, isPage, isRun } from './evidence-payload.ts';
-import { appendFileSync, readFileSync } from 'node:fs';
 import type { CiRevisions } from './plan-ci.ts';
 import { setTimeout as delay } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 const sha = /^[a-f0-9]{40}$/;
 const githubApiOrigin = 'https://api.github.com';
@@ -428,17 +427,4 @@ export async function reusableCheck(workflow: Workflow, revisions: CiRevisions) 
     delay,
     reportEvidenceFallback,
   );
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const reused = await reusableCheck('gitleaks', {
-    base: process.env.CHANGE_BASE_SHA ?? '',
-    head: process.env.CHANGE_HEAD_SHA ?? '',
-    merge: process.env.CHANGE_MERGE_SHA ?? '',
-  });
-  const output = process.env.GITHUB_OUTPUT;
-  if (!output) {
-    throw new Error('Required check evidence needs a workflow output.');
-  }
-  appendFileSync(output, `reused=${reused}\n`);
 }

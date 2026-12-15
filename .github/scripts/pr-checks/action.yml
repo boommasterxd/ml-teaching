@@ -1,0 +1,5 @@
+name: Select PR checks
+description: Validate the simulated merge and select CI work or check Gitleaks evidence
+runs:
+  using: node24
+  main: run.mjs

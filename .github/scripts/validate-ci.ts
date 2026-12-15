@@ -1,13 +1,11 @@
 import {
   type CiPlan,
   type CiRevisions,
+  checkoutRevisions,
   ciPlanVersion,
   requiresQuality,
   testGroups,
 } from './plan-ci.ts';
-import { canReuseCheckEvidence, readEvent } from './pr-check-evidence.ts';
-import { appendFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const revision = /^[a-f0-9]{40}$/;
@@ -72,39 +70,10 @@ export function planOutputs(
 
 export function checkoutPlanInput() {
   const plan: unknown = JSON.parse(process.env.CI_PLAN ?? 'null');
-  const expected = {
-    base: process.env.CHANGE_BASE_SHA ?? '',
-    head: process.env.CHANGE_HEAD_SHA ?? '',
-    merge: process.env.CHANGE_MERGE_SHA ?? '',
-  };
-  const checkedOut = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  if (checkedOut !== expected.merge) {
-    throw new Error('Checked-out source differs from the CI revision.');
-  }
-  return { plan, expected };
-}
-
-function main() {
-  const { plan, expected } = checkoutPlanInput();
-  if (process.argv[2] === '--publish') {
-    const output = process.env.GITHUB_OUTPUT;
-    if (!output) {
-      throw new Error('Missing workflow output.');
-    }
-    const outputs = planOutputs(
-      plan,
-      expected,
-      process.env.PR_NUMBER ?? '',
-      canReuseCheckEvidence(readEvent()),
-    );
-    for (const [key, value] of Object.entries(outputs)) {
-      appendFileSync(output, `${key}=${value}\n`);
-    }
-  } else {
-    validatePlan(plan, expected);
-  }
+  return { plan, expected: checkoutRevisions() };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+  const { plan, expected } = checkoutPlanInput();
+  validatePlan(plan, expected);
 }

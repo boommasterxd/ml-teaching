@@ -12,12 +12,12 @@ both rename endpoints and deletions. It narrows the selection only when the head
 up to date and the simulated merge tree matches it. The plan records the base, head
 and merge revisions. Consumers require the current checkout and event revisions.
 
-| Complete changed scope                                                                                           | Selected work                                             |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Regular Markdown files under root `docs/` only                                                                   | Successful final gate on Slim                             |
-| Local Lighthouse scripts or the Dependabot schedule, optionally with docs                                        | Quality, production audit and build                       |
-| Known learning, training or architecture modules, or core test files                                             | Quality, production audit, build and affected core groups |
-| Shared inputs, fixtures, test deletions, configuration, dependencies, empty diffs or uncertain history or impact | Quality, production audit, build and all core groups      |
+| Complete changed scope                                                                                               | Selected work                                             |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Regular Markdown files under root `docs/` only                                                                       | Successful final gate on Slim                             |
+| Local Lighthouse scripts or the Dependabot schedule, optionally with docs                                            | Quality, production audit and build                       |
+| Known learning, training or architecture modules, or core test files                                                 | Quality, production audit, build and affected core groups |
+| Shared inputs, unclassified fixtures or configuration, test deletions, dependencies, empty diffs or uncertain impact | Quality, production audit, build and all core groups      |
 
 The affected groups accumulate across the diff. New and modified unit test files
 select their own group. Changes to `test/e2e/training.spec.ts`,
@@ -26,7 +26,11 @@ group. The explicit source mapping
 in the [planner](../.github/scripts/plan-ci.ts) covers the quiz data and logic
 (`learning`) plus owned image import, model embedding and consent storage modules
 (`training` and `training-browser`). Changes to `scripts/architecture.ts` or
-`scripts/check-source-boundaries.ts` select `tooling`. A shared or unclassified input selects the
+`scripts/check-source-boundaries.ts` select `tooling`. Cache lifecycle modules and their
+private fixture select `cache`, and the Dependabot policy and its evaluator select
+`dependabot`. The synthetic model fixture selects only `training-browser`.
+Workflow edits and automation entrypoints still select the full suite.
+A shared or unclassified input selects the
 full suite. Only the standalone Lighthouse scripts and Dependabot schedule are
 allowlisted for code-bearing changes without test impact. The docs-only path uses
 the same Markdown predicate as the Vercel build filter.
@@ -35,14 +39,18 @@ the same Markdown predicate as the Vercel build filter.
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `learning`           | Quiz feedback, nearest-neighbor voting, Q-learning movement, program limits and worker isolation                                          |
 | `training`           | Bounded local image import, consent expiry and revocation, safe camera, model and tensor disposal                                         |
-| `tooling`            | Revision-bound CI and release decisions, source boundaries, CSP integrity and safe cache retirement                                       |
 | `training-browser`   | Consent before any model or camera access, local training and prediction, cleanup on withdrawal and actual back-forward cache restoration |
 | `q-learning-browser` | Local Blockly interaction and worker execution under CSP, goal completion and learned values across attempts                              |
 | `delivery`           | Strict policy and cache headers on native HTTP responses, including errors and navigation payloads                                        |
+| `tooling`            | Revision-bound CI and release decisions, source boundaries and CSP integrity                                                              |
+| `cache`              | Safe cache retirement and recovery                                                                                                        |
+| `dependabot`         | Eligibility for automated dependency updates                                                                                              |
 
 Selection and the final result gate use `ubuntu-slim`, as does Gitleaks. The
-planner and scanner disable the action's automatic package-manager caching with
-`package-manager-cache: false`. Two standard runners work in parallel. One runs quality
+planner and Gitleaks evidence lookup share a dependency-free local action. Its JavaScript
+entry point loads TypeScript directly with the runner's Node 24 action runtime.
+Neither job installs Node or restores
+packages. Substantive jobs retain the project Node 26 setup. Two standard runners work in parallel. One runs quality
 checks and selected unit tests, the other builds and runs selected browser tests.
 The docs-only and verified-revision paths skip both jobs.
 CI and Gitleaks group code and base-change runs by PR number. GitHub cancels an
@@ -217,7 +225,8 @@ configurations; it may not exceed 5% with a minimum matching token length of 50.
 lint configuration cannot suppress the architecture rules.
 
 Own CI, boundary, quality and Lighthouse scripts are TypeScript, included in the
-strict application typecheck and executed with Node.js 26's native type stripping.
+strict typecheck and executed with native type stripping on Node.js 26 or, for
+the PR action, the bundled Node.js 24 runtime.
 Root configurations also enter lint, size and duplication checks. `.npmrc` enforces
 the approved engine range for npm operations.
 
