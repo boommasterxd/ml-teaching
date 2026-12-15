@@ -362,6 +362,7 @@ export function mountEditor(host: HTMLElement, changed: () => void, close: () =>
     observer.observe(host);
 
     return {
+      mountExample,
       get startId() {
         return blocks.startId;
       },
@@ -406,4 +407,36 @@ export function mountEditor(host: HTMLElement, changed: () => void, close: () =>
     dispose();
     throw error;
   }
+}
+
+// The editable workspace owns the shared styles and stays mounted during the example.
+function mountExample(host: HTMLElement, command: { blockId: string; direction: string }) {
+  const workspace = Blockly.inject(host, {
+    renderer,
+    media,
+    css: false,
+    sounds: false,
+    readOnly: true,
+    move: { scrollbars: false },
+    zoom: { startScale: 0.84 },
+  });
+  Blockly.serialization.blocks.append(
+    {
+      type: 'robot_move',
+      id: command.blockId,
+      fields: { DIRECTION: command.direction },
+      x: 16,
+      y: 16,
+    },
+    workspace,
+  );
+  const observer = new ResizeObserver(() => Blockly.svgResize(workspace));
+  observer.observe(host);
+  return {
+    highlight: (id: string | null) => workspace.highlightBlock(id),
+    dispose() {
+      observer.disconnect();
+      workspace.dispose();
+    },
+  };
 }

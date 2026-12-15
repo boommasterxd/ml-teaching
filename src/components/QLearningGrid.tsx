@@ -138,7 +138,7 @@ export default function QLearningGrid({
   automatic,
 }: {
   round: typeof initialRound;
-  onChange: (round: typeof initialRound) => void;
+  onChange?: (round: typeof initialRound) => void;
   locked: boolean;
   automatic: boolean;
 }) {
@@ -147,12 +147,12 @@ export default function QLearningGrid({
     (event: MouseEvent<HTMLButtonElement>) => {
       const { value } = event.currentTarget;
       if (isDirection(value)) {
-        onChange(move(round, value));
+        onChange?.(move(round, value));
       }
     },
     [onChange, round],
   );
-  const reset = useCallback(() => onChange(initialRound), [onChange]);
+  const reset = useCallback(() => onChange?.(initialRound), [onChange]);
   return (
     <div className="mx-auto grid max-w-sm gap-4">
       <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
@@ -165,28 +165,30 @@ export default function QLearningGrid({
         <Board row={row} column={column} />
         <Legend />
       </figure>
-      <FieldSet
-        aria-label="Roboter bewegen"
-        className="min-w-0 flex-row flex-wrap justify-center gap-2"
-      >
-        {controls.map(([direction, label, Icon]) => (
-          <Button
-            key={direction}
-            value={direction}
-            size="icon-lg"
-            className="size-11"
-            aria-label={label}
-            disabled={locked || outcome === 'goal'}
-            focusableWhenDisabled
-            onClick={moveRobot}
-          >
-            <Icon aria-hidden="true" />
+      {onChange && (
+        <FieldSet
+          aria-label="Roboter bewegen"
+          className="min-w-0 flex-row flex-wrap justify-center gap-2"
+        >
+          {controls.map(([direction, label, Icon]) => (
+            <Button
+              key={direction}
+              value={direction}
+              size="icon-lg"
+              className="size-11"
+              aria-label={label}
+              disabled={locked || outcome === 'goal'}
+              focusableWhenDisabled
+              onClick={moveRobot}
+            >
+              <Icon aria-hidden="true" />
+            </Button>
+          ))}
+          <Button variant="outline" className="h-11" onClick={reset}>
+            Neuer Versuch
           </Button>
-        ))}
-        <Button variant="outline" className="h-11" onClick={reset}>
-          Neuer Versuch
-        </Button>
-      </FieldSet>
+        </FieldSet>
+      )}
     </div>
   );
 }

@@ -4,9 +4,12 @@ import './editor.css';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Blocks, Map as MapIcon, Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
 import { type Editor, createRun, initialState, locked, phases } from './program-run';
+import { ExampleControls, LearningTask } from './LearningTask';
 import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
-import { maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
+import { exampleStart, exampleStep } from '@/lib/q-learning-example';
+import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import BlockControls from './BlockControls';
 import { Button } from '@/components/ui/button';
 import type { Category } from './catalog';
@@ -82,6 +85,7 @@ function useProgram(shouldLoad: boolean) {
   }, []);
   return {
     host,
+    editor,
     status,
     snapshot,
     run,
@@ -189,6 +193,16 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
           {learning.message}
         </p>
       )}
+      {learning.variables && (
+        <dl className="flex flex-wrap gap-3">
+          {Object.entries(learning.variables).map(([name, value]) => (
+            <div key={name} className="flex gap-2">
+              <dt>{name}</dt>
+              <dd className="font-semibold">{displayValue(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="grid justify-items-center lg:hidden">
         <RoundResult round={round} compact />
         <div className="flex flex-wrap justify-center gap-x-4">
@@ -198,15 +212,74 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
           >
             Zum Spielfeld
           </a>
-          <a
-            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-            href="#q-werte"
-          >
-            Zur Q-Tabelle
-          </a>
         </div>
       </div>
     </>
+  );
+}
+
+function useTask(program: Program) {
+  const [learn, setLearn] = useState(false);
+  const [example, setExample] = useState<typeof exampleStart | ReturnType<typeof exampleStep>>();
+  const { run } = program;
+  const toggle = useCallback(() => {
+    run.reset(initialRound);
+    setExample(undefined);
+    setLearn((value) => !value);
+  }, [run]);
+  const switchExample = useCallback(
+    () => setExample((current) => (current ? undefined : exampleStart)),
+    [],
+  );
+  const step = useCallback(() => setExample(exampleStep()), []);
+  const reset = useCallback(() => setExample(exampleStart), []);
+  const desktop = useSyncExternalStore(subscribeToLargeViewport, isLargeViewport, () => false);
+  const machine = example ?? program;
+  const disabled = locked(program.phase);
+  const table = (
+    <LearningTable
+      key={example ? 'example' : 'program'}
+      machine={machine}
+      clear={example ? undefined : program.run.clear}
+      disabled={disabled}
+    />
+  );
+  return { learn, example, toggle, switchExample, step, reset, desktop, machine, disabled, table };
+}
+
+function ProgramCanvas({
+  program,
+  host,
+  hidden,
+  retryLoad,
+}: {
+  program: Program;
+  host: React.RefObject<HTMLDivElement | null>;
+  hidden: boolean;
+  retryLoad: () => void;
+}) {
+  return (
+    <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
+      <BlockControls {...program}>
+        <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden">
+          <div inert={locked(program.phase)} className="robot-editor absolute inset-0" ref={host} />
+          {program.status === 'loading' && (
+            <output className="absolute inset-0 flex items-center justify-center gap-2 text-sm">
+              <Spinner aria-hidden="true" />
+              Blockeditor wird geladen
+            </output>
+          )}
+          {program.status === 'error' && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                Blockeditor konnte nicht geladen werden.
+                <Button onClick={retryLoad}>Erneut versuchen</Button>
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+      </BlockControls>
+    </div>
   );
 }
 
@@ -215,6 +288,7 @@ export default function RobotWorkspace() {
   const near = useInView(area, { margin: '240px 0px', once: true });
   const [intent, setIntent] = useState(false);
   const { host, progress, ...program } = useProgram(near || intent);
+  const task = useTask(program);
   const request = useCallback(() => setIntent(true), []);
   const prepare = near || intent ? undefined : request;
   const { retry } = program;
@@ -224,11 +298,37 @@ export default function RobotWorkspace() {
   }, [retry]);
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,32vw,29rem)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
-      <WallTask progress={progress} />
+      <div className="grid gap-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Button
+            className="min-h-11 justify-self-start"
+            variant="outline"
+            onClick={task.toggle}
+            disabled={task.disabled}
+          >
+            {task.learn ? 'Zurück zu Aufgabe 1' : 'Zu Aufgabe 2'}
+          </Button>
+          <a
+            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+            href="#q-werte"
+          >
+            Zu den Q-Werten
+          </a>
+        </div>
+        {task.learn ? (
+          <LearningTask
+            example={!!task.example}
+            toggle={task.switchExample}
+            disabled={task.disabled || program.status !== 'ready'}
+          />
+        ) : (
+          <WallTask progress={progress} />
+        )}
+      </div>
       <section className="flex min-w-0 flex-col gap-4 wrap-anywhere">
         <Heading className="workspace-heading robot-heading">
           <Blocks aria-hidden="true" />
-          Dein Programm
+          {task.example ? 'Beispielprogramm' : 'Dein Programm'}
         </Heading>
         <FieldSet
           ref={area}
@@ -239,30 +339,22 @@ export default function RobotWorkspace() {
           onPointerDown={prepare}
           className="control-focus min-w-0 flex-1 gap-4"
         >
-          {program.status === 'ready' && <RunControls {...program} />}
-          <BlockControls {...program}>
-            <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden">
-              <div
-                inert={locked(program.phase)}
-                className="robot-editor absolute inset-0"
-                ref={host}
-              />
-              {program.status === 'loading' && (
-                <output className="absolute inset-0 flex items-center justify-center gap-2 text-sm">
-                  <Spinner aria-hidden="true" />
-                  Blockeditor wird geladen
-                </output>
-              )}
-              {program.status === 'error' && (
-                <Alert variant="destructive">
-                  <AlertDescription>
-                    Blockeditor konnte nicht geladen werden.
-                    <Button onClick={retryLoad}>Erneut versuchen</Button>
-                  </AlertDescription>
-                </Alert>
-              )}
-            </div>
-          </BlockControls>
+          {task.example && program.editor.current && (
+            <ExampleControls
+              editor={program.editor.current}
+              example={task.example}
+              step={task.step}
+              reset={task.reset}
+            />
+          )}
+          {!task.example && program.status === 'ready' && <RunControls {...program} />}
+          {!task.desktop && task.table}
+          <ProgramCanvas
+            program={program}
+            host={host}
+            hidden={!!task.example}
+            retryLoad={retryLoad}
+          />
         </FieldSet>
       </section>
       <div className="grid min-w-0 content-start gap-6 wrap-anywhere lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-8">
@@ -272,17 +364,13 @@ export default function RobotWorkspace() {
             Spielfeld
           </Heading>
           <QLearningGrid
-            round={program.round}
-            onChange={program.run.reset}
+            round={task.machine.round}
+            onChange={task.example ? undefined : program.run.reset}
             locked={locked(program.phase)}
             automatic={program.phase === 'running'}
           />
         </section>
-        <LearningTable
-          machine={program}
-          clear={program.run.clear}
-          disabled={locked(program.phase)}
-        />
+        {task.desktop && task.table}
       </div>
     </div>
   );

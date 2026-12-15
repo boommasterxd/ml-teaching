@@ -87,10 +87,20 @@ it('isolates a fresh attempt from pending replies and the previous deadline', ()
   run.reset(initialRound);
   run.execute('step');
   reply();
-  expect(state()).toEqual({ ...initialState, phase: 'stepping' });
+  expect(state()).toEqual({
+    ...initialState,
+    phase: 'stepping',
+    learning: {
+      table: {
+        1: { up: -1, right: 0, down: 0, left: 0 },
+        6: { up: -0.5, right: 0, down: 0, left: 0 },
+      },
+    },
+  });
   vi.advanceTimersByTime(4000);
   reply();
   expect(state()).toMatchObject({ phase: 'stepped', round: { steps: 1 } });
+  expect(state().learning.table[6].up).toBe(-0.75);
 });
 
 it('stops at the active time budget while excluding pauses', () => {

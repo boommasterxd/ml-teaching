@@ -51,10 +51,11 @@ export type Learning = {
   chosen?: Direction;
   last?: Transition;
   calculation?: number;
+  update?: { value: number; target?: number };
   message?: string;
 };
 export type Machine = { round: Round; learning: Learning };
-export type StepRequest = Command & Machine & { runId: number };
+export type StepRequest = Command & Machine & { runId: number; autoLearn?: boolean };
 export type StepResult = Machine & { runId: number; blockId: string };
 
 function validPercentage(value: unknown) {
@@ -131,6 +132,26 @@ function walk({ round, learning }: Machine, direction: Direction): Machine {
   };
 }
 
+export const discount = 0.5;
+export const alpha = 0.5;
+
+function save(learning: Learning, last: Transition, value: number, target?: number): Learning {
+  const row = { ...valuesAt(learning, last.from), [last.direction]: value };
+  return {
+    ...learning,
+    table: { ...learning.table, [last.from]: row },
+    update: { value, target },
+    message: `Q-Wert: ${displayValue(last.old)} → ${displayValue(value)}`,
+  };
+}
+
+function learn({ round, learning }: Machine): Machine | null {
+  const last = learning.last!;
+  const target = round.reward + discount * last.best;
+  const value = last.old + alpha * (target - last.old);
+  return Number.isFinite(value) ? { round, learning: save(learning, last, value, target) } : null;
+}
+
 function calculate(request: StepRequest, last: Transition): Learning | null {
   const { learning, round, type } = request;
   if (type === 'best') {
@@ -145,12 +166,7 @@ function calculate(request: StepRequest, last: Transition): Learning | null {
     return null;
   }
   if (type === 'save') {
-    const row = { ...valuesAt(learning, last.from), [last.direction]: value };
-    return {
-      ...learning,
-      table: { ...learning.table, [last.from]: row },
-      message: `Q-Wert: ${displayValue(last.old)} → ${displayValue(value)}`,
-    };
+    return save(learning, last, value);
   }
   const factor = 'percent' in request ? (request.percent ?? 0) : 0;
   const operands = {
@@ -261,6 +277,8 @@ export function executeStep(request: StepRequest): StepResult | null {
     return null;
   }
   const { runId, blockId } = request;
-  const next = apply(request);
+  const result = apply(request);
+  const automatic = request.autoLearn && (request.type === 'move' || request.type === 'act');
+  const next = result && automatic ? learn(result) : result;
   return next && { runId, blockId, ...next };
 }
