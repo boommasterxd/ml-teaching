@@ -42,14 +42,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.x'
-          check-latest: true
-          package-manager-cache: false
-      - id: select
-        run: node .github/scripts/plan-ci.ts
+      - id: plan
+        uses: ./.github/scripts/pr-checks
         env:
+          CHECK_MODE: ci
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CHANGE_MERGE_SHA: ${{ github.sha }}
@@ -58,15 +55,6 @@ jobs:
             github.run_attempt == 1 &&
             (github.event.changes.title != null || github.event.changes.body != null) &&
             github.token || '' }}
-
-      - id: plan
-        run: node .github/scripts/validate-ci.ts --publish
-        env:
-          CI_PLAN: ${{ steps.select.outputs.plan }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          CHANGE_MERGE_SHA: ${{ github.sha }}
 
   quality:
     name: Quality and unit tests

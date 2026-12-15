@@ -57,10 +57,18 @@ it('selects each affected group once and falls back when the merge tree or impac
     reason: 'affected',
     tests: ['q-learning-browser'],
   });
+  const policy = planFor([
+    '.github/scripts/cache-lifecycle/recovery.cjs',
+    'test/unit/cache/cache-fixtures.ts',
+    '.github/dependabot-policy.json',
+  ]);
+  expect(policy.tests).toEqual(['cache', 'dependabot']);
+  expect(() => gate(policy, { BUILD: 'skipped' })).toThrow();
+  expect(planFor(['test/e2e/synthetic-model.ts']).tests).toEqual(['training-browser']);
 
   for (const plan of [
     planFor(paths, base),
-    planFor([...paths, 'test/e2e/synthetic-model.ts']),
+    planFor([...paths, 'test/e2e/unknown-fixture.ts']),
     planFor(['package-lock.json']),
     planFor([]),
     createPlan(revisions, () => {

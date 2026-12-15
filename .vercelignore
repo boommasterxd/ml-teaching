@@ -22,7 +22,9 @@ lighthouse-report*.json
 # Development-only content; native build and CSP inputs remain included
 .github/
 .agents/
-docs/
-test/
+/doc/
+/docs/
+/test/
+/tests/
 README.md
 AGENTS.md
