@@ -1,5 +1,5 @@
 import { type Machine, type StepRequest, executeStep, valuesAt } from '@/lib/q-learning-command';
-import { exampleStart, exampleStep } from '@/lib/q-learning-example';
+import { exampleStart, exampleStep, writeExample } from '@/lib/q-learning-example';
 import { expect, it } from 'vitest';
 import { initialRound } from '@/lib/q-learning-grid';
 
@@ -99,10 +99,27 @@ it('starts every unvisited field at zero without seeding the example', () => {
 });
 
 it('updates only the right action in row one, column two in the prepared step', () => {
-  const { round, learning } = exampleStep();
+  const moved = exampleStep();
+  expect(moved.learning.table).toEqual(exampleStart.learning.table);
+  expect(moved.learning.update).toBeUndefined();
+  const reward = { kind: 'source', key: 'reward' } as const;
+  const first = writeExample(moved, reward)!;
+  expect(first.learning.update).toMatchObject({ target: -1, value: -0.5 });
+  expect(first.learning.table[1]).toEqual({ up: 0, right: -0.5, down: 0, left: 0 });
+  const { round, learning } = writeExample(exampleStep(), {
+    kind: 'binary',
+    op: 'plus',
+    left: reward,
+    right: {
+      kind: 'binary',
+      op: 'multiply',
+      left: { kind: 'number', value: 0.5 },
+      right: { kind: 'source', key: 'future' },
+    },
+  })!;
   expect(round).toMatchObject({ row: 0, column: 2, direction: 'right', reward: -1 });
   expect(learning.last).toEqual({ from: 1, direction: 'right', old: 0, best: 6 });
-  expect(learning.update).toEqual({ target: 2, value: 1 });
+  expect(learning.update).toEqual({ target: 2, value: 1, formula: '−1 + (0,5 × 6)' });
   expect(learning.table).toEqual({
     1: { up: 0, right: 1, down: 0, left: 0 },
     2: { up: 0, right: 6, down: 0, left: 0 },

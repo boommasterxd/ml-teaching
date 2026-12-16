@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import type { Direction } from '@/lib/q-learning-grid';
 import { TableProperties } from 'lucide-react';
 import { grid } from '@/lib/q-learning-grid';
+import { number } from '@/lib/q-learning-example';
 
 const fields = Array.from(grid.join(''), (tile, index) => ({ tile, index }))
   .filter(({ tile }) => tile !== '#')
@@ -93,10 +94,6 @@ function Values({ learning, index }: { learning: Learning; index?: number }) {
   );
 }
 
-function number(n: number) {
-  return displayValue(n).replace('-', '−');
-}
-
 function Calculation({ learning, round }: Machine) {
   const { last, update } = learning;
   if (!last || !update) {
@@ -118,10 +115,16 @@ function Calculation({ learning, round }: Machine) {
           <ol className="grid gap-2">
             <li>Bester Folgewert: {number(last.best)}</li>
             <li>
-              Zielwert = Punkte + Gewichtung × bester Folgewert
-              <br />
-              {number(round.reward)} + {number(discount)} × {number(last.best)} ={' '}
-              <strong>{number(update.target)}</strong>
+              {update.formula ? (
+                <>Zielwert = {update.formula}</>
+              ) : (
+                <>
+                  Zielwert = Punkte + Gewichtung × bester Folgewert
+                  <br />
+                  {number(round.reward)} + {number(discount)} × {number(last.best)}
+                </>
+              )}{' '}
+              = <strong>{number(update.target)}</strong>
             </li>
             <li>
               Neuer Q-Wert = alter Q-Wert + Lernrate × (Zielwert − alter Q-Wert)

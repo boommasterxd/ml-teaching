@@ -5,9 +5,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Blocks, Map as MapIcon, Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
 import { type Editor, createRun, initialState, locked, phases } from './program-run';
 import { ExampleControls, LearningTask } from './LearningTask';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
 import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
-import { exampleStart, exampleStep } from '@/lib/q-learning-example';
 import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import BlockControls from './BlockControls';
@@ -20,20 +20,20 @@ import LearningTable from './LearningTable';
 import { Spinner } from '@/components/ui/spinner';
 import WallTask from './WallTask';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
+import { exampleStart } from '@/lib/q-learning-example';
 import { initialRound } from '@/lib/q-learning-grid';
 import { programIssue } from './program';
 import { useInView } from 'motion/react';
 
 const prepareEditor = createRetryableLoader(() => import('./editor'));
 
-function useProgram(shouldLoad: boolean) {
+type Run = ReturnType<typeof createRun>;
+function useEditor(shouldLoad: boolean, run?: Run) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [category, setCategory] = useState<Category>();
   const [snapshot, setSnapshot] = useState<ReturnType<Editor['snapshot']>>();
-  const [state, setState] = useState(initialState);
-  const [run] = useState(() => createRun(setState));
 
   useEffect(() => {
     if (!shouldLoad || status !== 'loading') {
@@ -48,12 +48,13 @@ function useProgram(shouldLoad: boolean) {
       editor.current = mountEditor(
         host.current,
         () => {
-          run.edited();
+          run?.edited();
           setSnapshot(editor.current?.snapshot());
         },
         () => setCategory(undefined),
+        !run,
       );
-      run.attach(editor.current);
+      run?.attach(editor.current);
       setSnapshot(editor.current.snapshot());
       setStatus('ready');
     }
@@ -69,7 +70,7 @@ function useProgram(shouldLoad: boolean) {
 
   useEffect(
     () => () => {
-      run.attach(null);
+      run?.attach(null);
       editor.current?.dispose();
       editor.current = null;
     },
@@ -88,8 +89,6 @@ function useProgram(shouldLoad: boolean) {
     editor,
     status,
     snapshot,
-    run,
-    ...state,
     retry,
     edit,
     category,
@@ -98,7 +97,8 @@ function useProgram(shouldLoad: boolean) {
   };
 }
 
-type Program = Omit<ReturnType<typeof useProgram>, 'host' | 'progress'>;
+type Controls = ReturnType<typeof useEditor>;
+type Program = Controls & typeof initialState & { run: Run };
 
 function editorIssue(snapshot: Program['snapshot']) {
   if (snapshot?.pending) {
@@ -160,7 +160,8 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
     <>
       <FieldSet
         aria-label="Laufsteuerung"
-        className="grid min-w-0 grid-cols-2 gap-2 max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-11 [&_button]:px-2 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
+        disabled={!snapshot}
+        className="grid min-w-0 grid-cols-2 disabled:invisible gap-2 max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-11 [&_button]:px-2 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
       >
         <Button className="sm:min-w-28" disabled={busy} focusableWhenDisabled onClick={toggle}>
           {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
@@ -184,7 +185,11 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
           Neuer Versuch
         </Button>
       </FieldSet>
-      <RunStatus snapshot={snapshot} phase={phase} />
+      {snapshot ? (
+        <RunStatus snapshot={snapshot} phase={phase} />
+      ) : (
+        <div aria-hidden="true" className="h-5" />
+      )}
       {learning.message && (
         <p
           className="rounded-lg bg-muted px-3 py-2 text-sm font-medium tabular-nums"
@@ -218,51 +223,62 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
   );
 }
 
-function useTask(program: Program) {
+function useTask(program: typeof initialState & { run: Run }, request: () => void) {
   const [learn, setLearn] = useState(false);
-  const [example, setExample] = useState<typeof exampleStart | ReturnType<typeof exampleStep>>();
-  const { run } = program;
-  const toggle = useCallback(() => {
-    run.reset(initialRound);
-    setExample(undefined);
-    setLearn((value) => !value);
-  }, [run]);
-  const switchExample = useCallback(
-    () => setExample((current) => (current ? undefined : exampleStart)),
-    [],
+  const [example, setExample] = useState(exampleStart);
+  const [answer, choose] = useState('');
+
+  const { run, phase } = program;
+  const toggle = useCallback(
+    (event: React.ChangeEvent<HTMLSelectElement>) => {
+      if (locked(phase) || phase === 'stepped') {
+        run.stop();
+      }
+      request();
+      setLearn(event.target.value === 'loop');
+    },
+    [run, phase, request],
   );
-  const step = useCallback(() => setExample(exampleStep()), []);
-  const reset = useCallback(() => setExample(exampleStart), []);
   const desktop = useSyncExternalStore(subscribeToLargeViewport, isLargeViewport, () => false);
-  const machine = example ?? program;
+  const machine = learn ? example : program;
   const disabled = locked(program.phase);
   const table = (
     <LearningTable
-      key={example ? 'example' : 'program'}
+      key={learn ? 'example' : 'program'}
       machine={machine}
-      clear={example ? undefined : program.run.clear}
+      clear={learn ? undefined : program.run.clear}
       disabled={disabled}
     />
   );
-  return { learn, example, toggle, switchExample, step, reset, desktop, machine, disabled, table };
+  return {
+    learn,
+    example,
+    toggle,
+    answer,
+    choose,
+    setExample,
+    desktop,
+    machine,
+    table,
+  };
 }
 
 function ProgramCanvas({
   program,
-  host,
+  phase = 'ready',
   hidden,
   retryLoad,
 }: {
-  program: Program;
-  host: React.RefObject<HTMLDivElement | null>;
+  program: Controls;
+  phase?: Program['phase'];
   hidden: boolean;
   retryLoad: () => void;
 }) {
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
-      <BlockControls {...program}>
+      <BlockControls {...program} phase={phase}>
         <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden">
-          <div inert={locked(program.phase)} className="robot-editor absolute inset-0" ref={host} />
+          <div inert={locked(phase)} className="robot-editor absolute inset-0" ref={program.host} />
           {program.status === 'loading' && (
             <output className="absolute inset-0 flex items-center justify-center gap-2 text-sm">
               <Spinner aria-hidden="true" />
@@ -283,31 +299,47 @@ function ProgramCanvas({
   );
 }
 
-export default function RobotWorkspace() {
+function useWorkspace() {
   const area = useRef<HTMLFieldSetElement>(null);
-  const near = useInView(area, { margin: '240px 0px', once: true });
+  const near = useInView(area, { amount: 0.15, once: true });
   const [intent, setIntent] = useState(false);
-  const { host, progress, ...program } = useProgram(near || intent);
-  const task = useTask(program);
+  const [state, setState] = useState(initialState);
+  const [run] = useState(() => createRun(setState));
   const request = useCallback(() => setIntent(true), []);
+  const task = useTask({ ...state, run }, request);
+  const wall = useEditor(!task.learn && (near || intent), run);
+  const loop = useEditor(task.learn);
+  const current = task.learn ? loop : wall;
+
   const prepare = near || intent ? undefined : request;
-  const { retry } = program;
+  const { retry } = current;
   const retryLoad = useCallback(() => {
     area.current?.focus({ preventScroll: true });
     retry();
   }, [retry]);
+  return { area, state, run, task, wall, loop, current, prepare, retryLoad };
+}
+
+export default function RobotWorkspace() {
+  const { area, state, run, task, wall, loop, current, prepare, retryLoad } = useWorkspace();
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,32vw,29rem)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Button
-            className="min-h-11 justify-self-start"
-            variant="outline"
-            onClick={task.toggle}
-            disabled={task.disabled}
+          <NativeSelect
+            aria-label="Aufgabe auswählen"
+            onFocus={prepare}
+            onPointerDown={prepare}
+            onPointerEnter={prepare}
+            className="w-full sm:max-w-sm"
+            value={task.learn ? 'loop' : 'wall'}
+            onChange={task.toggle}
           >
-            {task.learn ? 'Zurück zu Aufgabe 1' : 'Zu Aufgabe 2'}
-          </Button>
+            <NativeSelectOption value="wall">
+              1 · Den Roboter um die Mauer führen
+            </NativeSelectOption>
+            <NativeSelectOption value="loop">2 · Die Lernschleife bauen</NativeSelectOption>
+          </NativeSelect>
           <a
             className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
             href="#q-werte"
@@ -315,46 +347,48 @@ export default function RobotWorkspace() {
             Zu den Q-Werten
           </a>
         </div>
-        {task.learn ? (
-          <LearningTask
-            example={!!task.example}
-            toggle={task.switchExample}
-            disabled={task.disabled || program.status !== 'ready'}
-          />
-        ) : (
-          <WallTask progress={progress} />
-        )}
+        {task.learn && <LearningTask answer={task.answer} choose={task.choose} />}
+        <div hidden={task.learn}>
+          <WallTask progress={state.progress} />
+        </div>
       </div>
       <section className="flex min-w-0 flex-col gap-4 wrap-anywhere">
         <Heading className="workspace-heading robot-heading">
           <Blocks aria-hidden="true" />
-          {task.example ? 'Beispielprogramm' : 'Dein Programm'}
+          {task.learn ? 'Beispielprogramm' : 'Dein Programm'}
         </Heading>
         <FieldSet
           ref={area}
           aria-label="Blockeditor"
-          tabIndex={program.status === 'loading' ? 0 : -1}
+          tabIndex={current.status === 'loading' ? 0 : -1}
           onFocus={prepare}
           onPointerEnter={prepare}
           onPointerDown={prepare}
           className="control-focus min-w-0 flex-1 gap-4"
         >
-          {task.example && program.editor.current && (
-            <ExampleControls
-              editor={program.editor.current}
-              example={task.example}
-              step={task.step}
-              reset={task.reset}
-            />
+          {loop.snapshot?.draft && loop.editor.current && (
+            <div className={task.learn ? 'grid min-w-0 gap-4' : 'hidden'}>
+              <ExampleControls
+                editor={loop.editor.current}
+                draft={loop.snapshot.draft}
+                edit={loop.edit}
+                machine={task.example}
+                setMachine={task.setExample}
+                answered={!!task.answer}
+              />
+            </div>
           )}
-          {!task.example && program.status === 'ready' && <RunControls {...program} />}
-          {!task.desktop && task.table}
+          {!task.learn && <RunControls {...wall} {...state} run={run} />}
+          {!task.desktop && <div className="lg:hidden">{task.table}</div>}
           <ProgramCanvas
-            program={program}
-            host={host}
-            hidden={!!task.example}
+            program={wall}
+            phase={state.phase}
+            hidden={task.learn}
             retryLoad={retryLoad}
           />
+          {(task.learn || loop.status === 'ready') && (
+            <ProgramCanvas program={loop} hidden={!task.learn} retryLoad={retryLoad} />
+          )}
         </FieldSet>
       </section>
       <div className="grid min-w-0 content-start gap-6 wrap-anywhere lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-8">
@@ -365,9 +399,9 @@ export default function RobotWorkspace() {
           </Heading>
           <QLearningGrid
             round={task.machine.round}
-            onChange={task.example ? undefined : program.run.reset}
-            locked={locked(program.phase)}
-            automatic={program.phase === 'running'}
+            onChange={task.learn ? undefined : run.reset}
+            locked={locked(state.phase)}
+            automatic={state.phase === 'running'}
           />
         </section>
         {task.desktop && task.table}
