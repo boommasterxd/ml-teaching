@@ -6,6 +6,7 @@ import {
   insertHint,
   inspectExample,
   preparedMove,
+  previewTraining,
   wrapTarget,
 } from './example-blocks';
 import { compile, firstSlot } from './compile';
@@ -437,6 +438,8 @@ export function mountEditor(
       },
       snapshot,
       sync,
+      previewTraining: (container: HTMLElement) =>
+        previewTraining(editor, container, createWorkspace, observeSize),
       selectTarget(key: string) {
         target = key;
       },

@@ -1,14 +1,10 @@
-import {
-  type Command,
-  type Machine,
-  type StepRequest,
-  type StepResult,
-  maxRunMs,
-} from '@/lib/q-learning-command';
+import { type Command, type Machine, type StepResult, maxRunMs } from '@/lib/q-learning-command';
 import { Program, isMove, programIssue } from './program';
 import { type Round, initialRound } from '@/lib/q-learning-grid';
 import type { mountEditor } from './editor';
+import { openWorker } from './run-worker';
 
+const openStepWorker = openWorker<Command & Machine, StepResult>;
 export type Editor = ReturnType<typeof mountEditor>;
 export const phases = {
   ready: 'Bereit',
@@ -42,71 +38,6 @@ export function locked(phase: Phase) {
   return phase === 'running' || phase === 'paused' || phase === 'stepping';
 }
 
-function openWorker(
-  runId: number,
-  budget: number,
-  receive: (result: StepResult) => void,
-  fail: (phase: 'limit' | 'error') => void,
-) {
-  const deadline = performance.now() + budget;
-  const listeners = new AbortController();
-  const { signal } = listeners;
-  const worker = new Worker(new URL('./step.worker.ts', import.meta.url));
-  let timer: number | undefined;
-  const remaining = () => deadline - performance.now();
-  function dispose() {
-    listeners.abort();
-    window.clearTimeout(timer);
-    worker.terminate();
-    return remaining();
-  }
-  function post(step: Command & Machine) {
-    if (signal.aborted) {
-      return;
-    }
-    const time = remaining();
-    if (time <= 0) {
-      return fail('limit');
-    }
-    timer = window.setTimeout(() => fail(time <= 10000 ? 'limit' : 'error'), Math.min(time, 10000));
-    const request: StepRequest = { ...step, runId };
-    try {
-      worker.postMessage(request);
-    } catch {
-      fail('error');
-    }
-  }
-  function onMessage({ data }: MessageEvent<StepResult | null>) {
-    if (data && data.runId !== runId) {
-      return;
-    }
-    window.clearTimeout(timer);
-    if (remaining() <= 0) {
-      return fail('limit');
-    }
-    if (!data) {
-      return fail('error');
-    }
-    receive(data);
-  }
-  const onError = () => fail('error');
-  try {
-    worker.addEventListener('message', onMessage, { signal });
-    worker.addEventListener('error', onError, { signal });
-    worker.addEventListener('messageerror', onError, { signal });
-  } catch (error) {
-    dispose();
-    throw error;
-  }
-  return {
-    dispose,
-    post,
-    schedule(step: Command & Machine, delay: number) {
-      timer = window.setTimeout(() => post(step), Math.min(delay, remaining()));
-    },
-  };
-}
-
 function matches(program: Program, machine: Machine, result: StepResult) {
   return (
     result.blockId === program.current.blockId &&
@@ -128,7 +59,7 @@ export function createRun(update: (state: State) => void) {
   let fromStart = true;
   let remaining = maxRunMs;
   let runId = 0;
-  let worker: ReturnType<typeof openWorker> | undefined;
+  let worker: ReturnType<typeof openStepWorker> | undefined;
 
   function cancel() {
     if (worker) {
@@ -179,7 +110,7 @@ export function createRun(update: (state: State) => void) {
     if (program.delay) {
       show(phase);
     }
-    worker?.schedule({ ...program.command, ...machine }, program.delay);
+    worker?.schedule(() => ({ ...program.command, ...machine }), program.delay);
   }
 
   function execute(mode: 'start' | 'resume' | 'step') {
@@ -205,7 +136,7 @@ export function createRun(update: (state: State) => void) {
     active = program;
     show(mode === 'step' ? 'stepping' : 'running');
     try {
-      worker = openWorker(++runId, remaining, (result) => receive(program, result), finish);
+      worker = openStepWorker(++runId, remaining, (result) => receive(program, result), finish);
       worker.post({ ...program.command, ...machine });
     } catch {
       finish('error');
