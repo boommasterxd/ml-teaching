@@ -247,7 +247,7 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
       if (locked(phase) || phase === 'stepped') {
         run.stop();
       }
-      if (training.phase === 'running') {
+      if (training.phase === 'running' || training.phase === 'stepping') {
         trainer.pause();
       }
       request();

@@ -19,7 +19,8 @@ export const speeds = [
   { label: 'Sehr schnell', delay: 125, moves: maxBatchMoves },
 ];
 
-type Phase = 'ready' | 'running' | 'paused' | 'stopped' | 'complete' | 'error' | 'limit';
+type Phase =
+  'ready' | 'running' | 'stepping' | 'paused' | 'stopped' | 'complete' | 'error' | 'limit';
 export type TrainingState = Training & {
   phase: Phase;
   rounds: number;
@@ -36,6 +37,10 @@ export const initialTraining: TrainingState = {
   previousGoals: 0,
 };
 
+export function canStartTraining(phase: Phase, rounds: number) {
+  return validRounds(rounds) && (phase === 'ready' || phase === 'paused' || phase === 'complete');
+}
+
 function nextRun(state: TrainingState, rounds: number): TrainingState {
   return {
     ...state,
@@ -45,7 +50,6 @@ function nextRun(state: TrainingState, rounds: number): TrainingState {
     previousGoals: state.previousGoals + state.goals,
     lastRound: undefined,
     rounds,
-    phase: 'running',
   };
 }
 
@@ -72,22 +76,25 @@ export function createTraining(update: (state: TrainingState) => void) {
     dispose();
     show({ ...initialTraining, speed: state.speed, rounds: state.rounds });
   }
-  function start(expression: Expression, rounds = state.rounds) {
-    if (worker || !validRounds(rounds)) {
+  function start(
+    expression: Expression,
+    rounds = state.rounds,
+    mode: 'running' | 'stepping' = 'running',
+  ) {
+    if (worker || !canStartTraining(state.phase, rounds)) {
       return;
     }
-    if (state.phase === 'paused') {
-      show({ ...state, phase: 'running' });
-    } else {
+    if (state.phase !== 'paused') {
       // Allow every move at the slowest pace, including scheduling overhead.
       remaining = maxRunMs + rounds * movesPerRound * (speeds[0].delay + 100);
-      show(nextRun(state, rounds));
+      state = nextRun(state, rounds);
     }
+    show({ ...state, phase: mode });
     const batch = (): Batch => ({
       ...state,
       type: 'train',
       expression,
-      batchMoves: speeds[state.speed].moves,
+      batchMoves: mode === 'stepping' ? 1 : speeds[state.speed].moves,
     });
     function receive({ state: result }: TrainingResult) {
       if (!result?.learning?.table || result.commands <= state.commands) {
@@ -96,6 +103,9 @@ export function createTraining(update: (state: TrainingState) => void) {
       state = { ...state, ...result };
       if (state.completed === state.rounds) {
         return finish('complete');
+      }
+      if (mode === 'stepping') {
+        return finish('paused');
       }
       update(state);
       worker?.schedule(batch, speeds[state.speed].delay);
