@@ -116,3 +116,28 @@ export function arrangeExample(workspace: Blockly.WorkspaceSvg, width: number) {
     Blockly.Events.enable();
   }
 }
+
+export function previewTraining(
+  source: Blockly.WorkspaceSvg,
+  host: HTMLElement,
+  create: (host: HTMLElement, example: boolean, close: () => void) => Blockly.WorkspaceSvg,
+  observe: (host: HTMLElement, workspace: Blockly.WorkspaceSvg, example: boolean) => ResizeObserver,
+) {
+  const writer = source.getBlockById(preparedMove.id)!.getNextBlock()!;
+  const target = Blockly.serialization.blocks.save(writer, { saveIds: false })!;
+  const preview = create(host, true, () => undefined);
+  preview.getFlyout()?.hide();
+  const act = { type: 'robot_act', next: { block: target } };
+  const choice = { type: 'robot_random', next: { block: act } };
+  Blockly.serialization.blocks.append(
+    { type: 'robot_start', x: 18, y: 18, next: { block: choice } },
+    preview,
+  );
+  preview.setIsReadOnly(true);
+  preview.scroll(0, 0);
+  const resize = observe(host, preview, true);
+  return () => {
+    resize.disconnect();
+    preview.dispose();
+  };
+}

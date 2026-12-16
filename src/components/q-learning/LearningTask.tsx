@@ -124,9 +124,18 @@ type Props = {
   edit: (action: Edit) => void;
   machine: Machine;
   setMachine: (machine: Machine) => void;
+  train: () => void;
   answered: boolean;
 };
-export function ExampleControls({ editor, draft, edit, machine, setMachine, answered }: Props) {
+export function ExampleControls({
+  editor,
+  draft,
+  edit,
+  machine,
+  setMachine,
+  answered,
+  train,
+}: Props) {
   const [results, setResults] = useState<Result[]>([]);
   const [failed, fail] = useState<Draft>();
   const moved = !!machine.learning.last;
@@ -187,6 +196,15 @@ export function ExampleControls({ editor, draft, edit, machine, setMachine, answ
       </div>
       <output className="text-sm font-medium">{status(machine, answered)}</output>
       <Results results={results} />
+      <Button
+        variant={written ? 'default' : 'outline'}
+        className="min-h-11 justify-self-start"
+        onClick={train}
+        disabled={!answered || !draft.expression}
+        focusableWhenDisabled
+      >
+        Mit Lernschleife trainieren
+      </Button>
       <div className="lg:hidden">
         <RoundResult round={machine.round} compact />
       </div>

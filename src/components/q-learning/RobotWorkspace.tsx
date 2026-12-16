@@ -7,17 +7,20 @@ import { type Editor, createRun, initialState, locked, phases } from './program-
 import { ExampleControls, LearningTask } from './LearningTask';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
+import { createTraining, initialTraining } from './training-run';
 import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
 import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import BlockControls from './BlockControls';
 import { Button } from '@/components/ui/button';
 import type { Category } from './catalog';
+import type { Draft } from './example-blocks';
 import type { Edit } from './editor';
 import { FieldSet } from '@/components/ui/field';
 import { Heading } from '@/components/ui/typography';
 import LearningTable from './LearningTable';
 import { Spinner } from '@/components/ui/spinner';
+import TrainingControls from './TrainingControls';
 import WallTask from './WallTask';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { exampleStart } from '@/lib/q-learning-example';
@@ -97,6 +100,7 @@ function useEditor(shouldLoad: boolean, run?: Run) {
   };
 }
 
+type TrainingDraft = Draft & { expression: NonNullable<Draft['expression']> };
 type Controls = ReturnType<typeof useEditor>;
 type Program = Controls & typeof initialState & { run: Run };
 
@@ -224,27 +228,41 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
 }
 
 function useTask(program: typeof initialState & { run: Run }, request: () => void) {
+  const [draft, setDraft] = useState<TrainingDraft>();
+  const [training, setTraining] = useState(initialTraining);
+  const [trainer] = useState(() => createTraining(setTraining));
+  useEffect(() => trainer.dispose, [trainer]);
   const [learn, setLearn] = useState(false);
   const [example, setExample] = useState(exampleStart);
   const [answer, choose] = useState('');
 
+  const restart = useCallback(() => {
+    trainer.reset();
+    setDraft(undefined);
+    setExample(exampleStart);
+  }, [trainer]);
   const { run, phase } = program;
   const toggle = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
       if (locked(phase) || phase === 'stepped') {
         run.stop();
       }
+      if (training.phase === 'running') {
+        trainer.pause();
+      }
       request();
       setLearn(event.target.value === 'loop');
     },
-    [run, phase, request],
+    [run, phase, request, training.phase, trainer],
   );
   const desktop = useSyncExternalStore(subscribeToLargeViewport, isLargeViewport, () => false);
-  const machine = learn ? example : program;
+  const lessonKey = draft ? 'training' : 'example';
+  const lesson = draft ? training : example;
+  const machine = learn ? lesson : program;
   const disabled = locked(program.phase);
   const table = (
     <LearningTable
-      key={learn ? 'example' : 'program'}
+      key={learn ? lessonKey : 'program'}
       machine={machine}
       clear={learn ? undefined : program.run.clear}
       disabled={disabled}
@@ -252,6 +270,11 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
   );
   return {
     learn,
+    draft,
+    setDraft,
+    training,
+    trainer,
+    restart,
     example,
     toggle,
     answer,
@@ -320,8 +343,55 @@ function useWorkspace() {
   return { area, state, run, task, wall, loop, current, prepare, retryLoad };
 }
 
+function LessonControls({
+  task,
+  loop,
+  area,
+}: Pick<ReturnType<typeof useWorkspace>, 'task' | 'loop' | 'area'>) {
+  const { setDraft, restart } = task;
+  const returnToExample = useCallback(() => {
+    restart();
+    area.current?.focus();
+  }, [area, restart]);
+  const train = useCallback(() => {
+    const editor = loop.editor.current;
+    editor?.sync();
+    const draft = editor?.snapshot().draft;
+    if (draft?.expression) {
+      setDraft({ ...draft, expression: draft.expression });
+    }
+  }, [loop.editor, setDraft]);
+  return (
+    <>
+      {loop.snapshot?.draft && loop.editor.current && (
+        <div className={task.learn && !task.draft ? 'grid min-w-0 gap-4' : 'hidden'}>
+          <ExampleControls
+            editor={loop.editor.current}
+            draft={loop.snapshot.draft}
+            edit={loop.edit}
+            machine={task.example}
+            setMachine={task.setExample}
+            train={train}
+            answered={!!task.answer}
+          />
+        </div>
+      )}
+      {task.learn && task.draft?.expression && loop.editor.current && (
+        <TrainingControls
+          editor={loop.editor.current}
+          draft={task.draft}
+          state={task.training}
+          run={task.trainer}
+          restart={returnToExample}
+        />
+      )}
+    </>
+  );
+}
+
 export default function RobotWorkspace() {
   const { area, state, run, task, wall, loop, current, prepare, retryLoad } = useWorkspace();
+  const title = task.draft ? 'Training ab 0' : 'Beispiel mit vorbereiteten Werten';
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,32vw,29rem)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
       <div className="grid gap-4">
@@ -347,7 +417,7 @@ export default function RobotWorkspace() {
             Zu den Q-Werten
           </a>
         </div>
-        {task.learn && <LearningTask answer={task.answer} choose={task.choose} />}
+        {task.learn && !task.draft && <LearningTask answer={task.answer} choose={task.choose} />}
         <div hidden={task.learn}>
           <WallTask progress={state.progress} />
         </div>
@@ -355,7 +425,7 @@ export default function RobotWorkspace() {
       <section className="flex min-w-0 flex-col gap-4 wrap-anywhere">
         <Heading className="workspace-heading robot-heading">
           <Blocks aria-hidden="true" />
-          {task.learn ? 'Beispielprogramm' : 'Dein Programm'}
+          {task.learn ? title : 'Dein Programm'}
         </Heading>
         <FieldSet
           ref={area}
@@ -366,18 +436,7 @@ export default function RobotWorkspace() {
           onPointerDown={prepare}
           className="control-focus min-w-0 flex-1 gap-4"
         >
-          {loop.snapshot?.draft && loop.editor.current && (
-            <div className={task.learn ? 'grid min-w-0 gap-4' : 'hidden'}>
-              <ExampleControls
-                editor={loop.editor.current}
-                draft={loop.snapshot.draft}
-                edit={loop.edit}
-                machine={task.example}
-                setMachine={task.setExample}
-                answered={!!task.answer}
-              />
-            </div>
-          )}
+          <LessonControls area={area} task={task} loop={loop} />
           {!task.learn && <RunControls {...wall} {...state} run={run} />}
           {!task.desktop && <div className="lg:hidden">{task.table}</div>}
           <ProgramCanvas
@@ -387,7 +446,11 @@ export default function RobotWorkspace() {
             retryLoad={retryLoad}
           />
           {(task.learn || loop.status === 'ready') && (
-            <ProgramCanvas program={loop} hidden={!task.learn} retryLoad={retryLoad} />
+            <ProgramCanvas
+              program={loop}
+              hidden={!task.learn || !!task.draft}
+              retryLoad={retryLoad}
+            />
           )}
         </FieldSet>
       </section>
@@ -401,7 +464,7 @@ export default function RobotWorkspace() {
             round={task.machine.round}
             onChange={task.learn ? undefined : run.reset}
             locked={locked(state.phase)}
-            automatic={state.phase === 'running'}
+            automatic={state.phase === 'running' || task.training.phase === 'running'}
           />
         </section>
         {task.desktop && task.table}
