@@ -22,7 +22,7 @@ export default function QLearningSimulationPage() {
         </Heading>
         <EntryReveal kind="reading" asChild>
           <Text variant="lead" className="text-pretty text-base">
-            Wähle eine Kategorie und ziehe Blöcke auf die gepunktete Fläche.
+            Führe den Roboter zum Ziel, baue eine Lernschleife und vergleiche Strategien.
           </Text>
         </EntryReveal>
         <AnimatedLink

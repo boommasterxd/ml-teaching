@@ -1,6 +1,7 @@
-import { type Machine, executeStep } from './q-learning-command';
+import { type Machine, cellIndex, executeStep } from './q-learning-command';
+import { type Strategy, trainingDirection } from './q-learning-strategy';
+import { comparisonStart, initialRound } from './q-learning-grid';
 import type { Expression } from './q-learning-expression';
-import { initialRound } from './q-learning-grid';
 import { writeExample } from './q-learning-example';
 
 export const maxRounds = 200;
@@ -13,11 +14,12 @@ export type Training = Machine & {
   goals: number;
   commands: number;
   lastRound?: 'goal' | 'limit';
+  visits?: Record<number, number>;
 };
 export const maxBatchMoves = 97;
 export type Batch = Training & {
   type: 'train';
-  expression: Expression;
+  expression: Expression | Strategy;
   rounds: number;
   batchMoves: number;
 };
@@ -32,26 +34,77 @@ export const emptyTraining: Training = {
   commands: 0,
 };
 
-function trainMove(state: Training, request: TrainingRequest): Training | null {
+function learnMove(state: Training, request: TrainingRequest) {
   const { runId, expression } = request;
+  if (!expression || typeof expression !== 'object') {
+    return null;
+  }
+  if ('exploration' in expression) {
+    const direction = trainingDirection(state, expression, state.commands / commandsPerMove);
+    return executeStep({
+      ...state,
+      runId,
+      type: 'move',
+      direction,
+      blockId: 'act',
+      autoLearn: true,
+    });
+  }
   const choice = executeStep({ ...state, runId, type: 'random', blockId: 'random' });
   const moved = choice && executeStep({ ...choice, type: 'act', blockId: 'act' });
-  const updated = moved && writeExample(moved, expression);
+  return moved && writeExample(moved, expression);
+}
+
+function copyVisits(visits: Training['visits']) {
+  const copy: Record<number, number> = {};
+  if (!visits || typeof visits !== 'object') {
+    return copy;
+  }
+  for (const [key, value] of Object.entries(visits)) {
+    const index = Number(key);
+    if (Number.isInteger(index) && index >= 0 && Number.isSafeInteger(value) && value >= 0) {
+      copy[index] = value;
+    }
+  }
+  return copy;
+}
+
+function recordVisit(
+  visits: Record<number, number>,
+  previous: Training['round'],
+  current: Training['round'],
+) {
+  if (previous.steps === 0) {
+    const start = cellIndex(previous);
+    visits[start] = (visits[start] ?? 0) + 1;
+  }
+  if (current.row !== previous.row || current.column !== previous.column) {
+    const next = cellIndex(current);
+    visits[next] = (visits[next] ?? 0) + 1;
+  }
+}
+
+function trainMove(state: Training, request: TrainingRequest): Training | null {
+  const updated = learnMove(state, request);
   if (!updated) {
     return null;
+  }
+  if (state.visits) {
+    recordVisit(state.visits, state.round, updated.round);
   }
   const commands = state.commands + commandsPerMove;
   const goal = updated.round.outcome === 'goal';
   if (!goal && updated.round.steps < movesPerRound) {
-    return { ...state, ...updated, commands };
+    return { ...state, round: updated.round, learning: updated.learning, commands };
   }
   return {
-    round: initialRound,
+    round: state.round.comparison ? comparisonStart : initialRound,
     learning: { table: updated.learning.table },
     commands,
     completed: state.completed + 1,
     goals: state.goals + Number(goal),
     lastRound: goal ? 'goal' : 'limit',
+    visits: state.visits,
   };
 }
 
@@ -63,27 +116,47 @@ function validBatchSize(moves: number) {
   return Number.isInteger(moves) && moves >= 1 && moves <= maxBatchMoves;
 }
 
+function validRequest(request: TrainingRequest) {
+  const { runId, round, learning, completed, goals, commands, rounds, batchMoves } = request;
+  return (
+    [runId, completed, goals, commands, round?.steps].every(Number.isSafeInteger) &&
+    completed >= 0 &&
+    validRounds(rounds) &&
+    completed < rounds &&
+    validBatchSize(batchMoves) &&
+    goals >= 0 &&
+    goals <= completed &&
+    round.steps >= 0 &&
+    round.steps < movesPerRound &&
+    round.outcome !== 'goal' &&
+    commands >= 0 &&
+    commands % commandsPerMove === 0 &&
+    Boolean(learning?.table)
+  );
+}
+
+function initialVisits(request: TrainingRequest) {
+  const { expression, visits } = request;
+  return expression && typeof expression === 'object' && 'exploration' in expression
+    ? copyVisits(visits)
+    : undefined;
+}
+
 export function trainBatch(request: TrainingRequest): TrainingResult | null {
-  const { runId, round, learning, completed, goals, commands, lastRound, rounds, batchMoves } =
-    request;
-  if (
-    ![runId, completed, goals, commands, round?.steps].every(Number.isSafeInteger) ||
-    completed < 0 ||
-    !validRounds(rounds) ||
-    completed >= rounds ||
-    !validBatchSize(batchMoves) ||
-    goals < 0 ||
-    goals > completed ||
-    round.steps < 0 ||
-    round.steps >= movesPerRound ||
-    round.outcome === 'goal' ||
-    commands < 0 ||
-    commands % commandsPerMove !== 0 ||
-    !learning?.table
-  ) {
+  if (!validRequest(request)) {
     return null;
   }
-  let state: Training = { round, learning, completed, goals, commands, lastRound };
+  const { runId, round, learning, completed, goals, commands, lastRound, rounds, batchMoves } =
+    request;
+  let state: Training = {
+    round,
+    learning,
+    completed,
+    goals,
+    commands,
+    lastRound,
+    visits: initialVisits(request),
+  };
   for (let i = 0; i < batchMoves && state.completed < rounds; i++) {
     if (state.commands + commandsPerMove > commandLimit) {
       return null;
