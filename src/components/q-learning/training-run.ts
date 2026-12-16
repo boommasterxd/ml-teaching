@@ -4,7 +4,6 @@ import {
   type TrainingResult,
   emptyTraining,
   maxBatchMoves,
-  maxRounds,
   movesPerRound,
   validRounds,
 } from '@/lib/q-learning-training';
@@ -31,8 +30,8 @@ export type TrainingState = Training & {
 export const initialTraining: TrainingState = {
   ...emptyTraining,
   phase: 'ready',
-  rounds: maxRounds,
-  speed: 3,
+  rounds: 10,
+  speed: 1,
   previous: 0,
   previousGoals: 0,
 };

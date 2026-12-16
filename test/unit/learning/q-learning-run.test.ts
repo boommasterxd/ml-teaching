@@ -181,6 +181,7 @@ it('keeps learned values when adding rounds and applies pace changes to the next
   const { run, replies, current } = setupTraining();
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
+    run.setSpeed(3);
     run.start(reward, 1);
     replies.shift()!();
     expect(current()).toMatchObject({ phase: 'complete', completed: 1, commands: 150 });
@@ -214,7 +215,7 @@ it('resumes only a confirmed training batch and isolates stale replies after res
   const { run, replies, current } = setupTraining();
   run.start(reward);
   replies.shift()!();
-  vi.advanceTimersByTime(200);
+  vi.advanceTimersToNextTimer();
   run.pause();
   const paused = current();
   replies.shift()!();
@@ -222,7 +223,7 @@ it('resumes only a confirmed training batch and isolates stale replies after res
   run.start(reward);
   replies.shift()!();
   expect(current().commands).toBeGreaterThan(paused.commands);
-  vi.advanceTimersByTime(200);
+  vi.advanceTimersToNextTimer();
   run.reset();
   run.start(reward);
   replies.shift()!();
