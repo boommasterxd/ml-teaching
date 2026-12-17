@@ -1,4 +1,4 @@
-import { type Direction, type Round, grid, move } from './q-learning-grid';
+import { type Direction, type Round, comparisonGrid, grid, move } from './q-learning-grid';
 import { type Expression, evaluate, validName } from './q-learning-expression';
 import { hasOwnKey } from './has-own-key';
 
@@ -95,7 +95,7 @@ export function validCommand(command: Command) {
 }
 
 export function cellIndex(round: Round) {
-  return round.row * grid[0].length + round.column;
+  return round.row * (round.comparison ? comparisonGrid : grid)[0].length + round.column;
 }
 
 export function valuesAt(learning: Learning, index: number): Values {

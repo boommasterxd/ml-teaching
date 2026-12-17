@@ -1,5 +1,16 @@
 export const grid = ['.....', '.S#.G', '..#..', '..#..', '.....'] as const;
 
+export const comparisonGrid = [
+  '......#',
+  '....#.#',
+  '....#.#',
+  '....#.#',
+  '....#.#',
+  '....#.L',
+  'S...#H#',
+] as const;
+export const goalPoints = { L: 20, H: 40 } as const;
+
 const offsets = {
   up: [-1, 0],
   right: [0, 1],
@@ -12,6 +23,7 @@ export type Direction = keyof typeof offsets;
 export const rewards = { free: -1, blocked: -2, goal: 10 } as const;
 
 export type Round = {
+  comparison?: true;
   direction: Direction | null;
   reward: number;
   row: number;
@@ -21,17 +33,38 @@ export type Round = {
   outcome: 'start' | 'free' | 'wall' | 'edge' | 'goal';
 };
 
-const startRow = grid.findIndex((line) => line.includes('S'));
+function startRound(layout: readonly string[]): Round {
+  const startRow = layout.findIndex((line) => line.includes('S'));
 
-export const initialRound: Round = {
-  direction: null,
-  reward: 0,
-  row: startRow,
-  column: grid[startRow].indexOf('S'),
-  steps: 0,
-  points: 0,
-  outcome: 'start',
-};
+  return {
+    direction: null,
+    reward: 0,
+    row: startRow,
+    column: layout[startRow].indexOf('S'),
+    steps: 0,
+    points: 0,
+    outcome: 'start',
+  };
+}
+function tileIndex(layout: readonly string[], target: string) {
+  const row = layout.findIndex((line) => line.includes(target));
+  return row * layout[0].length + layout[row].indexOf(target);
+}
+export const initialRound = startRound(grid);
+export const comparisonStart: Round = { ...startRound(comparisonGrid), comparison: true };
+export const comparisonGoals = {
+  L: tileIndex(comparisonGrid, 'L'),
+  H: tileIndex(comparisonGrid, 'H'),
+} as const;
+
+export function comparisonPosition(index: number) {
+  const columns = comparisonGrid[0].length;
+  return { row: Math.floor(index / columns), column: index % columns };
+}
+
+export function comparisonReward(tile: string | undefined) {
+  return tile === 'L' || tile === 'H' ? goalPoints[tile] : undefined;
+}
 
 function destination(cell: string | undefined) {
   if (cell === undefined) {
@@ -40,7 +73,7 @@ function destination(cell: string | undefined) {
   if (cell === '#') {
     return 'wall';
   }
-  return cell === 'G' ? 'goal' : 'free';
+  return cell === 'G' || comparisonReward(cell) !== undefined ? 'goal' : 'free';
 }
 
 export function move(round: Round, direction: Direction): Round {
@@ -51,11 +84,14 @@ export function move(round: Round, direction: Direction): Round {
   const [dy, dx] = offsets[direction];
   const row = round.row + dy;
   const column = round.column + dx;
-  const outcome = destination(grid[row]?.[column]);
+  const layout = round.comparison ? comparisonGrid : grid;
+  const tile = layout[row]?.[column];
+  const outcome = destination(tile);
   const blocked = outcome === 'edge' || outcome === 'wall';
 
-  const reward = blocked ? rewards.blocked : rewards[outcome];
+  const reward = blocked ? rewards.blocked : (comparisonReward(tile) ?? rewards[outcome]);
   return {
+    ...round,
     direction,
     reward,
     row: blocked ? round.row : row,

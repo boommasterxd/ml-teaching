@@ -125,6 +125,7 @@ type Props = {
   machine: Machine;
   setMachine: (machine: Machine) => void;
   train: () => void;
+  compare: () => void;
   answered: boolean;
 };
 export function ExampleControls({
@@ -135,7 +136,9 @@ export function ExampleControls({
   setMachine,
   answered,
   train,
+  compare,
 }: Props) {
+  const [ready, setReady] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [failed, fail] = useState<Draft>();
   const moved = !!machine.learning.last;
@@ -160,12 +163,15 @@ export function ExampleControls({
       return fail(draft);
     }
     const { update } = result.learning;
+    if (results.length) {
+      setReady(true);
+    }
     setResults((previous) => [
       ...previous.filter((item) => item.formula !== update.formula).slice(-1),
       update,
     ]);
     setMachine(result);
-  }, [moved, written, draft, machine, setMachine]);
+  }, [moved, written, draft, machine, setMachine, results.length]);
   return (
     <>
       <p className="text-sm">
@@ -196,6 +202,11 @@ export function ExampleControls({
       </div>
       <output className="text-sm font-medium">{status(machine, answered)}</output>
       <Results results={results} />
+      {ready && (
+        <Button className="min-h-11 justify-self-start" onClick={compare}>
+          Weiter zu Aufgabe 3
+        </Button>
+      )}
       <Button
         variant={written ? 'default' : 'outline'}
         className="min-h-11 justify-self-start"

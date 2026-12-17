@@ -4,10 +4,11 @@ import {
   type TrainingResult,
   emptyTraining,
   maxBatchMoves,
+  maxRounds,
   movesPerRound,
   validRounds,
 } from '@/lib/q-learning-training';
-import type { Expression } from '@/lib/q-learning-expression';
+import { comparisonStart } from '@/lib/q-learning-grid';
 import { maxRunMs } from '@/lib/q-learning-command';
 import { openWorker } from './run-worker';
 
@@ -17,6 +18,14 @@ export const speeds = [
   { label: 'Schnell', delay: 125, moves: 10 },
   { label: 'Sehr schnell', delay: 125, moves: maxBatchMoves },
 ];
+const compareTimelapse = { delay: 60, moves: maxBatchMoves };
+
+function trainingPace(state: TrainingState, expression: Batch['expression']) {
+  if (!('exploration' in expression)) {
+    return speeds[state.speed];
+  }
+  return state.completed === 0 && state.round.steps < 8 ? speeds[1] : compareTimelapse;
+}
 
 type Phase =
   'ready' | 'running' | 'stepping' | 'paused' | 'stopped' | 'complete' | 'error' | 'limit';
@@ -48,6 +57,7 @@ function nextRun(state: TrainingState, rounds: number): TrainingState {
     previous: state.previous + state.completed,
     previousGoals: state.previousGoals + state.goals,
     lastRound: undefined,
+    visits: undefined,
     rounds,
   };
 }
@@ -76,7 +86,7 @@ export function createTraining(update: (state: TrainingState) => void) {
     show({ ...initialTraining, speed: state.speed, rounds: state.rounds });
   }
   function start(
-    expression: Expression,
+    expression: Batch['expression'],
     rounds = state.rounds,
     mode: 'running' | 'stepping' = 'running',
   ) {
@@ -87,13 +97,17 @@ export function createTraining(update: (state: TrainingState) => void) {
       // Allow every move at the slowest pace, including scheduling overhead.
       remaining = maxRunMs + rounds * movesPerRound * (speeds[0].delay + 100);
       state = nextRun(state, rounds);
+      if ('exploration' in expression) {
+        state.round = comparisonStart;
+      }
     }
     show({ ...state, phase: mode });
+    const pace = () => trainingPace(state, expression);
     const batch = (): Batch => ({
       ...state,
       type: 'train',
       expression,
-      batchMoves: mode === 'stepping' ? 1 : speeds[state.speed].moves,
+      batchMoves: mode === 'stepping' ? 1 : pace().moves,
     });
     function receive({ state: result }: TrainingResult) {
       if (!result?.learning?.table || result.commands <= state.commands) {
@@ -107,7 +121,7 @@ export function createTraining(update: (state: TrainingState) => void) {
         return finish('paused');
       }
       update(state);
-      worker?.schedule(batch, speeds[state.speed].delay);
+      worker?.schedule(batch, pace().delay);
     }
     try {
       worker = openWorker<Batch, TrainingResult>(++runId, remaining, receive, finish);
@@ -117,6 +131,11 @@ export function createTraining(update: (state: TrainingState) => void) {
     }
   }
   return {
+    compare: (exploration: number) => {
+      dispose();
+      state = { ...initialTraining, speed: speeds.length - 1 };
+      start({ exploration }, maxRounds);
+    },
     start,
     reset,
     dispose,

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import BlockControls from './BlockControls';
 import { Button } from '@/components/ui/button';
 import type { Category } from './catalog';
+import ComparisonTask from './ComparisonTask';
 import type { Draft } from './example-blocks';
 import type { Edit } from './editor';
 import { FieldSet } from '@/components/ui/field';
@@ -232,7 +233,15 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
   const [training, setTraining] = useState(initialTraining);
   const [trainer] = useState(() => createTraining(setTraining));
   useEffect(() => trainer.dispose, [trainer]);
-  const [learn, setLearn] = useState(false);
+  const [selected, select] = useState('wall');
+  const learn = selected === 'loop';
+  const comparing = selected === 'compare';
+  const picker = useRef<HTMLSelectElement>(null);
+  const compare = useCallback(() => {
+    select('compare');
+    picker.current?.focus();
+    picker.current?.scrollIntoView({ block: 'center' });
+  }, []);
   const [example, setExample] = useState(exampleStart);
   const [answer, choose] = useState('');
 
@@ -251,7 +260,7 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
         trainer.pause();
       }
       request();
-      setLearn(event.target.value === 'loop');
+      select(event.target.value);
     },
     [run, phase, request, training.phase, trainer],
   );
@@ -270,6 +279,10 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
   );
   return {
     learn,
+    comparing,
+    selected,
+    compare,
+    picker,
     draft,
     setDraft,
     training,
@@ -299,6 +312,9 @@ function ProgramCanvas({
 }) {
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
+      <p className="mb-3 text-sm text-muted-foreground">
+        Wähle eine Kategorie und ziehe Blöcke auf die gepunktete Fläche.
+      </p>
       <BlockControls {...program} phase={phase}>
         <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden">
           <div inert={locked(phase)} className="robot-editor absolute inset-0" ref={program.host} />
@@ -330,7 +346,7 @@ function useWorkspace() {
   const [run] = useState(() => createRun(setState));
   const request = useCallback(() => setIntent(true), []);
   const task = useTask({ ...state, run }, request);
-  const wall = useEditor(!task.learn && (near || intent), run);
+  const wall = useEditor(task.selected === 'wall' && (near || intent), run);
   const loop = useEditor(task.learn);
   const current = task.learn ? loop : wall;
 
@@ -372,6 +388,7 @@ function LessonControls({
             machine={task.example}
             setMachine={task.setExample}
             train={train}
+            compare={task.compare}
             answered={!!task.answer}
           />
         </div>
@@ -402,27 +419,32 @@ export default function RobotWorkspace() {
             onPointerDown={prepare}
             onPointerEnter={prepare}
             className="w-full sm:max-w-sm"
-            value={task.learn ? 'loop' : 'wall'}
+            ref={task.picker}
+            value={task.selected}
             onChange={task.toggle}
           >
             <NativeSelectOption value="wall">
               1 · Den Roboter um die Mauer führen
             </NativeSelectOption>
             <NativeSelectOption value="loop">2 · Die Lernschleife bauen</NativeSelectOption>
+            <NativeSelectOption value="compare">3 · Strategien vergleichen</NativeSelectOption>
           </NativeSelect>
-          <a
-            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-            href="#q-werte"
-          >
-            Zu den Q-Werten
-          </a>
+          {!task.comparing && (
+            <a
+              className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+              href="#q-werte"
+            >
+              Zu den Q-Werten
+            </a>
+          )}
         </div>
         {task.learn && !task.draft && <LearningTask answer={task.answer} choose={task.choose} />}
-        <div hidden={task.learn}>
+        <div hidden={task.selected !== 'wall'}>
           <WallTask progress={state.progress} />
         </div>
       </div>
-      <section className="flex min-w-0 flex-col gap-4 wrap-anywhere">
+      <ComparisonTask active={task.comparing} />
+      <section hidden={task.comparing} className="flex min-w-0 flex-col gap-4 wrap-anywhere">
         <Heading className="workspace-heading robot-heading">
           <Blocks aria-hidden="true" />
           {task.learn ? title : 'Dein Programm'}
@@ -454,7 +476,10 @@ export default function RobotWorkspace() {
           )}
         </FieldSet>
       </section>
-      <div className="grid min-w-0 content-start gap-6 wrap-anywhere lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-8">
+      <div
+        hidden={task.comparing}
+        className="grid min-w-0 content-start gap-6 wrap-anywhere lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-8"
+      >
         <section id="spielfeld" tabIndex={-1} className="control-focus grid scroll-mt-24 gap-4">
           <Heading className="workspace-heading robot-heading">
             <MapIcon aria-hidden="true" />
