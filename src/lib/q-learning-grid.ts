@@ -1,5 +1,10 @@
 export const grid = ['.....', '.S#.G', '..#..', '..#..', '.....'] as const;
 
+// The return trip swaps the endpoints and keeps every walkable cell.
+export const returnGrid = grid.map((line) =>
+  line.replace(/[SG]/g, (tile) => (tile === 'S' ? 'G' : 'S')),
+);
+
 export const comparisonGrid = [
   '......#',
   '....#.#',
@@ -24,6 +29,7 @@ export const rewards = { free: -1, blocked: -2, goal: 10 } as const;
 
 export type Round = {
   comparison?: true;
+  returning?: true;
   direction: Direction | null;
   reward: number;
   row: number;
@@ -51,6 +57,12 @@ function tileIndex(layout: readonly string[], target: string) {
   return row * layout[0].length + layout[row].indexOf(target);
 }
 export const initialRound = startRound(grid);
+const returnStart: Round = { ...startRound(returnGrid), returning: true };
+
+export function wallStart(returning = false) {
+  return returning ? returnStart : initialRound;
+}
+
 export const comparisonStart: Round = { ...startRound(comparisonGrid), comparison: true };
 export const comparisonGoals = {
   L: tileIndex(comparisonGrid, 'L'),
@@ -84,7 +96,8 @@ export function move(round: Round, direction: Direction): Round {
   const [dy, dx] = offsets[direction];
   const row = round.row + dy;
   const column = round.column + dx;
-  const layout = round.comparison ? comparisonGrid : grid;
+  const route = round.returning ? returnGrid : grid;
+  const layout = round.comparison ? comparisonGrid : route;
   const tile = layout[row]?.[column];
   const outcome = destination(tile);
   const blocked = outcome === 'edge' || outcome === 'wall';

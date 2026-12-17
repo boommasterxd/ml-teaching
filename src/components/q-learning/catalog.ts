@@ -89,6 +89,7 @@ export function isCategory(key: unknown): key is Category {
   return hasOwnKey(categories, key);
 }
 
+export const movementPalette = palette.filter((piece) => piece.type === 'move');
 export const categoryKeys = Object.keys(categories).filter(isCategory);
 
 export const examplePalette: Piece[] = [

@@ -75,7 +75,11 @@ A run permits 40 moves, 400 commands and 30 seconds of active time. The
 worker response timeout is 10 seconds or the earlier run deadline.
 
 The fixed start block initially connects to one upward move. The first task
-retains the last two successful program scores from the start position.
+retains the last two successful program scores from the start position per route.
+A successful outbound program unlocks the return trip. Starting it swaps the
+start and treasure and runs the current blocks again. Both routes share one
+editable program and keep separate Q-values. Manual movement cannot complete
+either route. Completing both unlocks a shortcut to the learning loop.
 Learners can choose directions
 directly, combine a condition with random and greedy choices, or use one
 epsilon-greedy selector. Ties among the best actions are sampled uniformly. Moving captures the old state,

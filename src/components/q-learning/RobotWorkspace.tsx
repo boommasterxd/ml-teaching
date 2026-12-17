@@ -24,9 +24,9 @@ import WallTask from './WallTask';
 import WorkspaceHeading from './WorkspaceHeading';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { exampleStart } from '@/lib/q-learning-example';
-import { initialRound } from '@/lib/q-learning-grid';
 import { programIssue } from './program';
 import { useInView } from 'motion/react';
+import { wallStart } from '@/lib/q-learning-grid';
 
 const prepareEditor = createRetryableLoader(() => import('./editor'));
 
@@ -83,8 +83,8 @@ function useEditor(shouldLoad: boolean, run?: Run) {
   const retry = useCallback(() => setStatus('loading'), []);
   const edit = useCallback((action: Edit) => editor.current?.edit(action), []);
   const selectTarget = useCallback((target: string) => editor.current?.selectTarget(target), []);
-  const selectCategory = useCallback((key?: Category) => {
-    editor.current?.showCategory(key);
+  const selectCategory = useCallback((key?: Category, basic?: boolean) => {
+    editor.current?.showCategory(key, basic);
     setCategory(key);
   }, []);
   return {
@@ -145,7 +145,7 @@ function RunStatus({ snapshot, phase }: Pick<Program, 'snapshot' | 'phase'>) {
   );
 }
 
-function RunControls({ run, phase, round, snapshot, learning }: Program) {
+function RunControls({ run, phase, round, snapshot, learning, progress }: Program) {
   const running = phase === 'running';
   const resume = phase === 'paused' || phase === 'stepped';
   const busy = phase === 'stepping';
@@ -159,7 +159,7 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
     }
   }, [run, running, resume]);
   const step = useCallback(() => run.execute('step'), [run]);
-  const reset = useCallback(() => run.reset(initialRound), [run]);
+  const reset = useCallback(() => run.reset(wallStart(round.returning)), [run, round.returning]);
   return (
     <>
       <FieldSet
@@ -194,8 +194,16 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
       ) : (
         <div aria-hidden="true" className="h-5" />
       )}
-      <div className="lg:hidden">
+      <div className="grid justify-items-center lg:hidden">
         <RoundResult round={round} compact />
+        {phase === 'goal' && progress.completed && (
+          <a
+            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+            href="#mission"
+          >
+            {round.returning ? 'Mission geschafft' : 'Weiter zur zweiten Aufgabe'}
+          </a>
+        )}
       </div>
       {learning.message && (
         <p
@@ -228,11 +236,13 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
   const learn = selected === 'loop';
   const comparing = selected === 'compare';
   const picker = useRef<HTMLSelectElement>(null);
-  const compare = useCallback(() => {
-    select('compare');
+  const openTask = useCallback((name: string) => {
+    select(name);
     picker.current?.focus();
     picker.current?.scrollIntoView({ block: 'center' });
   }, []);
+  const compare = useCallback(() => openTask('compare'), [openTask]);
+  const next = useCallback(() => openTask('loop'), [openTask]);
   const [example, setExample] = useState(exampleStart);
   const [answer, choose] = useState('');
 
@@ -263,6 +273,7 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     comparing,
     selected,
     compare,
+    next,
     picker,
     draft,
     setDraft,
@@ -293,7 +304,7 @@ function ProgramCanvas({
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
       <p className="mb-2 text-sm text-muted-foreground">
-        Wähle eine Kategorie. Tippe auf einen Block oder ziehe ihn ins Programm.
+        Tippe auf einen Block oder ziehe ihn ins Programm.
       </p>
       <BlockControls {...program} phase={phase}>
         <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden lg:min-h-[34rem]">
@@ -402,12 +413,19 @@ export default function RobotWorkspace() {
           value={task.selected}
           onChange={task.toggle}
         >
-          <NativeSelectOption value="wall">1 von 3 · Um die Mauer zum Ziel</NativeSelectOption>
+          <NativeSelectOption value="wall">
+            1 von 3 · Finde den Schatz{state.progress.completed && state.otherCompleted && ' ✓'}
+          </NativeSelectOption>
           <NativeSelectOption value="loop">2 von 3 · Die Lernschleife bauen</NativeSelectOption>
           <NativeSelectOption value="compare">3 von 3 · Strategien vergleichen</NativeSelectOption>
         </NativeSelect>
-        <div hidden={task.selected !== 'wall'}>
-          <WallTask progress={state.progress} />
+        <div
+          id="mission"
+          tabIndex={-1}
+          className="control-focus scroll-mt-24"
+          hidden={task.selected !== 'wall'}
+        >
+          <WallTask state={state} switchMap={run.switchMap} next={task.next} />
         </div>
       </div>
       <ComparisonTask active={task.comparing} />

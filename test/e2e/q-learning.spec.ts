@@ -91,6 +91,7 @@ test('a learner can assemble the update, keep it across attempts and change the 
   const click = (name: string) => editor.getByRole('button', { name, exact: true }).click();
   const addBlock = (name: string) =>
     editor.getByRole('option', { name }).click({ position: { x: 18, y: 12 } });
+  await click('Alle Blöcke');
   await click('Lernen');
   await addBlock('Nimm den besten Folgewert');
   await addBlock('Zukunft: Behalte 90 %');

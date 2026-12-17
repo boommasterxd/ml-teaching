@@ -1,6 +1,13 @@
 import * as Blockly from 'blockly/core';
 import * as german from 'blockly/msg/de';
-import { type Category, type Piece, categories, examplePalette, palette } from './catalog';
+import {
+  type Category,
+  type Piece,
+  categories,
+  examplePalette,
+  movementPalette,
+  palette,
+} from './catalog';
 import {
   arrangeExample,
   insertHint,
@@ -443,18 +450,19 @@ export function mountEditor(
       selectTarget(key: string) {
         target = key;
       },
-      showCategory(category?: Category) {
+      showCategory(category?: Category, basic = false) {
         options?.abort();
         if (!category) {
           return drawer.hide();
         }
         const listeners = new AbortController();
+        const choices = basic ? movementPalette : palette;
         showBlocks(
           drawer,
           category,
           (piece) => this.edit({ piece, target }),
           listeners.signal,
-          example ? examplePalette : palette,
+          example ? examplePalette : choices,
         );
         options = listeners;
       },

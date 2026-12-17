@@ -8,7 +8,7 @@ import {
   Bot,
   BrickWall,
   CircleDot,
-  Flag,
+  Gem,
 } from 'lucide-react';
 import {
   type Learning,
@@ -24,7 +24,9 @@ import {
   grid,
   initialRound,
   move,
+  returnGrid,
   rewards,
+  wallStart,
 } from '@/lib/q-learning-grid';
 import { Button } from './ui/button';
 import DirectionValues from './q-learning/DirectionValues';
@@ -51,7 +53,7 @@ const feedback = {
   goal: 'Ziel erreicht!',
 };
 
-const landmarks = { S: 'Start', '#': 'Mauer', G: 'Ziel' };
+const landmarks = { S: 'Start', '#': 'Mauer', G: 'Schatz' };
 const trailShades = ['bg-primary/10', 'bg-primary/20', 'bg-primary/30', 'bg-primary/40'] as const;
 
 function trailShade(count: number, peak: number) {
@@ -84,16 +86,21 @@ function boardCells(layout: readonly string[]) {
   );
 }
 const cells = boardCells(grid);
+const returnCells = boardCells(returnGrid);
 const comparisonCells = boardCells(comparisonGrid);
-const description = grid
-  .map((line, row) =>
-    Array.from(line, (tile, column) =>
-      tile === 'S' || tile === '#' || tile === 'G'
-        ? `${landmarks[tile]} in Zeile ${row + 1}, Spalte ${column + 1}.`
-        : '',
-    ).join(' '),
-  )
-  .join(' ');
+function describe(layout: readonly string[]) {
+  return layout
+    .map((line, row) =>
+      Array.from(line, (tile, column) =>
+        tile === 'S' || tile === '#' || tile === 'G'
+          ? `${landmarks[tile]} in Zeile ${row + 1}, Spalte ${column + 1}.`
+          : '',
+      ).join(' '),
+    )
+    .join(' ');
+}
+const description = describe(grid);
+const returnDescription = describe(returnGrid);
 
 function Cell({
   tile,
@@ -111,7 +118,7 @@ function Cell({
   highlighted?: boolean;
 }) {
   const points = comparisonReward(tile);
-  const Marker = tile === 'S' ? CircleDot : Flag;
+  const Marker = tile === 'S' ? CircleDot : Gem;
   return (
     <div
       className={cn(
@@ -148,21 +155,23 @@ export function Board({
   row,
   column,
   comparison,
+  returning,
   visits,
   highlighted,
   overlay,
-}: Pick<typeof initialRound, 'row' | 'column' | 'comparison'> & {
+}: Pick<typeof initialRound, 'row' | 'column' | 'comparison' | 'returning'> & {
   overlay?: { learning: Learning; index: number };
   visits?: Record<number, number>;
   highlighted?: readonly number[];
 }) {
+  const routeCells = returning ? returnCells : cells;
   const peak = visits ? Math.max(0, ...Object.values(visits)) : 0;
   return (
     <div
       className={comparison ? 'grid grid-cols-7 gap-1' : 'grid grid-cols-5 gap-1.5'}
       aria-hidden="true"
     >
-      {(comparison ? comparisonCells : cells).map((cell) => (
+      {(comparison ? comparisonCells : routeCells).map((cell) => (
         <Cell
           key={cell.id}
           tile={cell.tile}
@@ -186,7 +195,7 @@ function Legend() {
         <BrickWall aria-hidden="true" /> Mauer oder Rand −{-rewards.blocked}
       </span>
       <span>
-        <Flag aria-hidden="true" /> Ziel +{rewards.goal}
+        <Gem aria-hidden="true" /> Schatz +{rewards.goal}
       </span>
     </figcaption>
   );
@@ -238,7 +247,10 @@ function ManualControls({
     },
     [onChange, round],
   );
-  const reset = useCallback(() => onChange?.(initialRound), [onChange]);
+  const reset = useCallback(
+    () => onChange?.(wallStart(round.returning)),
+    [onChange, round.returning],
+  );
   return (
     <details className="border-t text-sm">
       <summary className="control-focus cursor-pointer py-3 font-medium">
@@ -298,10 +310,15 @@ export default function QLearningGrid({ machine, onChange, clear, locked, automa
       </div>
       <figure
         className="grid gap-2"
-        aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${description}`}
+        aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${round.returning ? returnDescription : description}`}
       >
         <div className="mx-auto w-full max-w-[19rem] px-10 py-3 sm:max-w-[clamp(16rem,calc(100svh-29rem),20rem)]">
-          <Board row={round.row} column={round.column} overlay={overlay} />
+          <Board
+            returning={round.returning}
+            row={round.row}
+            column={round.column}
+            overlay={overlay}
+          />
         </div>
         <Legend />
       </figure>
