@@ -39,10 +39,10 @@ import WorkspaceHeading from './q-learning/WorkspaceHeading';
 import { cn } from '@/lib/utils';
 
 const controls = [
-  ['left', 'Links', ArrowLeft],
   ['up', 'Oben', ArrowUp],
-  ['down', 'Unten', ArrowDown],
   ['right', 'Rechts', ArrowRight],
+  ['down', 'Unten', ArrowDown],
+  ['left', 'Links', ArrowLeft],
 ] as const;
 
 const feedback = {
@@ -231,7 +231,38 @@ type GridProps = {
   clear?: () => void;
   locked: boolean;
   automatic: boolean;
+  children?: ReactNode;
 };
+
+export function DirectionButtons({
+  disabled,
+  onClick,
+  labeled = false,
+}: {
+  disabled: boolean;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  labeled?: boolean;
+}) {
+  return (
+    <>
+      {controls.map(([direction, label, Icon]) => (
+        <Button
+          key={direction}
+          value={direction}
+          size={labeled ? 'default' : 'icon-lg'}
+          className={labeled ? 'min-h-11' : 'size-11'}
+          aria-label={label}
+          disabled={disabled}
+          focusableWhenDisabled
+          onClick={onClick}
+        >
+          <Icon aria-hidden="true" />
+          {labeled && label}
+        </Button>
+      ))}
+    </>
+  );
+}
 
 function ManualControls({
   round,
@@ -260,20 +291,7 @@ function ManualControls({
         aria-label="Roboter bewegen"
         className="min-w-0 flex-row flex-wrap justify-center gap-2 [&_button]:max-w-full"
       >
-        {controls.map(([direction, label, Icon]) => (
-          <Button
-            key={direction}
-            value={direction}
-            size="icon-lg"
-            className="size-11"
-            aria-label={label}
-            disabled={locked || round.outcome === 'goal'}
-            focusableWhenDisabled
-            onClick={moveRobot}
-          >
-            <Icon aria-hidden="true" />
-          </Button>
-        ))}
+        <DirectionButtons disabled={locked || round.outcome === 'goal'} onClick={moveRobot} />
         <Button
           variant="outline"
           className="h-auto min-h-11 whitespace-normal max-sm:px-1"
@@ -286,7 +304,14 @@ function ManualControls({
   );
 }
 
-export default function QLearningGrid({ machine, onChange, clear, locked, automatic }: GridProps) {
+export default function QLearningGrid({
+  machine,
+  onChange,
+  clear,
+  locked,
+  automatic,
+  children,
+}: GridProps) {
   const { round, learning } = machine;
   const [shown, show] = useState(false);
   const [selection, select] = useState<{ learning: Learning; index: number }>();
@@ -299,37 +324,42 @@ export default function QLearningGrid({ machine, onChange, clear, locked, automa
   const choose = useCallback((field: number) => select({ learning, index: field }), [learning]);
   return (
     <>
-      <WorkspaceHeading>
-        <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
-          <Switch id="board-values" checked={shown} onCheckedChange={show} />
-          Werte<span className="sr-only"> im Feld</span>
-        </Label>
-      </WorkspaceHeading>
-      <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
-        <RoundResult round={round} />
-      </div>
-      <figure
-        className="grid gap-2"
-        aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${round.returning ? returnDescription : description}`}
-      >
-        <div className="mx-auto w-full max-w-[19rem] px-10 py-3 sm:max-w-[clamp(16rem,calc(100svh-29rem),20rem)]">
-          <Board
-            returning={round.returning}
-            row={round.row}
-            column={round.column}
-            overlay={overlay}
-          />
+      <div className="grid min-w-0 content-start gap-2">
+        <WorkspaceHeading hideLink={!!children}>
+          <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
+            <Switch id="board-values" checked={shown} onCheckedChange={show} />
+            Werte<span className="sr-only"> im Feld</span>
+          </Label>
+        </WorkspaceHeading>
+        <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
+          <RoundResult round={round} />
         </div>
-        <Legend />
-      </figure>
-      <LearningTable
-        machine={machine}
-        index={index}
-        select={choose}
-        clear={clear}
-        disabled={locked}
-      />
-      {onChange && <ManualControls round={round} onChange={onChange} locked={locked} />}
+        <figure
+          className="grid gap-2"
+          aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${round.returning ? returnDescription : description}`}
+        >
+          <div className="mx-auto w-full max-w-[19rem] px-10 py-3 sm:max-w-[clamp(16rem,calc(100svh-29rem),20rem)]">
+            <Board
+              returning={round.returning}
+              row={round.row}
+              column={round.column}
+              overlay={overlay}
+            />
+          </div>
+          <Legend />
+        </figure>
+      </div>
+      <div className="grid min-w-0 content-start gap-2">
+        {children}
+        <LearningTable
+          machine={machine}
+          index={index}
+          select={choose}
+          clear={clear}
+          disabled={locked}
+        />
+        {onChange && <ManualControls round={round} onChange={onChange} locked={locked} />}
+      </div>
     </>
   );
 }

@@ -1,6 +1,3 @@
-import { type ChangeEvent, useCallback, useLayoutEffect, useState } from 'react';
-import { Heading, Text } from '@/components/ui/typography';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { RotateCcw, StepForward } from 'lucide-react';
 import {
   exampleMove,
@@ -9,64 +6,15 @@ import {
   number,
   writeExample,
 } from '@/lib/q-learning-example';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { Draft } from './example-blocks';
 import type { Edit } from './editor';
 import type { Editor } from './program-run';
 import { FieldError } from '@/components/ui/field';
-import { Label } from '@/components/ui/label';
 import type { Machine } from '@/lib/q-learning-command';
 import { RoundResult } from '@/components/QLearningGrid';
-
-export function LearningTask({
-  answer,
-  choose,
-}: {
-  answer: string;
-  choose: (value: string) => void;
-}) {
-  const select = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => choose(event.target.value),
-    [choose],
-  );
-  return (
-    <section
-      aria-labelledby="learning-task"
-      className="grid min-w-0 gap-3 border-s-4 border-primary ps-4 sm:ps-5"
-    >
-      <Heading
-        id="learning-task"
-        className="grid gap-2 border-0 pb-0 text-2xl leading-tight sm:text-3xl"
-      >
-        <Badge className="px-3 py-1 text-sm font-semibold tracking-normal">Aufgabe 2</Badge>
-        Die Lernschleife bauen
-      </Heading>
-      <Text>Baue eine Regel, mit der der Roboter auch aus späteren Punkten lernt.</Text>
-      <p>Der Roboter geht von Zeile 1, Spalte 2 nach rechts.</p>
-      <Label htmlFor="prediction">Welchen Q-Wert ändert der Roboter?</Label>
-      <NativeSelect id="prediction" value={answer} onChange={select} className="w-full sm:max-w-sm">
-        <NativeSelectOption value="" disabled>
-          Antwort wählen
-        </NativeSelectOption>
-        <NativeSelectOption value="arrival">Zeile 1, Spalte 3 · rechts</NativeSelectOption>
-        <NativeSelectOption value="start">Zeile 1, Spalte 2 · rechts</NativeSelectOption>
-        <NativeSelectOption value="left">Zeile 1, Spalte 2 · links</NativeSelectOption>
-      </NativeSelect>
-      <div aria-live="polite">
-        {answer && (
-          <p className="text-sm">
-            <strong>
-              {answer === 'start' ? 'Richtig!' : 'Es ist Zeile 1, Spalte 2 · rechts.'}
-            </strong>{' '}
-            Der Roboter bewertet die Richtung, die er am Ausgangsfeld gewählt hat. Das neue Feld
-            zeigt, welche Punkte danach möglich sind.
-          </p>
-        )}
-      </div>
-    </section>
-  );
-}
+import { Text } from '@/components/ui/typography';
 
 function Hint({ edit }: { edit: (action: Edit) => void }) {
   const [shown, show] = useState(false);
@@ -81,7 +29,7 @@ function Hint({ edit }: { edit: (action: Edit) => void }) {
         <>
           <strong>Erhaltene Punkte + 0,5 × [ … ]</strong>
           <Button variant="outline" className="min-h-11" onClick={insert}>
-            Gerüst einsetzen
+            Regel durch Gerüst ersetzen
           </Button>
         </>
       )}
@@ -126,7 +74,7 @@ type Props = {
   setMachine: (machine: Machine) => void;
   train: () => void;
   compare: () => void;
-  answered: boolean;
+  revisit: () => void;
 };
 export function ExampleControls({
   editor,
@@ -134,11 +82,10 @@ export function ExampleControls({
   edit,
   machine,
   setMachine,
-  answered,
+  revisit,
   train,
   compare,
 }: Props) {
-  const [ready, setReady] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [failed, fail] = useState<Draft>();
   const moved = !!machine.learning.last;
@@ -163,20 +110,15 @@ export function ExampleControls({
       return fail(draft);
     }
     const { update } = result.learning;
-    if (results.length) {
-      setReady(true);
-    }
     setResults((previous) => [
       ...previous.filter((item) => item.formula !== update.formula).slice(-1),
       update,
     ]);
     setMachine(result);
-  }, [moved, written, draft, machine, setMachine, results.length]);
+  }, [moved, written, draft, machine, setMachine]);
   return (
     <>
-      <p className="text-sm">
-        Der Roboter passt den Q-Wert um die Hälfte des Abstands zum Zielwert an (Lernrate 0,5).
-      </p>
+      <p className="text-sm">{guidance(results.length, written)}</p>
       <Hint edit={edit} />
       <span className="sr-only" aria-live="polite">
         {draft.description}
@@ -189,7 +131,7 @@ export function ExampleControls({
         <Button
           className="min-h-11"
           onClick={step}
-          disabled={!answered || written || !draft.expression}
+          disabled={written || !draft.expression}
           focusableWhenDisabled
         >
           <StepForward aria-hidden="true" />
@@ -200,21 +142,24 @@ export function ExampleControls({
           Beispiel neu starten
         </Button>
       </div>
-      <output className="text-sm font-medium">{status(machine, answered)}</output>
+      <output className="text-sm font-medium">{status(machine)}</output>
       <Results results={results} />
-      {ready && (
+      {results.length === 2 && (
         <Button className="min-h-11 justify-self-start" onClick={compare}>
-          Weiter zu Aufgabe 3
+          Weiter zu Mission 3
         </Button>
       )}
       <Button
         variant={written ? 'default' : 'outline'}
         className="min-h-11 justify-self-start"
         onClick={train}
-        disabled={!answered || !draft.expression}
+        disabled={!draft.expression}
         focusableWhenDisabled
       >
         Mit Lernschleife trainieren
+      </Button>
+      <Button className="min-h-11 justify-self-start" variant="ghost" onClick={revisit}>
+        Zurück zu Aufgabe 2
       </Button>
       <div className="lg:hidden">
         <RoundResult round={machine.round} compact />
@@ -222,15 +167,25 @@ export function ExampleControls({
     </>
   );
 }
-function status({ learning, round }: Machine, answered: boolean) {
-  if (!answered) {
-    return 'Wähle zuerst eine Antwort.';
-  }
+function status({ learning, round }: Machine) {
   if (learning.update) {
-    return 'Q-Wert gespeichert. Starte das Beispiel für eine weitere Rechnung neu.';
+    return 'Q-Wert gespeichert. Der neue Q-Wert liegt genau zwischen dem alten Wert und dem Zielwert.';
   }
   if (learning.last) {
     return `Erhaltene Punkte: ${number(round.reward)} · Bester Q-Wert am neuen Feld: ${number(learning.last.best)} · Nächster Schritt: Q-Wert anpassen`;
   }
   return 'Nächster Schritt: Gehe nach rechts';
+}
+
+function guidance(count: number, written: boolean) {
+  if (count === 2) {
+    return 'Trainiere mit deiner Regel. Wie oft erreicht der Roboter den Schatz?';
+  }
+  if (!count) {
+    return 'Der Roboter geht nach rechts. Drücke zweimal „Einzelschritt“. Wie bewertet er den Zug, wenn nur die Punkte für diesen Schritt zählen?';
+  }
+  if (written) {
+    return 'Wähle „Beispiel neu starten“. Baue dann eine Regel, die auch spätere Punkte berücksichtigt.';
+  }
+  return 'Öffne den Tipp und setze das Gerüst ein. Wähle unter „Lernen“ den Block „Bester Q-Wert am neuen Feld“ für die Lücke. Teste wieder mit zwei Einzelschritten.';
 }

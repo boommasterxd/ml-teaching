@@ -20,7 +20,7 @@ export const phases = {
 } as const;
 type Phase = keyof typeof phases;
 type Result = Pick<Round, 'steps' | 'points'>;
-export type WallProgress = { completed: boolean; results: Result[] };
+type WallProgress = { completed: boolean; results: Result[] };
 
 function recordSuccess(progress: WallProgress, { steps, points }: Round): WallProgress {
   return { completed: true, results: [...progress.results.slice(-1), { steps, points }] };

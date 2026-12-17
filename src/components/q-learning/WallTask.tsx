@@ -47,7 +47,7 @@ function Hints({ returning }: { returning: boolean }) {
 
 function instruction({ round, progress, phase, otherCompleted }: State) {
   if (progress.completed && otherCompleted) {
-    return 'Beide Wege geschafft! Wie könnte der Roboter selbst eine Richtung wählen?';
+    return 'Beide Wege geschafft! Du hast jeden Schritt vorgegeben. In Mission 2 lernt der Roboter, selbst zu entscheiden.';
   }
   if (progress.completed) {
     return 'Schatz gefunden! Was passiert, wenn Start und Schatz die Plätze tauschen? Wähle „Start und Schatz tauschen“ und beobachte deinen Roboter.';
@@ -101,7 +101,7 @@ export default function WallTask({
           </Button>
           {done && (
             <Button className="min-h-11" disabled={locked(phase)} onClick={next}>
-              Weiter zur Lernschleife
+              Weiter zu Mission 2 · Q-Learning
             </Button>
           )}
         </div>

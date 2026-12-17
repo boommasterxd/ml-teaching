@@ -1,13 +1,16 @@
 import { Blocks, Map as MapIcon } from 'lucide-react';
+import type { ChangeEventHandler, ReactNode, Ref } from 'react';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { CardTitle } from '@/components/ui/card';
-import type { ReactNode } from 'react';
 
 export default function WorkspaceHeading({
   program,
   children,
+  hideLink,
 }: {
   program?: string;
   children?: ReactNode;
+  hideLink?: boolean;
 }) {
   const Icon = program ? Blocks : MapIcon;
   return (
@@ -17,13 +20,75 @@ export default function WorkspaceHeading({
         {program ?? 'Spielfeld'}
       </CardTitle>
       {children}
-      <a
-        href={program ? '#spielfeld' : '#programm'}
-        className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline lg:hidden"
-      >
-        <span className="sr-only">Zum </span>
-        {program ? 'Spielfeld' : 'Programm'}
-      </a>
+      {!hideLink && (
+        <a
+          href={program ? '#spielfeld' : '#programm'}
+          className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline lg:hidden"
+        >
+          <span className="sr-only">Zum </span>
+          {program ? 'Spielfeld' : 'Programm'}
+        </a>
+      )}
     </div>
+  );
+}
+
+export function MissionPicker({
+  picker,
+  selected,
+  toggle,
+  discover,
+  completed,
+  prepare,
+}: {
+  picker: Ref<HTMLSelectElement>;
+  selected: string;
+  toggle: ChangeEventHandler<HTMLSelectElement>;
+  discover: boolean;
+  completed: boolean;
+  prepare?: () => void;
+}) {
+  return (
+    <>
+      <div className="grid min-w-0 gap-1">
+        <NativeSelect
+          aria-label="Mission auswählen"
+          onFocus={prepare}
+          onPointerDown={prepare}
+          onPointerEnter={prepare}
+          className="w-full"
+          ref={picker}
+          value={selected}
+          onChange={toggle}
+        >
+          <NativeSelectOption value="wall">
+            Mission 1 · Grundlagen mit Blöcken{completed && ' ✓'}
+          </NativeSelectOption>
+          <NativeSelectOption value="loop">Mission 2 · Q-Learning</NativeSelectOption>
+          <NativeSelectOption value="compare">
+            Mission 3 · Strategien vergleichen
+          </NativeSelectOption>
+        </NativeSelect>
+        {selected !== 'compare' && (
+          <p className="text-sm font-medium">
+            {selected === 'loop'
+              ? 'Der Roboter lernt aus Punkten.'
+              : 'Du gibst jeden Schritt mit Blöcken vor.'}
+          </p>
+        )}
+      </div>
+      {selected === 'loop' && (
+        <p className="text-sm">
+          {discover ? (
+            'Für jedes Feld merkt sich der Roboter, wie sehr sich jede Richtung lohnt. Das sind seine Q-Werte.'
+          ) : (
+            <>
+              <strong>Aufgabe 3 · Baue die Lernregel.</strong> Teste zuerst die Punkte allein.
+              Ergänze dann mit Blöcken, was der Roboter am nächsten Feld erreichen kann.
+            </>
+          )}
+        </p>
+      )}
+    </>
   );
 }

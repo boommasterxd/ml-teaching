@@ -79,7 +79,18 @@ retains the last two successful program scores from the start position per route
 A successful outbound program unlocks the return trip. Starting it swaps the
 start and treasure and runs the current blocks again. Both routes share one
 editable program and keep separate Q-values. Manual movement cannot complete
-either route. Completing both unlocks a shortcut to the learning loop.
+either route. Completing both unlocks a shortcut to Mission 2. All missions
+remain directly selectable.
+
+Mission 2 starts with an independent, initially empty Q-table. Each manual
+move applies the standard update. Replaying the last decision before the
+treasure uses the learned table and a greedy choice, regardless of the
+learner’s prediction. The block exercise uses a separate prepared example.
+Training starts with zero values and applies the learner’s target expression
+after each move. The worker uses the shared 20% exploration setting, otherwise
+choosing a direction with the highest Q-value. Continuing keeps the table
+and compares the current batch with all previous rounds.
+
 Learners can choose directions
 directly, combine a condition with random and greedy choices, or use one
 epsilon-greedy selector. Ties among the best actions are sampled uniformly. Moving captures the old state,

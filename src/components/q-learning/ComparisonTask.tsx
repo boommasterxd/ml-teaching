@@ -259,7 +259,7 @@ export default function ComparisonTask({ active }: { active: boolean }) {
     <div className={active ? 'grid min-w-0 gap-5 lg:col-span-2' : 'hidden'}>
       <section className="grid gap-3 border-s-4 border-primary ps-4 sm:ps-5">
         <Heading className="grid gap-2 border-0 pb-0 text-2xl leading-tight sm:text-3xl">
-          <Badge className="px-3 py-1 text-sm font-semibold tracking-normal">Aufgabe 3</Badge>
+          <Badge className="px-3 py-1 text-sm font-semibold tracking-normal">Mission 3</Badge>
           Strategien vergleichen
         </Heading>
         <Text>

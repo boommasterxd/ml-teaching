@@ -3,8 +3,6 @@
 import './editor.css';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { type Editor, createRun, initialState, locked, phases } from './program-run';
-import { ExampleControls, LearningTask } from './LearningTask';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
 import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
 import { createTraining, initialTraining } from './training-run';
@@ -15,9 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { Category } from './catalog';
 import ComparisonTask from './ComparisonTask';
+import Discovery from './Discovery';
 import type { Draft } from './example-blocks';
 import type { Edit } from './editor';
+import { ExampleControls } from './LearningTask';
 import { FieldSet } from '@/components/ui/field';
+import { MissionPicker } from './WorkspaceHeading';
 import { Spinner } from '@/components/ui/spinner';
 import TrainingControls from './TrainingControls';
 import WallTask from './WallTask';
@@ -244,7 +245,16 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
   const compare = useCallback(() => openTask('compare'), [openTask]);
   const next = useCallback(() => openTask('loop'), [openTask]);
   const [example, setExample] = useState(exampleStart);
-  const [answer, choose] = useState('');
+  const [building, setBuilding] = useState(false);
+  const discover = learn && !building;
+  const build = useCallback(() => {
+    setBuilding(true);
+    openTask('loop');
+  }, [openTask]);
+  const revisit = useCallback(() => {
+    setBuilding(false);
+    openTask('loop');
+  }, [openTask]);
 
   const restart = useCallback(() => {
     trainer.reset();
@@ -282,8 +292,9 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     restart,
     example,
     toggle,
-    answer,
-    choose,
+    discover,
+    build,
+    revisit,
     setExample,
     machine,
     lessonKey,
@@ -338,7 +349,7 @@ function useWorkspace() {
   const request = useCallback(() => setIntent(true), []);
   const task = useTask({ ...state, run }, request);
   const wall = useEditor(task.selected === 'wall' && (near || intent), run);
-  const loop = useEditor(task.learn);
+  const loop = useEditor(task.learn && !task.discover);
   const current = task.learn ? loop : wall;
 
   const prepare = near || intent ? undefined : request;
@@ -380,7 +391,7 @@ function LessonControls({
             setMachine={task.setExample}
             train={train}
             compare={task.compare}
-            answered={!!task.answer}
+            revisit={task.revisit}
           />
         </div>
       )}
@@ -403,22 +414,14 @@ export default function RobotWorkspace() {
   return (
     <div className="grid grid-cols-1 gap-2 sm:gap-4 lg:grid-cols-[clamp(21rem,33vw,28rem)_minmax(0,1fr)]">
       <div className="grid min-w-0 items-center gap-2 border-y py-2 col-span-full lg:grid-cols-[21rem_1fr]">
-        <NativeSelect
-          aria-label="Aufgabe auswählen"
-          onFocus={prepare}
-          onPointerDown={prepare}
-          onPointerEnter={prepare}
-          className="w-full"
-          ref={task.picker}
-          value={task.selected}
-          onChange={task.toggle}
-        >
-          <NativeSelectOption value="wall">
-            1 von 3 · Finde den Schatz{state.progress.completed && state.otherCompleted && ' ✓'}
-          </NativeSelectOption>
-          <NativeSelectOption value="loop">2 von 3 · Die Lernschleife bauen</NativeSelectOption>
-          <NativeSelectOption value="compare">3 von 3 · Strategien vergleichen</NativeSelectOption>
-        </NativeSelect>
+        <MissionPicker
+          picker={task.picker}
+          selected={task.selected}
+          toggle={task.toggle}
+          discover={task.discover}
+          completed={state.progress.completed && state.otherCompleted}
+          prepare={prepare}
+        />
         <div
           id="mission"
           tabIndex={-1}
@@ -429,28 +432,26 @@ export default function RobotWorkspace() {
         </div>
       </div>
       <ComparisonTask active={task.comparing} />
-      {task.learn && !task.draft && (
-        <div className="col-span-full">
-          <LearningTask answer={task.answer} choose={task.choose} />
-        </div>
+      <Discovery active={task.discover} build={task.build} />
+      {!task.discover && (
+        <Card
+          hidden={task.comparing}
+          id="spielfeld"
+          tabIndex={-1}
+          className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-4"
+        >
+          <QLearningGrid
+            key={task.learn ? task.lessonKey : 'program'}
+            machine={task.machine}
+            onChange={task.learn ? undefined : run.reset}
+            clear={task.learn ? undefined : run.clear}
+            locked={locked(state.phase)}
+            automatic={state.phase === 'running' || task.training.phase === 'running'}
+          />
+        </Card>
       )}
       <Card
-        hidden={task.comparing}
-        id="spielfeld"
-        tabIndex={-1}
-        className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-4"
-      >
-        <QLearningGrid
-          key={task.learn ? task.lessonKey : 'program'}
-          machine={task.machine}
-          onChange={task.learn ? undefined : run.reset}
-          clear={task.learn ? undefined : run.clear}
-          locked={locked(state.phase)}
-          automatic={state.phase === 'running' || task.training.phase === 'running'}
-        />
-      </Card>
-      <Card
-        hidden={task.comparing}
+        hidden={task.comparing || task.discover}
         id="programm"
         tabIndex={-1}
         className="control-focus min-w-0 scroll-mt-24 gap-3 p-3 wrap-anywhere sm:p-5"
@@ -473,7 +474,7 @@ export default function RobotWorkspace() {
             hidden={task.learn}
             retryLoad={retryLoad}
           />
-          {(task.learn || loop.status === 'ready') && (
+          {((task.learn && !task.discover) || loop.status === 'ready') && (
             <ProgramCanvas
               program={loop}
               hidden={!task.learn || !!task.draft}

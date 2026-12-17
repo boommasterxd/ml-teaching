@@ -1,4 +1,4 @@
-import { type Machine, cellIndex, executeStep } from './q-learning-command';
+import { type Machine, cellIndex, executeStep, percentages } from './q-learning-command';
 import { type Strategy, trainingDirection } from './q-learning-strategy';
 import { comparisonStart, initialRound } from './q-learning-grid';
 import type { Expression } from './q-learning-expression';
@@ -50,7 +50,13 @@ function learnMove(state: Training, request: TrainingRequest) {
       autoLearn: true,
     });
   }
-  const choice = executeStep({ ...state, runId, type: 'random', blockId: 'random' });
+  const choice = executeStep({
+    ...state,
+    runId,
+    type: 'choose',
+    percent: percentages.choose,
+    blockId: 'choose',
+  });
   const moved = choice && executeStep({ ...choice, type: 'act', blockId: 'act' });
   return moved && writeExample(moved, expression);
 }
