@@ -2,27 +2,26 @@
 
 import './editor.css';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Blocks, Map as MapIcon, Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
 import { type Editor, createRun, initialState, locked, phases } from './program-run';
 import { ExampleControls, LearningTask } from './LearningTask';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
 import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
 import { createTraining, initialTraining } from './training-run';
 import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
-import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import BlockControls from './BlockControls';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import type { Category } from './catalog';
 import ComparisonTask from './ComparisonTask';
 import type { Draft } from './example-blocks';
 import type { Edit } from './editor';
 import { FieldSet } from '@/components/ui/field';
-import { Heading } from '@/components/ui/typography';
-import LearningTable from './LearningTable';
 import { Spinner } from '@/components/ui/spinner';
 import TrainingControls from './TrainingControls';
 import WallTask from './WallTask';
+import WorkspaceHeading from './WorkspaceHeading';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { exampleStart } from '@/lib/q-learning-example';
 import { initialRound } from '@/lib/q-learning-grid';
@@ -195,6 +194,9 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
       ) : (
         <div aria-hidden="true" className="h-5" />
       )}
+      <div className="lg:hidden">
+        <RoundResult round={round} compact />
+      </div>
       {learning.message && (
         <p
           className="rounded-lg bg-muted px-3 py-2 text-sm font-medium tabular-nums"
@@ -213,17 +215,6 @@ function RunControls({ run, phase, round, snapshot, learning }: Program) {
           ))}
         </dl>
       )}
-      <div className="grid justify-items-center lg:hidden">
-        <RoundResult round={round} compact />
-        <div className="flex flex-wrap justify-center gap-x-4">
-          <a
-            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-            href="#spielfeld"
-          >
-            Zum Spielfeld
-          </a>
-        </div>
-      </div>
     </>
   );
 }
@@ -264,19 +255,9 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     },
     [run, phase, request, training.phase, trainer],
   );
-  const desktop = useSyncExternalStore(subscribeToLargeViewport, isLargeViewport, () => false);
   const lessonKey = draft ? 'training' : 'example';
   const lesson = draft ? training : example;
   const machine = learn ? lesson : program;
-  const disabled = locked(program.phase);
-  const table = (
-    <LearningTable
-      key={learn ? lessonKey : 'program'}
-      machine={machine}
-      clear={learn ? undefined : program.run.clear}
-      disabled={disabled}
-    />
-  );
   return {
     learn,
     comparing,
@@ -293,9 +274,8 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     answer,
     choose,
     setExample,
-    desktop,
     machine,
-    table,
+    lessonKey,
   };
 }
 
@@ -312,11 +292,11 @@ function ProgramCanvas({
 }) {
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
-      <p className="mb-3 text-sm text-muted-foreground">
-        Wähle eine Kategorie und ziehe Blöcke auf die gepunktete Fläche.
+      <p className="mb-2 text-sm text-muted-foreground">
+        Wähle eine Kategorie. Tippe auf einen Block oder ziehe ihn ins Programm.
       </p>
       <BlockControls {...program} phase={phase}>
-        <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden">
+        <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden lg:min-h-[34rem]">
           <div inert={locked(phase)} className="robot-editor absolute inset-0" ref={program.host} />
           {program.status === 'loading' && (
             <output className="absolute inset-0 flex items-center justify-center gap-2 text-sm">
@@ -410,45 +390,54 @@ export default function RobotWorkspace() {
   const { area, state, run, task, wall, loop, current, prepare, retryLoad } = useWorkspace();
   const title = task.draft ? 'Training ab 0' : 'Beispiel mit vorbereiteten Werten';
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,32vw,29rem)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
-      <div className="grid gap-4">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <NativeSelect
-            aria-label="Aufgabe auswählen"
-            onFocus={prepare}
-            onPointerDown={prepare}
-            onPointerEnter={prepare}
-            className="w-full sm:max-w-sm"
-            ref={task.picker}
-            value={task.selected}
-            onChange={task.toggle}
-          >
-            <NativeSelectOption value="wall">
-              1 · Den Roboter um die Mauer führen
-            </NativeSelectOption>
-            <NativeSelectOption value="loop">2 · Die Lernschleife bauen</NativeSelectOption>
-            <NativeSelectOption value="compare">3 · Strategien vergleichen</NativeSelectOption>
-          </NativeSelect>
-          {!task.comparing && (
-            <a
-              className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-              href="#q-werte"
-            >
-              Zu den Q-Werten
-            </a>
-          )}
-        </div>
-        {task.learn && !task.draft && <LearningTask answer={task.answer} choose={task.choose} />}
+    <div className="grid grid-cols-1 gap-2 sm:gap-4 lg:grid-cols-[clamp(21rem,33vw,28rem)_minmax(0,1fr)]">
+      <div className="grid min-w-0 items-center gap-2 border-y py-2 col-span-full lg:grid-cols-[21rem_1fr]">
+        <NativeSelect
+          aria-label="Aufgabe auswählen"
+          onFocus={prepare}
+          onPointerDown={prepare}
+          onPointerEnter={prepare}
+          className="w-full"
+          ref={task.picker}
+          value={task.selected}
+          onChange={task.toggle}
+        >
+          <NativeSelectOption value="wall">1 von 3 · Um die Mauer zum Ziel</NativeSelectOption>
+          <NativeSelectOption value="loop">2 von 3 · Die Lernschleife bauen</NativeSelectOption>
+          <NativeSelectOption value="compare">3 von 3 · Strategien vergleichen</NativeSelectOption>
+        </NativeSelect>
         <div hidden={task.selected !== 'wall'}>
           <WallTask progress={state.progress} />
         </div>
       </div>
       <ComparisonTask active={task.comparing} />
-      <section hidden={task.comparing} className="flex min-w-0 flex-col gap-4 wrap-anywhere">
-        <Heading className="workspace-heading robot-heading">
-          <Blocks aria-hidden="true" />
-          {task.learn ? title : 'Dein Programm'}
-        </Heading>
+      {task.learn && !task.draft && (
+        <div className="col-span-full">
+          <LearningTask answer={task.answer} choose={task.choose} />
+        </div>
+      )}
+      <Card
+        hidden={task.comparing}
+        id="spielfeld"
+        tabIndex={-1}
+        className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-4"
+      >
+        <QLearningGrid
+          key={task.learn ? task.lessonKey : 'program'}
+          machine={task.machine}
+          onChange={task.learn ? undefined : run.reset}
+          clear={task.learn ? undefined : run.clear}
+          locked={locked(state.phase)}
+          automatic={state.phase === 'running' || task.training.phase === 'running'}
+        />
+      </Card>
+      <Card
+        hidden={task.comparing}
+        id="programm"
+        tabIndex={-1}
+        className="control-focus min-w-0 scroll-mt-24 gap-3 p-3 wrap-anywhere sm:p-5"
+      >
+        <WorkspaceHeading program={task.learn ? title : 'Dein Programm'} />
         <FieldSet
           ref={area}
           aria-label="Blockeditor"
@@ -456,11 +445,10 @@ export default function RobotWorkspace() {
           onFocus={prepare}
           onPointerEnter={prepare}
           onPointerDown={prepare}
-          className="control-focus min-w-0 flex-1 gap-4"
+          className="control-focus min-w-0 flex-1 gap-2"
         >
           <LessonControls area={area} task={task} loop={loop} />
           {!task.learn && <RunControls {...wall} {...state} run={run} />}
-          {!task.desktop && <div className="lg:hidden">{task.table}</div>}
           <ProgramCanvas
             program={wall}
             phase={state.phase}
@@ -475,25 +463,7 @@ export default function RobotWorkspace() {
             />
           )}
         </FieldSet>
-      </section>
-      <div
-        hidden={task.comparing}
-        className="grid min-w-0 content-start gap-6 wrap-anywhere lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s lg:ps-8"
-      >
-        <section id="spielfeld" tabIndex={-1} className="control-focus grid scroll-mt-24 gap-4">
-          <Heading className="workspace-heading robot-heading">
-            <MapIcon aria-hidden="true" />
-            Spielfeld
-          </Heading>
-          <QLearningGrid
-            round={task.machine.round}
-            onChange={task.learn ? undefined : run.reset}
-            locked={locked(state.phase)}
-            automatic={state.phase === 'running' || task.training.phase === 'running'}
-          />
-        </section>
-        {task.desktop && task.table}
-      </div>
+      </Card>
     </div>
   );
 }

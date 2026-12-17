@@ -10,7 +10,14 @@ import {
   CircleDot,
   Flag,
 } from 'lucide-react';
-import { type MouseEvent, useCallback } from 'react';
+import {
+  type Learning,
+  type Machine,
+  cellIndex,
+  directions,
+  isDirection,
+} from '@/lib/q-learning-command';
+import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from 'react';
 import {
   comparisonGrid,
   comparisonReward,
@@ -19,10 +26,14 @@ import {
   move,
   rewards,
 } from '@/lib/q-learning-grid';
-import { directions, isDirection } from '@/lib/q-learning-command';
 import { Button } from './ui/button';
+import DirectionValues from './q-learning/DirectionValues';
 import { FieldSet } from './ui/field';
+import { Label } from './ui/label';
+import LearningTable from './q-learning/LearningTable';
+import { Switch } from './ui/switch';
 import { Text } from './ui/typography';
+import WorkspaceHeading from './q-learning/WorkspaceHeading';
 import { cn } from '@/lib/utils';
 
 const controls = [
@@ -90,7 +101,9 @@ function Cell({
   compact,
   trail,
   highlighted,
+  children,
 }: {
+  children?: ReactNode;
   tile: string;
   occupied: boolean;
   compact?: boolean;
@@ -110,6 +123,7 @@ function Cell({
         occupied && 'border-primary bg-primary text-primary-foreground',
       )}
     >
+      {children}
       {tile === '#' && <BrickWall className="size-4/5" />}
       {occupied && <Bot className={points ? 'size-1/2 self-end' : 'size-3/5'} />}
       {points && (
@@ -136,7 +150,9 @@ export function Board({
   comparison,
   visits,
   highlighted,
+  overlay,
 }: Pick<typeof initialRound, 'row' | 'column' | 'comparison'> & {
+  overlay?: { learning: Learning; index: number };
   visits?: Record<number, number>;
   highlighted?: readonly number[];
 }) {
@@ -154,7 +170,9 @@ export function Board({
           compact={comparison}
           trail={visits ? trailShade(visits[cell.index] ?? 0, peak) : undefined}
           highlighted={highlighted?.includes(cell.index)}
-        />
+        >
+          {overlay?.index === cell.index && <DirectionValues {...overlay} />}
+        </Cell>
       ))}
     </div>
   );
@@ -162,27 +180,14 @@ export function Board({
 
 function Legend() {
   return (
-    <figcaption className="grid gap-2 text-center text-sm text-balance">
-      <div className="[&_svg]:inline [&_svg]:size-4 [&_svg]:align-text-bottom" aria-hidden="true">
-        <span className="whitespace-nowrap">
-          <Bot /> Roboter
-        </span>{' '}
-        ·{' '}
-        <span className="whitespace-nowrap">
-          <CircleDot /> Start
-        </span>{' '}
-        ·{' '}
-        <span className="whitespace-nowrap">
-          <BrickWall /> Mauer
-        </span>{' '}
-        ·{' '}
-        <span className="whitespace-nowrap">
-          <Flag /> Ziel
-        </span>
-      </div>
-      <Text variant="muted">
-        Freies Feld −{-rewards.free} · Mauer oder Rand −{-rewards.blocked} · Ziel +{rewards.goal}
-      </Text>
+    <figcaption className="flex flex-wrap justify-center gap-x-3 text-xs text-muted-foreground [&_svg]:inline [&_svg]:size-4 [&_svg]:align-text-bottom">
+      <span>Schritt −{-rewards.free}</span>
+      <span>
+        <BrickWall aria-hidden="true" /> Mauer oder Rand −{-rewards.blocked}
+      </span>
+      <span>
+        <Flag aria-hidden="true" /> Ziel +{rewards.goal}
+      </span>
     </figcaption>
   );
 }
@@ -192,7 +197,7 @@ export function RoundResult({ round, compact }: { round: typeof initialRound; co
   const lastMove = direction ? `Nach ${directions[direction]}` : 'Keine Richtung';
   const score = `${reward > 0 ? '+' : ''}${String(reward).replace('-', '−')} ${Math.abs(reward) === 1 ? 'Punkt' : 'Punkte'}`;
   return (
-    <div className="grid gap-1 text-center tabular-nums">
+    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-center tabular-nums">
       <Text variant="small">
         {compact
           ? `Z${row + 1} · S${column + 1} · ${lastMove} · ${score}`
@@ -211,18 +216,19 @@ export function RoundResult({ round, compact }: { round: typeof initialRound; co
   );
 }
 
-export default function QLearningGrid({
+type GridProps = {
+  machine: Machine;
+  onChange?: (round: typeof initialRound) => void;
+  clear?: () => void;
+  locked: boolean;
+  automatic: boolean;
+};
+
+function ManualControls({
   round,
   onChange,
   locked,
-  automatic,
-}: {
-  round: typeof initialRound;
-  onChange?: (round: typeof initialRound) => void;
-  locked: boolean;
-  automatic: boolean;
-}) {
-  const { row, column, outcome } = round;
+}: Pick<GridProps, 'onChange' | 'locked'> & { round: Machine['round'] }) {
   const moveRobot = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { value } = event.currentTarget;
@@ -234,41 +240,79 @@ export default function QLearningGrid({
   );
   const reset = useCallback(() => onChange?.(initialRound), [onChange]);
   return (
-    <div className="mx-auto grid max-w-sm gap-4">
+    <details className="border-t text-sm">
+      <summary className="control-focus cursor-pointer py-3 font-medium">
+        Roboter selbst steuern
+      </summary>
+      <FieldSet
+        aria-label="Roboter bewegen"
+        className="min-w-0 flex-row flex-wrap justify-center gap-2 [&_button]:max-w-full"
+      >
+        {controls.map(([direction, label, Icon]) => (
+          <Button
+            key={direction}
+            value={direction}
+            size="icon-lg"
+            className="size-11"
+            aria-label={label}
+            disabled={locked || round.outcome === 'goal'}
+            focusableWhenDisabled
+            onClick={moveRobot}
+          >
+            <Icon aria-hidden="true" />
+          </Button>
+        ))}
+        <Button
+          variant="outline"
+          className="h-auto min-h-11 whitespace-normal max-sm:px-1"
+          onClick={reset}
+        >
+          Neuer Versuch
+        </Button>
+      </FieldSet>
+    </details>
+  );
+}
+
+export default function QLearningGrid({ machine, onChange, clear, locked, automatic }: GridProps) {
+  const { round, learning } = machine;
+  const [shown, show] = useState(false);
+  const [selection, select] = useState<{ learning: Learning; index: number }>();
+  const current = learning.last?.from ?? cellIndex(round);
+  const index = selection?.learning === learning ? selection.index : current;
+  const overlay = useMemo(
+    () => (shown ? { learning, index } : undefined),
+    [shown, learning, index],
+  );
+  const choose = useCallback((field: number) => select({ learning, index: field }), [learning]);
+  return (
+    <>
+      <WorkspaceHeading>
+        <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
+          <Switch id="board-values" checked={shown} onCheckedChange={show} />
+          Werte<span className="sr-only"> im Feld</span>
+        </Label>
+      </WorkspaceHeading>
       <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
         <RoundResult round={round} />
       </div>
       <figure
-        className="grid gap-3"
+        className="grid gap-2"
         aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${description}`}
       >
-        <Board row={row} column={column} />
+        <div className="mx-auto w-full max-w-[19rem] px-10 py-3 sm:max-w-[clamp(16rem,calc(100svh-29rem),20rem)]">
+          <Board row={round.row} column={round.column} overlay={overlay} />
+        </div>
         <Legend />
       </figure>
-      {onChange && (
-        <FieldSet
-          aria-label="Roboter bewegen"
-          className="min-w-0 flex-row flex-wrap justify-center gap-2"
-        >
-          {controls.map(([direction, label, Icon]) => (
-            <Button
-              key={direction}
-              value={direction}
-              size="icon-lg"
-              className="size-11"
-              aria-label={label}
-              disabled={locked || outcome === 'goal'}
-              focusableWhenDisabled
-              onClick={moveRobot}
-            >
-              <Icon aria-hidden="true" />
-            </Button>
-          ))}
-          <Button variant="outline" className="h-11" onClick={reset}>
-            Neuer Versuch
-          </Button>
-        </FieldSet>
-      )}
-    </div>
+      <LearningTable
+        machine={machine}
+        index={index}
+        select={choose}
+        clear={clear}
+        disabled={locked}
+      />
+      {onChange && <ManualControls round={round} onChange={onChange} locked={locked} />}
+    </>
   );
 }

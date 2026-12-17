@@ -1,9 +1,8 @@
-import { Heading, Text } from '@/components/ui/typography';
 import { useCallback, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AnimatedFeedback } from '@/components/ui/animated-feedback';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/typography';
 import type { WallProgress } from './program-run';
 
 const hints = [
@@ -17,13 +16,13 @@ function Hints() {
   return (
     <>
       <Button
-        className="min-h-11 w-fit md:col-start-2 md:row-start-1 md:self-center"
+        className="min-h-11 w-fit self-center"
         variant="outline"
         aria-controls="wall-hint"
         aria-expanded={shown > 0}
         onClick={advance}
       >
-        {['Tipp anzeigen', 'Zweiten Tipp anzeigen', 'Tipps ausblenden'][shown]}
+        {['Tipp', 'Tipp 2', 'Schließen'][shown]}
       </Button>
       <div id="wall-hint" aria-live="polite" aria-atomic="true" className="col-span-full">
         <AnimatePresence initial={false}>
@@ -42,23 +41,16 @@ function Hints() {
 
 export default function WallTask({ progress }: { progress: WallProgress }) {
   return (
-    <section
-      aria-labelledby="wall-task"
-      className="grid min-w-0 gap-4 border-s-4 border-primary ps-4 wrap-anywhere sm:ps-5"
-    >
-      <div className="grid md:grid-cols-[1fr_auto] md:gap-x-5">
-        <Heading
-          id="wall-task"
-          className="grid gap-2 border-0 pb-0 text-2xl leading-tight sm:text-3xl"
-        >
-          <Badge className="px-3 py-1 text-sm font-semibold tracking-normal">
-            Aufgabe 1{progress.completed && ' · Erledigt'}
-          </Badge>
-          Den Roboter um die Mauer führen
-        </Heading>
-        <Text className="col-span-full pt-2 text-pretty max-md:pb-3">
-          Führe den Roboter mit Blöcken um die Mauer. Probiere zuerst{' '}
-          <strong>‚Gehe nach oben‘</strong> mit <strong>Einzelschritt</strong> aus.
+    <section aria-label="Aufgabe 1" className="grid min-w-0 gap-2 wrap-anywhere">
+      <div className="grid items-center gap-x-2 grid-cols-[1fr_auto]">
+        <Text className="text-pretty text-sm">
+          {progress.completed ? (
+            <strong>Ziel erreicht! Probiere einen anderen Weg.</strong>
+          ) : (
+            <>
+              Teste mit <strong>Einzelschritt</strong> den Weg zum Ziel.
+            </>
+          )}
         </Text>
         <Hints />
       </div>

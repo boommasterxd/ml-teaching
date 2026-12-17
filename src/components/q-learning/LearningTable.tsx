@@ -1,10 +1,9 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { type ChangeEvent, useCallback, useState } from 'react';
 import {
   type Learning,
   type Machine,
   alpha,
-  cellIndex,
   directionKeys,
   directions,
   discount,
@@ -141,22 +140,21 @@ function Calculation({ learning, round }: Machine) {
 
 export default function LearningTable({
   machine,
+  index,
+  select,
   clear,
   disabled,
 }: {
   machine: Machine;
+  index: number;
+  select: (index: number) => void;
   clear?: () => void;
   disabled: boolean;
 }) {
-  const { learning, round } = machine;
-  const current = learning.last?.from ?? cellIndex(round);
-  const [selection, select] = useState<{ learning: Learning; index: number }>();
-  const index = selection?.learning === learning ? selection.index : current;
+  const { learning } = machine;
   const choose = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      select({ learning, index: Number(event.currentTarget.value) });
-    },
-    [learning],
+    (event: ChangeEvent<HTMLSelectElement>) => select(Number(event.currentTarget.value)),
+    [select],
   );
   const [expanded, expand] = useState(false);
   const toggle = useCallback(
@@ -164,23 +162,18 @@ export default function LearningTable({
     [],
   );
   return (
-    <Card
+    <section
       id="q-werte"
       tabIndex={-1}
-      className="control-focus min-w-0 scroll-mt-24 gap-4 py-4 text-sm"
+      className="control-focus grid min-w-0 scroll-mt-24 gap-1 border-t pt-2 text-sm wrap-anywhere"
     >
-      <CardHeader className="px-4">
-        <CardTitle className="robot-heading text-xl">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-0">
+        <CardTitle as="h3" className="robot-heading text-lg">
           <TableProperties aria-hidden="true" />
           Q-Werte
         </CardTitle>
-        <CardDescription>
-          Ein Q-Wert zeigt, wie sehr sich eine Richtung auf diesem Feld voraussichtlich lohnt.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid min-w-0 grid-cols-1 gap-3 px-4">
         <NativeSelect
-          className="w-full"
+          className="min-w-0 flex-1 basis-36"
           aria-label="Feld auswählen"
           value={index}
           onChange={choose}
@@ -191,9 +184,14 @@ export default function LearningTable({
             </NativeSelectOption>
           ))}
         </NativeSelect>
+      </CardHeader>
+      <CardContent className="grid min-w-0 grid-cols-1 gap-2 px-0">
         <Values learning={learning} index={index} />
         <Calculation {...machine} />
-        <details className="border-t" onToggle={toggle}>
+        <CardDescription>
+          Der Q-Wert schätzt, wie sehr sich eine Richtung auf diesem Feld lohnt.
+        </CardDescription>
+        <details className="border-t [&_[data-slot=table-container]]:max-h-64" onToggle={toggle}>
           <summary className="control-focus cursor-pointer py-3 font-medium">
             Ganze Q-Tabelle anzeigen
           </summary>
@@ -210,6 +208,6 @@ export default function LearningTable({
           </Button>
         )}
       </CardContent>
-    </Card>
+    </section>
   );
 }
