@@ -1,7 +1,6 @@
 import { type Machine, cellIndex, directionKeys, valuesAt } from './q-learning-command';
 import { move } from './q-learning-grid';
 
-export const explorationRates = [0, 10, 30, 60] as const;
 export type Strategy = { exploration: number };
 
 // Mulberry32 indexed by draw number so worker batch boundaries never affect the sequence.

@@ -2,6 +2,7 @@ import { Blocks, Map as MapIcon } from 'lucide-react';
 import type { ChangeEventHandler, ReactNode, Ref } from 'react';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { CardTitle } from '@/components/ui/card';
+import type { Progress } from './TaskProgress';
 
 export default function WorkspaceHeading({
   program,
@@ -41,6 +42,7 @@ export function MissionPicker({
   completed,
   children,
   learned,
+  strategy,
   prepare,
 }: {
   picker: Ref<HTMLSelectElement>;
@@ -50,6 +52,7 @@ export function MissionPicker({
   completed: boolean;
   children: ReactNode;
   learned: boolean;
+  strategy: Progress;
   prepare?: () => void;
 }) {
   return (
@@ -70,9 +73,15 @@ export function MissionPicker({
         <NativeSelectOption value="loop">
           Mission 2 · Q-Learning{learned && ' ✓'}
         </NativeSelectOption>
-        <NativeSelectOption value="compare">Mission 3 · Strategien vergleichen</NativeSelectOption>
+        <NativeSelectOption value="compare">
+          Mission 3 · Strategien vergleichen{strategy.completed === 3 && ' ✓'}
+        </NativeSelectOption>
       </NativeSelect>
-      {selected !== 'compare' && (
+      {selected === 'compare' ? (
+        <p className="text-sm font-medium text-muted-foreground">
+          Wann lohnt es sich, neue Wege auszuprobieren?
+        </p>
+      ) : (
         <p className="text-sm font-medium text-muted-foreground">
           {selected === 'loop'
             ? 'Der Roboter lernt aus Punkten.'
@@ -80,6 +89,12 @@ export function MissionPicker({
         </p>
       )}
       {children}
+      {selected === 'compare' && (
+        <p className="text-sm text-pretty">
+          <strong>Aufgabe {strategy.step} · </strong>
+          {instructions[strategy.step - 1]}
+        </p>
+      )}
       {selected === 'loop' && (
         <p className="text-sm">
           {discover ? (
@@ -95,3 +110,9 @@ export function MissionPicker({
     </>
   );
 }
+
+const instructions = [
+  'Trainiere Roboter A und starte dann die Testfahrt. Welchen Schatz findet er, wenn er bei jedem Schritt die Richtung mit dem höchsten Q-Wert wählt?',
+  'Stelle mit dem Regler ein, wie oft Roboter B eine zufällige Richtung wählt. Trainiere ihn und teste, ob er den größeren Schatz findet.',
+  'Starte das Rennen. Beide Roboter wählen jetzt bei jedem Schritt die Richtung mit dem höchsten Q-Wert. Wer sammelt mehr Punkte?',
+];

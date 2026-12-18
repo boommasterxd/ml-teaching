@@ -27,7 +27,7 @@ export function useLessonProgress(pause: () => void, focus: () => void) {
   return { step, completed, complete, select, advance };
 }
 
-type Progress = ReturnType<typeof useLessonProgress>;
+export type Progress = ReturnType<typeof useLessonProgress>;
 
 export function TaskProgress({
   wall,
@@ -85,7 +85,7 @@ export function TaskProgress({
               value={step}
               variant={active ? 'default' : 'outline'}
               className={cn(
-                'min-h-11 gap-1 px-2 disabled:opacity-100 has-[>svg]:px-2',
+                'min-h-11 gap-1 px-2 transition-none disabled:opacity-100 has-[>svg]:px-2',
                 !wall && 'text-xs max-[360px]:flex-col max-[360px]:gap-0 max-[360px]:px-1',
               )}
               onClick={choose}

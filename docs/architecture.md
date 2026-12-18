@@ -91,6 +91,16 @@ after each move. The worker uses the shared 20% exploration setting, otherwise
 choosing a direction with the highest Q-value. Continuing keeps the table
 and compares the current batch with all previous rounds.
 
+Mission 3 compares two independent runs on the same board. A always chooses
+the highest Q-value. B explores with a selected probability of 10–100% in
+increments of ten percentage points. Both train for 200 rounds from empty
+tables using the same deterministic draw sequence and tie order. Testing
+uses greedy choices only. The race replays the last completed test for each
+robot in lockstep for up to 50 moves. The higher net score wins. Reduced
+motion shows the final positions immediately. Leaving an exercise disposes
+its worker and timer. Only completed test results survive navigation within
+the mounted workspace.
+
 Learners can choose directions
 directly, combine a condition with random and greedy choices, or use one
 epsilon-greedy selector. Ties among the best actions are sampled uniformly. Moving captures the old state,

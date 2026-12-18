@@ -255,6 +255,7 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
   const next = useCallback(() => openTask('loop'), [openTask]);
   const [example, setExample] = useState(exampleStart);
   const lessonProgress = useLessonProgress(pause, next);
+  const strategy = useLessonProgress(pause, compare);
   const discover = learn && lessonProgress.step < 3;
   const restart = useCallback(() => {
     trainer.reset();
@@ -290,6 +291,7 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     toggle,
     discover,
     lessonProgress,
+    strategy,
     setExample,
     machine: learn ? lesson : program,
     lessonKey: draft ? 'training' : 'example',
@@ -418,14 +420,13 @@ export default function RobotWorkspace() {
           completed={state.progress.completed && state.otherCompleted}
           prepare={prepare}
           learned={task.lessonProgress.completed === 3}
+          strategy={task.strategy}
         >
-          {!task.comparing && (
-            <TaskProgress
-              wall={task.learn ? undefined : state}
-              lesson={task.lessonProgress}
-              switchMap={run.switchMap}
-            />
-          )}
+          <TaskProgress
+            wall={task.selected === 'wall' ? state : undefined}
+            lesson={task.comparing ? task.strategy : task.lessonProgress}
+            switchMap={run.switchMap}
+          />
         </MissionPicker>
         <div
           id="mission"
@@ -436,7 +437,7 @@ export default function RobotWorkspace() {
           <WallTask state={state} switchMap={run.switchMap} next={task.next} />
         </div>
       </div>
-      <ComparisonTask active={task.comparing} />
+      <ComparisonTask active={task.comparing} progress={task.strategy} />
       <Discovery
         active={task.discover}
         step={task.lessonProgress.step}
