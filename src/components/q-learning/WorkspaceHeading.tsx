@@ -39,6 +39,8 @@ export function MissionPicker({
   toggle,
   discover,
   completed,
+  children,
+  learned,
   prepare,
 }: {
   picker: Ref<HTMLSelectElement>;
@@ -46,37 +48,38 @@ export function MissionPicker({
   toggle: ChangeEventHandler<HTMLSelectElement>;
   discover: boolean;
   completed: boolean;
+  children: ReactNode;
+  learned: boolean;
   prepare?: () => void;
 }) {
   return (
     <>
-      <div className="grid min-w-0 gap-1">
-        <NativeSelect
-          aria-label="Mission auswählen"
-          onFocus={prepare}
-          onPointerDown={prepare}
-          onPointerEnter={prepare}
-          className="w-full"
-          ref={picker}
-          value={selected}
-          onChange={toggle}
-        >
-          <NativeSelectOption value="wall">
-            Mission 1 · Grundlagen mit Blöcken{completed && ' ✓'}
-          </NativeSelectOption>
-          <NativeSelectOption value="loop">Mission 2 · Q-Learning</NativeSelectOption>
-          <NativeSelectOption value="compare">
-            Mission 3 · Strategien vergleichen
-          </NativeSelectOption>
-        </NativeSelect>
-        {selected !== 'compare' && (
-          <p className="text-sm font-medium">
-            {selected === 'loop'
-              ? 'Der Roboter lernt aus Punkten.'
-              : 'Du gibst jeden Schritt mit Blöcken vor.'}
-          </p>
-        )}
-      </div>
+      <NativeSelect
+        aria-label="Mission auswählen"
+        onFocus={prepare}
+        onPointerDown={prepare}
+        onPointerEnter={prepare}
+        className="w-full"
+        ref={picker}
+        value={selected}
+        onChange={toggle}
+      >
+        <NativeSelectOption value="wall">
+          Mission 1 · Grundlagen mit Blöcken{completed && ' ✓'}
+        </NativeSelectOption>
+        <NativeSelectOption value="loop">
+          Mission 2 · Q-Learning{learned && ' ✓'}
+        </NativeSelectOption>
+        <NativeSelectOption value="compare">Mission 3 · Strategien vergleichen</NativeSelectOption>
+      </NativeSelect>
+      {selected !== 'compare' && (
+        <p className="text-sm font-medium text-muted-foreground">
+          {selected === 'loop'
+            ? 'Der Roboter lernt aus Punkten.'
+            : 'Du gibst jeden Schritt mit Blöcken vor.'}
+        </p>
+      )}
+      {children}
       {selected === 'loop' && (
         <p className="text-sm">
           {discover ? (

@@ -25,6 +25,7 @@ type Props = {
   editor: Editor;
   draft: Draft & { expression: Expression };
   restart: () => void;
+  next?: () => void;
 };
 
 function RoundSelection({
@@ -107,7 +108,7 @@ function Tempo({ state, run }: Pick<Props, 'state' | 'run'>) {
   );
 }
 
-export default function TrainingControls({ state, run, editor, draft, restart }: Props) {
+export default function TrainingControls({ state, run, editor, draft, restart, next }: Props) {
   const [count, change] = useState(String(state.rounds));
   const host = useRef<HTMLDivElement>(null);
   const controls = useRef<HTMLFieldSetElement>(null);
@@ -178,7 +179,7 @@ export default function TrainingControls({ state, run, editor, draft, restart }:
         </FieldSet>
       </FieldSet>
       <TrainingProgress state={state} count={Number(count)} />
-      <TrainingSummary state={state} />
+      <TrainingSummary state={state} next={next} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
         <p id="reset-warning" className="text-sm">
           Beim Zurücksetzen gehen alle gelernten Q-Werte verloren.
@@ -206,13 +207,22 @@ export default function TrainingControls({ state, run, editor, draft, restart }:
   );
 }
 
-function TrainingSummary({ state }: { state: TrainingState }) {
-  return state.phase === 'complete' ? (
-    <output className="text-sm font-medium">
-      Schatz erreicht · {state.goals} von {state.completed} Runden.
-      {state.previous > 0
-        ? ` Davor waren es ${state.previousGoals} von ${state.previous} Runden.`
-        : ' Wähle „Weitertrainieren“ und vergleiche die Ergebnisse.'}
-    </output>
-  ) : null;
+function TrainingSummary({ state, next }: Pick<Props, 'state' | 'next'>) {
+  return (
+    <>
+      {state.phase === 'complete' ? (
+        <output className="text-sm font-medium">
+          Schatz erreicht · {state.goals} von {state.completed} Runden.
+          {state.previous > 0
+            ? ` Davor waren es ${state.previousGoals} von ${state.previous} Runden.`
+            : ' Wähle „Weitertrainieren“ und vergleiche die Ergebnisse.'}
+        </output>
+      ) : null}
+      {next && (
+        <Button className="min-h-11 justify-self-start" onClick={next}>
+          Nächste Mission
+        </Button>
+      )}
+    </>
+  );
 }

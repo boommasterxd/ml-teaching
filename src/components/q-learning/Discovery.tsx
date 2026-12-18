@@ -1,6 +1,6 @@
 import { type Direction, initialRound } from '@/lib/q-learning-grid';
 import { type Machine, directions, executeStep, isDirection } from '@/lib/q-learning-command';
-import { type MouseEvent, useCallback, useRef, useState } from 'react';
+import { type MouseEvent, useCallback, useState } from 'react';
 import QLearningGrid, { DirectionButtons } from '@/components/QLearningGrid';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -33,27 +33,32 @@ function predictionResult(machine: Machine, guess: Direction) {
   return `${correct ? 'Richtig!' : 'Du hast auf „' + directions[guess] + '“ getippt.'} Der Roboter wählt „${directions[last.direction]}“, weil ${number(last.old)} der höchste Q-Wert war. ${explain(machine)}`;
 }
 
-export default function Discovery({ active, build }: { active: boolean; build: () => void }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [machine, setMachine] = useState(start);
+export default function Discovery({
+  active,
+  step,
+  complete,
+  advance,
+}: {
+  active: boolean;
+  step: number;
+  complete: (task: number) => void;
+  advance: () => void;
+}) {
+  const [manual, setManual] = useState(start);
   const [beforeGoal, remember] = useState<Machine>();
-  const [predict, setPredict] = useState(false);
+  const [prediction, setPrediction] = useState<Machine>();
   const [guess, setGuess] = useState<Direction>();
+  const predict = step === 2;
+  const machine = predict ? (prediction ?? beforeGoal ?? start) : manual;
   const goal = machine.round.outcome === 'goal';
   const reset = useCallback(() => {
-    setMachine(start);
-    setPredict(false);
-    setGuess(undefined);
-    remember(undefined);
-  }, []);
-  const predictMove = useCallback(() => {
-    if (beforeGoal) {
-      setMachine(beforeGoal);
-      setPredict(true);
-      heading.current?.focus();
+    if (predict) {
+      setPrediction(undefined);
       setGuess(undefined);
+    } else {
+      setManual(start);
     }
-  }, [beforeGoal]);
+  }, [predict]);
   const choose = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const direction = event.currentTarget.value;
@@ -70,12 +75,19 @@ export default function Discovery({ active, build }: { active: boolean; build: (
       }
       if (predict) {
         setGuess(direction);
-      } else if (next.round.outcome === 'goal') {
+        setPrediction(next);
+        complete(2);
+        return;
+      }
+      setManual(next);
+      if (next.round.outcome === 'goal') {
+        complete(1);
+        setPrediction(undefined);
+        setGuess(undefined);
         remember({ round: machine.round, learning: { table: next.learning.table } });
       }
-      setMachine(next);
     },
-    [machine, goal, predict],
+    [machine, goal, predict, complete],
   );
   if (!active) {
     return null;
@@ -88,12 +100,7 @@ export default function Discovery({ active, build }: { active: boolean; build: (
       className="control-focus col-span-full mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-3 p-3 sm:p-5 md:grid-cols-[2fr_3fr] md:gap-8"
     >
       <QLearningGrid machine={machine} locked={false} automatic={false}>
-        <Heading
-          ref={heading}
-          tabIndex={-1}
-          className="control-focus scroll-mt-24 border-0 pb-0 text-xl"
-          aria-live="polite"
-        >
+        <Heading className="control-focus scroll-mt-24 border-0 pb-0 text-xl" aria-live="polite">
           {predict ? 'Aufgabe 2 · Was wählt der Roboter?' : 'Aufgabe 1 · Punkte sammeln'}
         </Heading>
         <p className="text-sm">
@@ -108,19 +115,16 @@ export default function Discovery({ active, build }: { active: boolean; build: (
           <DirectionButtons labeled onClick={choose} disabled={goal} />
         </FieldSet>
         <output className="text-sm font-medium">
-          {guess ? predictionResult(machine, guess) : prompt}
+          {predict && guess ? predictionResult(machine, guess) : prompt}
         </output>
         <div className="flex flex-wrap gap-2">
           {goal && (
-            <Button
-              className="min-h-11 h-auto whitespace-normal"
-              onClick={predict ? build : predictMove}
-            >
-              {predict ? 'Aufgabe 3 · Lernschleife bauen' : 'Weiter zu Aufgabe 2'}
+            <Button className="min-h-11 h-auto whitespace-normal" onClick={advance}>
+              Nächste Aufgabe
             </Button>
           )}
           <Button className="min-h-11" variant="ghost" onClick={reset}>
-            Von vorn beginnen
+            {predict ? 'Noch einmal tippen' : 'Von vorn beginnen'}
           </Button>
         </div>
       </QLearningGrid>

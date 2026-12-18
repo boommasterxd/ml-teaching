@@ -74,7 +74,7 @@ type Props = {
   setMachine: (machine: Machine) => void;
   train: () => void;
   compare: () => void;
-  revisit: () => void;
+  complete: (step: number) => void;
 };
 export function ExampleControls({
   editor,
@@ -82,7 +82,7 @@ export function ExampleControls({
   edit,
   machine,
   setMachine,
-  revisit,
+  complete,
   train,
   compare,
 }: Props) {
@@ -110,12 +110,15 @@ export function ExampleControls({
       return fail(draft);
     }
     const { update } = result.learning;
+    if (results.some((previous) => previous.formula !== update.formula)) {
+      complete(3);
+    }
     setResults((previous) => [
       ...previous.filter((item) => item.formula !== update.formula).slice(-1),
       update,
     ]);
     setMachine(result);
-  }, [moved, written, draft, machine, setMachine]);
+  }, [moved, written, draft, machine, setMachine, results, complete]);
   return (
     <>
       <p className="text-sm">{guidance(results.length, written)}</p>
@@ -146,7 +149,7 @@ export function ExampleControls({
       <Results results={results} />
       {results.length === 2 && (
         <Button className="min-h-11 justify-self-start" onClick={compare}>
-          Weiter zu Mission 3
+          Nächste Mission
         </Button>
       )}
       <Button
@@ -157,9 +160,6 @@ export function ExampleControls({
         focusableWhenDisabled
       >
         Mit Lernschleife trainieren
-      </Button>
-      <Button className="min-h-11 justify-self-start" variant="ghost" onClick={revisit}>
-        Zurück zu Aufgabe 2
       </Button>
       <div className="lg:hidden">
         <RoundResult round={machine.round} compact />

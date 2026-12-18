@@ -46,11 +46,11 @@ function Hints({ returning }: { returning: boolean }) {
 }
 
 function instruction({ round, progress, phase, otherCompleted }: State) {
-  if (progress.completed && otherCompleted) {
+  if (progress.completed && otherCompleted && round.returning && phase === 'goal') {
     return 'Beide Wege geschafft! Du hast jeden Schritt vorgegeben. In Mission 2 lernt der Roboter, selbst zu entscheiden.';
   }
-  if (progress.completed) {
-    return 'Schatz gefunden! Was passiert, wenn Start und Schatz die Plätze tauschen? Wähle „Start und Schatz tauschen“ und beobachte deinen Roboter.';
+  if (progress.completed && phase === 'goal') {
+    return 'Schatz gefunden! Was passiert, wenn Start und Schatz die Plätze tauschen? Wähle „Nächste Aufgabe“ und beobachte deinen Roboter.';
   }
   if (round.outcome === 'goal') {
     return 'Du hast den Roboter selbst zum Schatz gesteuert. Baue den Weg jetzt mit Bewegungsblöcken nach und drücke „Start“.';
@@ -79,32 +79,28 @@ export default function WallTask({
   const { progress, round, phase, otherCompleted } = state;
   const done = progress.completed && otherCompleted;
   const returning = !!round.returning;
+  const advance = useCallback(() => {
+    document.getElementById('mission')?.focus();
+    switchMap();
+  }, [switchMap]);
   return (
     <section aria-label="Mission 1" className="grid min-w-0 gap-2 wrap-anywhere">
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-2">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 sm:gap-x-6">
         <Text className="text-pretty text-sm" aria-live="polite">
           <strong>{returning ? 'Aufgabe 2' : 'Aufgabe 1'} · </strong>
           {instruction(state)}
         </Text>
         <Hints key={String(returning)} returning={returning} />
       </div>
-      {(progress.completed || returning) && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            className="min-h-11"
-            variant={returning || done ? 'outline' : 'default'}
-            disabled={locked(phase)}
-            focusableWhenDisabled
-            onClick={switchMap}
-          >
-            {returning ? 'Zurück zur ersten Aufgabe' : 'Start und Schatz tauschen'}
-          </Button>
-          {done && (
-            <Button className="min-h-11" disabled={locked(phase)} onClick={next}>
-              Weiter zu Mission 2 · Q-Learning
-            </Button>
-          )}
-        </div>
+      {progress.completed && (
+        <Button
+          className="min-h-11 justify-self-start"
+          disabled={locked(phase)}
+          focusableWhenDisabled
+          onClick={returning && done ? next : advance}
+        >
+          {returning && done ? 'Nächste Mission' : 'Nächste Aufgabe'}
+        </Button>
       )}
       {progress.completed && (
         <div className="grid gap-2" aria-live="polite" aria-atomic="true">

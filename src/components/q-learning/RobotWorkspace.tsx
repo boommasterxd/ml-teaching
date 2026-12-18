@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { type Editor, createRun, initialState, locked, phases } from './program-run';
 import { Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
 import QLearningGrid, { RoundResult } from '@/components/QLearningGrid';
+import { TaskProgress, useLessonProgress } from './TaskProgress';
 import { createTraining, initialTraining } from './training-run';
 import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -242,20 +243,19 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     picker.current?.focus();
     picker.current?.scrollIntoView({ block: 'center' });
   }, []);
-  const compare = useCallback(() => openTask('compare'), [openTask]);
+  const pause = useCallback(() => {
+    if (training.phase === 'running' || training.phase === 'stepping') {
+      trainer.pause();
+    }
+  }, [training.phase, trainer]);
+  const compare = useCallback(() => {
+    pause();
+    openTask('compare');
+  }, [openTask, pause]);
   const next = useCallback(() => openTask('loop'), [openTask]);
   const [example, setExample] = useState(exampleStart);
-  const [building, setBuilding] = useState(false);
-  const discover = learn && !building;
-  const build = useCallback(() => {
-    setBuilding(true);
-    openTask('loop');
-  }, [openTask]);
-  const revisit = useCallback(() => {
-    setBuilding(false);
-    openTask('loop');
-  }, [openTask]);
-
+  const lessonProgress = useLessonProgress(pause, next);
+  const discover = learn && lessonProgress.step < 3;
   const restart = useCallback(() => {
     trainer.reset();
     setDraft(undefined);
@@ -267,17 +267,13 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
       if (locked(phase) || phase === 'stepped') {
         run.stop();
       }
-      if (training.phase === 'running' || training.phase === 'stepping') {
-        trainer.pause();
-      }
+      pause();
       request();
       select(event.target.value);
     },
-    [run, phase, request, training.phase, trainer],
+    [run, phase, request, pause],
   );
-  const lessonKey = draft ? 'training' : 'example';
   const lesson = draft ? training : example;
-  const machine = learn ? lesson : program;
   return {
     learn,
     comparing,
@@ -293,11 +289,10 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     example,
     toggle,
     discover,
-    build,
-    revisit,
+    lessonProgress,
     setExample,
-    machine,
-    lessonKey,
+    machine: learn ? lesson : program,
+    lessonKey: draft ? 'training' : 'example',
   };
 }
 
@@ -391,17 +386,18 @@ function LessonControls({
             setMachine={task.setExample}
             train={train}
             compare={task.compare}
-            revisit={task.revisit}
+            complete={task.lessonProgress.complete}
           />
         </div>
       )}
-      {task.learn && task.draft?.expression && loop.editor.current && (
+      {task.learn && !task.discover && task.draft?.expression && loop.editor.current && (
         <TrainingControls
           editor={loop.editor.current}
           draft={task.draft}
           state={task.training}
           run={task.trainer}
           restart={returnToExample}
+          next={task.lessonProgress.completed === 3 ? task.compare : undefined}
         />
       )}
     </>
@@ -413,7 +409,7 @@ export default function RobotWorkspace() {
   const title = task.draft ? 'Training ab 0' : 'Beispiel mit vorbereiteten Werten';
   return (
     <div className="grid grid-cols-1 gap-2 sm:gap-4 lg:grid-cols-[clamp(21rem,33vw,28rem)_minmax(0,1fr)]">
-      <div className="grid min-w-0 items-center gap-2 border-y py-2 col-span-full lg:grid-cols-[21rem_1fr]">
+      <div className="col-span-full grid min-w-0 grid-cols-1 items-center gap-2.5 border-y py-3 lg:gap-y-3 lg:py-4 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-x-8">
         <MissionPicker
           picker={task.picker}
           selected={task.selected}
@@ -421,7 +417,16 @@ export default function RobotWorkspace() {
           discover={task.discover}
           completed={state.progress.completed && state.otherCompleted}
           prepare={prepare}
-        />
+          learned={task.lessonProgress.completed === 3}
+        >
+          {!task.comparing && (
+            <TaskProgress
+              wall={task.learn ? undefined : state}
+              lesson={task.lessonProgress}
+              switchMap={run.switchMap}
+            />
+          )}
+        </MissionPicker>
         <div
           id="mission"
           tabIndex={-1}
@@ -432,7 +437,12 @@ export default function RobotWorkspace() {
         </div>
       </div>
       <ComparisonTask active={task.comparing} />
-      <Discovery active={task.discover} build={task.build} />
+      <Discovery
+        active={task.discover}
+        step={task.lessonProgress.step}
+        complete={task.lessonProgress.complete}
+        advance={task.lessonProgress.advance}
+      />
       {!task.discover && (
         <Card
           hidden={task.comparing}
