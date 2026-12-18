@@ -27,6 +27,7 @@ import {
   move,
   returnGrid,
   rewards,
+  wallIndex,
   wallStart,
 } from '@/lib/q-learning-grid';
 import { Button } from './ui/button';
@@ -349,6 +350,8 @@ export default function QLearningGrid({
     },
     [choose],
   );
+  const impact = wallIndex(round);
+  const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
   const inspection = useMemo(
     () => ({ learning, index, shown, predict, flash, choose: inspect }),
     [learning, index, shown, predict, flash, inspect],
@@ -375,6 +378,7 @@ export default function QLearningGrid({
               row={round.row}
               column={round.column}
               inspection={inspection}
+              highlighted={highlighted}
             />
           </div>
           <Legend />

@@ -14,6 +14,7 @@ import type { Editor } from './program-run';
 import { FieldError } from '@/components/ui/field';
 import type { Machine } from '@/lib/q-learning-command';
 import { RoundResult } from '@/components/QLearningGrid';
+import StepFeedback from './StepFeedback';
 import { Text } from '@/components/ui/typography';
 
 function Hint({ edit }: { edit: (action: Edit) => void }) {
@@ -145,7 +146,11 @@ export function ExampleControls({
           Beispiel neu starten
         </Button>
       </div>
-      <output className="text-sm font-medium">{status(machine)}</output>
+      {moved ? (
+        <StepFeedback machine={machine} />
+      ) : (
+        <output className="text-sm font-medium">Nächster Schritt: Gehe nach rechts</output>
+      )}
       <Results results={results} />
       {results.length === 2 && (
         <Button className="min-h-11 justify-self-start" onClick={compare}>
@@ -167,16 +172,6 @@ export function ExampleControls({
     </>
   );
 }
-function status({ learning, round }: Machine) {
-  if (learning.update) {
-    return 'Q-Wert gespeichert. Der neue Q-Wert liegt genau zwischen dem alten Wert und dem Zielwert.';
-  }
-  if (learning.last) {
-    return `Erhaltene Punkte: ${number(round.reward)} · Bester Q-Wert am neuen Feld: ${number(learning.last.best)} · Nächster Schritt: Q-Wert anpassen`;
-  }
-  return 'Nächster Schritt: Gehe nach rechts';
-}
-
 function guidance(count: number, written: boolean) {
   if (count === 2) {
     return 'Trainiere mit deiner Regel. Wie oft erreicht der Roboter den Schatz?';

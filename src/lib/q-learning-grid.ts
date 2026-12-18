@@ -88,6 +88,16 @@ function destination(cell: string | undefined) {
   return cell === 'G' || comparisonReward(cell) !== undefined ? 'goal' : 'free';
 }
 
+export function wallIndex(round: Round) {
+  if (round.outcome !== 'wall' || !round.direction) {
+    return undefined;
+  }
+  const [dy, dx] = offsets[round.direction];
+  return (
+    (round.row + dy) * (round.comparison ? comparisonGrid : grid)[0].length + round.column + dx
+  );
+}
+
 export function move(round: Round, direction: Direction): Round {
   if (round.outcome === 'goal') {
     return round;

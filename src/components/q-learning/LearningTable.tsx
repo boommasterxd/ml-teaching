@@ -71,12 +71,14 @@ function Values({
                 </TableHead>
               )}
               {directionKeys.map((key) => {
-                const marked = flash && last?.from === field && last.direction === key;
+                const current = last?.from === field && last.direction === key;
+                const marked = flash && current;
                 return (
                   <TableCell
                     key={key}
                     data-changed={marked}
-                    className="data-[changed=true]:rounded-lg data-[changed=true]:bg-primary data-[changed=true]:font-bold data-[changed=true]:text-primary-foreground"
+                    data-pending={current && !learning.update}
+                    className="data-[pending=true]:rounded-lg data-[pending=true]:ring-2 data-[pending=true]:ring-primary data-[pending=true]:ring-inset data-[changed=true]:rounded-lg data-[changed=true]:bg-primary data-[changed=true]:font-bold data-[changed=true]:text-primary-foreground"
                   >
                     {marked && (
                       <>

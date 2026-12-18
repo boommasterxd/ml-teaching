@@ -83,7 +83,10 @@ either route. Completing both unlocks a shortcut to Mission 2. All missions
 remain directly selectable.
 
 Mission 2 starts with an independent, initially empty Q-table. Each manual
-move applies the standard update. Replaying the last decision before the
+move uses the standard update. On the first move and the move that reaches
+the treasure, the board shows the outcome with the previous table until the
+learner predicts the direction of the change. Either answer reveals the same
+computed update. Replaying the last decision before the
 treasure uses the learned table and a greedy choice, regardless of the
 learner’s prediction. The block exercise uses a separate prepared example.
 Training starts with zero values and applies the learner’s target expression
