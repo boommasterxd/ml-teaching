@@ -10,6 +10,7 @@ import {
   CircleDot,
   Gem,
 } from 'lucide-react';
+import FieldChoice, { type Inspection } from './q-learning/FieldChoice';
 import {
   type Learning,
   type Machine,
@@ -17,7 +18,7 @@ import {
   directions,
   isDirection,
 } from '@/lib/q-learning-command';
-import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   comparisonGrid,
   comparisonReward,
@@ -29,7 +30,6 @@ import {
   wallStart,
 } from '@/lib/q-learning-grid';
 import { Button } from './ui/button';
-import DirectionValues from './q-learning/DirectionValues';
 import { FieldSet } from './ui/field';
 import { Label } from './ui/label';
 import LearningTable from './q-learning/LearningTable';
@@ -130,7 +130,6 @@ function Cell({
         occupied && 'border-primary bg-primary text-primary-foreground',
       )}
     >
-      {children}
       {tile === '#' && <BrickWall className="size-4/5" />}
       {occupied && <Bot className={points ? 'size-1/2 self-end' : 'size-3/5'} />}
       {points && (
@@ -147,6 +146,7 @@ function Cell({
       {(tile === 'G' || tile === 'S') && (
         <Marker className={occupied ? 'absolute top-[5%] right-[5%] size-1/4' : 'size-1/2'} />
       )}
+      {children}
     </div>
   );
 }
@@ -158,9 +158,9 @@ export function Board({
   returning,
   visits,
   highlighted,
-  overlay,
+  inspection,
 }: Pick<typeof initialRound, 'row' | 'column' | 'comparison' | 'returning'> & {
-  overlay?: { learning: Learning; index: number };
+  inspection?: Inspection;
   visits?: Record<number, number>;
   highlighted?: readonly number[];
 }) {
@@ -169,7 +169,7 @@ export function Board({
   return (
     <div
       className={comparison ? 'grid grid-cols-7 gap-1' : 'grid grid-cols-5 gap-1.5'}
-      aria-hidden="true"
+      aria-hidden={inspection ? undefined : true}
     >
       {(comparison ? comparisonCells : routeCells).map((cell) => (
         <Cell
@@ -180,7 +180,14 @@ export function Board({
           trail={visits ? trailShade(visits[cell.index] ?? 0, peak) : undefined}
           highlighted={highlighted?.includes(cell.index)}
         >
-          {overlay?.index === cell.index && <DirectionValues {...overlay} />}
+          {inspection && cell.tile !== '#' && (
+            <FieldChoice
+              inspection={inspection}
+              field={cell.index}
+              tile={cell.tile}
+              occupied={row === cell.row && column === cell.column}
+            />
+          )}
         </Cell>
       ))}
     </div>
@@ -231,6 +238,7 @@ type GridProps = {
   clear?: () => void;
   locked: boolean;
   automatic: boolean;
+  predict?: boolean;
   children?: ReactNode;
 };
 
@@ -304,24 +312,47 @@ function ManualControls({
   );
 }
 
+function useValueFlash(learning: Learning, automatic: boolean) {
+  const { update, last } = learning;
+  const [expired, expire] = useState<Learning['update']>();
+  const flash = !automatic && !!update && update !== expired && update.value !== last?.old;
+  useEffect(() => {
+    if (!flash) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => expire(update), 1500);
+    return () => window.clearTimeout(timer);
+  }, [flash, update]);
+  return flash;
+}
+
 export default function QLearningGrid({
   machine,
   onChange,
   clear,
   locked,
   automatic,
+  predict = false,
   children,
 }: GridProps) {
   const { round, learning } = machine;
+  const flash = useValueFlash(learning, automatic);
   const [shown, show] = useState(false);
   const [selection, select] = useState<{ learning: Learning; index: number }>();
   const current = learning.last?.from ?? cellIndex(round);
   const index = selection?.learning === learning ? selection.index : current;
-  const overlay = useMemo(
-    () => (shown ? { learning, index } : undefined),
-    [shown, learning, index],
-  );
   const choose = useCallback((field: number) => select({ learning, index: field }), [learning]);
+  const inspect = useCallback(
+    (field: number) => {
+      choose(field);
+      show(true);
+    },
+    [choose],
+  );
+  const inspection = useMemo(
+    () => ({ learning, index, shown, predict, flash, choose: inspect }),
+    [learning, index, shown, predict, flash, inspect],
+  );
   return (
     <>
       <div className="grid min-w-0 content-start gap-2">
@@ -343,10 +374,14 @@ export default function QLearningGrid({
               returning={round.returning}
               row={round.row}
               column={round.column}
-              overlay={overlay}
+              inspection={inspection}
             />
           </div>
           <Legend />
+          <p className="text-center text-xs text-muted-foreground">
+            Tippe auf ein Feld, um seine Q-Werte zu sehen.
+            {!predict && ' Gibt es eine beste Richtung, zeigt ein Pfeil dorthin.'}
+          </p>
         </figure>
       </div>
       <div className="grid min-w-0 content-start gap-2">
@@ -357,6 +392,7 @@ export default function QLearningGrid({
           select={choose}
           clear={clear}
           disabled={locked}
+          flash={flash}
         />
         {onChange && <ManualControls round={round} onChange={onChange} locked={locked} />}
       </div>

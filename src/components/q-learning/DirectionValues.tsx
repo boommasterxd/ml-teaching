@@ -9,22 +9,23 @@ const markers = {
 };
 
 export default function DirectionValues({
+  flash,
   learning,
   index,
 }: {
+  flash: boolean;
   learning: Learning;
   index: number;
 }) {
   const values = valuesAt(learning, index);
   return (
-    <div className="absolute inset-0 z-10 rounded-lg ring-2 ring-primary">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
       {directionKeys.map((key) => {
         const [arrow, position] = markers[key];
         const full = displayValue(values[key]);
         const value =
           full.length > 6 ? values[key].toExponential(1).replace('.', ',').replace('+', '') : full;
-        const changed =
-          learning.update && learning.last?.from === index && learning.last.direction === key;
+        const changed = flash && learning.last?.from === index && learning.last.direction === key;
         return (
           <span
             key={key}

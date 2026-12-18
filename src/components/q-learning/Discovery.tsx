@@ -99,7 +99,7 @@ export default function Discovery({
       tabIndex={-1}
       className="control-focus col-span-full mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-3 p-3 sm:p-5 md:grid-cols-[2fr_3fr] md:gap-8"
     >
-      <QLearningGrid machine={machine} locked={false} automatic={false}>
+      <QLearningGrid machine={machine} locked={false} automatic={false} predict={predict && !guess}>
         <Heading className="control-focus scroll-mt-24 border-0 pb-0 text-xl" aria-live="polite">
           {predict ? 'Aufgabe 2 · Was wählt der Roboter?' : 'Aufgabe 1 · Punkte sammeln'}
         </Heading>
