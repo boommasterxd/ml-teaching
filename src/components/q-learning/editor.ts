@@ -12,6 +12,7 @@ import {
   arrangeExample,
   insertHint,
   inspectExample,
+  learningProgram,
   preparedMove,
   previewTraining,
   wrapTarget,
@@ -79,7 +80,8 @@ export type Edit =
   | 'home'
   | { remove: string };
 
-function createStart(workspace: Blockly.WorkspaceSvg, example: boolean) {
+function createStart(workspace: Blockly.WorkspaceSvg, example: boolean, learning: boolean) {
+  const first = learning ? learningProgram() : { type: 'robot_move', fields: { DIRECTION: 'up' } };
   return Blockly.serialization.blocks.append(
     {
       type: startType,
@@ -87,7 +89,7 @@ function createStart(workspace: Blockly.WorkspaceSvg, example: boolean) {
       y: workspace.horizontalLayout ? 130 : 20,
       movable: false,
       deletable: false,
-      next: { block: example ? preparedMove : { type: 'robot_move', fields: { DIRECTION: 'up' } } },
+      next: { block: example ? preparedMove : first },
     },
     workspace,
   );
@@ -217,8 +219,8 @@ function insert(
   return block.id;
 }
 
-function program(workspace: Blockly.WorkspaceSvg, example: boolean) {
-  const start = createStart(workspace, example);
+function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: boolean) {
+  const start = createStart(workspace, example, learning);
   const root = example ? start.getNextBlock()! : start;
   if (example) {
     root.setEditable(false);
@@ -404,6 +406,7 @@ export function mountEditor(
   changed: () => void,
   close: () => void,
   example = false,
+  learning = false,
 ) {
   const removeStyles = installStyles();
   let workspace: Blockly.WorkspaceSvg | undefined;
@@ -427,7 +430,7 @@ export function mountEditor(
     drawer.autoClose = true;
     drawer.hide();
     editor.scroll(0, 0);
-    const blocks = program(editor, example);
+    const blocks = program(editor, example, learning);
     let target = 'root';
     function reveal(id: string) {
       const block = editor.getBlockById(id);

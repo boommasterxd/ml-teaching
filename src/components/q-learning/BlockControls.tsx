@@ -161,6 +161,7 @@ function Settings(props: Props) {
 }
 
 function Categories({
+  learningProgram,
   active,
   keys,
   change,
@@ -168,12 +169,13 @@ function Categories({
   disabled,
 }: {
   active?: Category;
+  learningProgram: boolean;
   keys: Category[];
   insert: (event: MouseEvent<HTMLButtonElement>) => void;
   change: (value?: Category, basic?: boolean) => void;
   disabled: boolean;
 }) {
-  const [expanded, expand] = useState(false);
+  const [expanded, expand] = useState(learningProgram);
   const basic = keys === categoryKeys && !expanded;
   const toggle = useCallback(() => {
     change();
@@ -282,6 +284,7 @@ function useBlockActions(edit: Props['edit'], target?: Snapshot['targets'][numbe
 }
 
 export default function BlockControls({
+  learningProgram,
   snapshot,
   edit,
   phase,
@@ -290,6 +293,7 @@ export default function BlockControls({
   selectCategory,
   selectTarget,
 }: Props & {
+  learningProgram: boolean;
   children: ReactNode;
   category?: Category;
   selectCategory: (key?: Category, basic?: boolean) => void;
@@ -343,6 +347,7 @@ export default function BlockControls({
       </div>
       <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
         <Categories
+          learningProgram={learningProgram}
           keys={snapshot?.draft ? exampleCategories : categoryKeys}
           active={active}
           change={selectCategory}

@@ -26,9 +26,11 @@ import { grid } from '@/lib/q-learning-grid';
 import { number } from '@/lib/q-learning-example';
 import { position } from './FieldChoice';
 
-const fields = Array.from(grid.join(''), (tile, index) => ({ tile, index }))
-  .filter(({ tile }) => tile !== '#')
-  .map(({ index }) => index);
+function openFields(layout: readonly string[]) {
+  return Array.from(layout.join(''), (tile, index) => ({ tile, index }))
+    .filter(({ tile }) => tile !== '#')
+    .map(({ index }) => index);
+}
 
 function label(key: Direction) {
   const name = directions[key];
@@ -36,10 +38,12 @@ function label(key: Direction) {
 }
 
 function Values({
+  fields,
   learning,
   index,
   flash,
 }: {
+  fields: number[];
   learning: Learning;
   index?: number;
   flash: boolean;
@@ -160,6 +164,7 @@ export default function LearningTable({
   disabled: boolean;
   flash: boolean;
 }) {
+  const fields = openFields(machine.round.layout ?? grid);
   const { learning } = machine;
   const { last } = learning;
   const choose = useCallback(
@@ -196,7 +201,7 @@ export default function LearningTable({
         </NativeSelect>
       </CardHeader>
       <CardContent className="grid min-w-0 grid-cols-1 gap-2 px-0">
-        <Values flash={flash} learning={learning} index={index} />
+        <Values fields={fields} flash={flash} learning={learning} index={index} />
         {last?.from === index && <Calculation {...machine} />}
         <CardDescription>
           Der Q-Wert schätzt, wie sehr sich eine Richtung auf diesem Feld lohnt.
@@ -205,7 +210,7 @@ export default function LearningTable({
           <summary className="control-focus cursor-pointer py-3 font-medium">
             Ganze Q-Tabelle anzeigen
           </summary>
-          {expanded && <Values flash={flash} learning={learning} />}
+          {expanded && <Values fields={fields} flash={flash} learning={learning} />}
         </details>
         {clear && (
           <Button

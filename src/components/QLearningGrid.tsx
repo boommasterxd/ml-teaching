@@ -89,6 +89,9 @@ function boardCells(layout: readonly string[]) {
 const cells = boardCells(grid);
 const returnCells = boardCells(returnGrid);
 const comparisonCells = boardCells(comparisonGrid);
+function tileName(tile: string) {
+  return tile === 'S' || tile === '#' || tile === 'G' ? landmarks[tile] : 'frei';
+}
 function describe(layout: readonly string[]) {
   return layout
     .map((line, row) =>
@@ -100,7 +103,7 @@ function describe(layout: readonly string[]) {
     )
     .join(' ');
 }
-const description = describe(grid);
+
 const returnDescription = describe(returnGrid);
 
 function Cell({
@@ -160,17 +163,22 @@ export function Board({
   visits,
   highlighted,
   inspection,
+  layout,
+  paint,
 }: Pick<typeof initialRound, 'row' | 'column' | 'comparison' | 'returning'> & {
   inspection?: Inspection;
+  layout?: readonly string[];
+  paint?: (event: MouseEvent<HTMLButtonElement>) => void;
   visits?: Record<number, number>;
   highlighted?: readonly number[];
 }) {
-  const routeCells = returning ? returnCells : cells;
+  const custom = useMemo(() => layout && boardCells(layout), [layout]);
+  const routeCells = custom ?? (returning ? returnCells : cells);
   const peak = visits ? Math.max(0, ...Object.values(visits)) : 0;
   return (
     <div
       className={comparison ? 'grid grid-cols-7 gap-1' : 'grid grid-cols-5 gap-1.5'}
-      aria-hidden={inspection ? undefined : true}
+      aria-hidden={inspection || paint ? undefined : true}
     >
       {(comparison ? comparisonCells : routeCells).map((cell) => (
         <Cell
@@ -181,6 +189,25 @@ export function Board({
           trail={visits ? trailShade(visits[cell.index] ?? 0, peak) : undefined}
           highlighted={highlighted?.includes(cell.index)}
         >
+          {paint && cell.tile === '.' && highlighted?.includes(cell.index) && (
+            <span aria-hidden="true" className="font-bold">
+              {highlighted.indexOf(cell.index)}
+            </span>
+          )}
+          {paint && (
+            <Button
+              variant="ghost"
+              className="absolute inset-0 size-full cursor-pointer rounded-lg p-0 hover:bg-primary/25"
+              value={cell.index}
+              onClick={paint}
+              aria-label={`Zeile ${cell.row + 1}, Spalte ${cell.column + 1}, ${tileName(cell.tile)}`}
+              aria-description={
+                highlighted?.includes(cell.index)
+                  ? 'Alter Weg, Schritt ' + highlighted.indexOf(cell.index)
+                  : undefined
+              }
+            />
+          )}
           {inspection && cell.tile !== '#' && (
             <FieldChoice
               inspection={inspection}
@@ -239,6 +266,7 @@ type GridProps = {
   clear?: () => void;
   locked: boolean;
   automatic: boolean;
+  hideLink?: boolean;
   predict?: boolean;
   children?: ReactNode;
 };
@@ -333,6 +361,7 @@ export default function QLearningGrid({
   clear,
   locked,
   automatic,
+  hideLink,
   predict = false,
   children,
 }: GridProps) {
@@ -352,14 +381,15 @@ export default function QLearningGrid({
   );
   const impact = wallIndex(round);
   const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
+  const layout = round.layout ?? grid;
   const inspection = useMemo(
-    () => ({ learning, index, shown, predict, flash, choose: inspect }),
-    [learning, index, shown, predict, flash, inspect],
+    () => ({ learning, index, shown, predict, flash, layout, choose: inspect }),
+    [learning, index, shown, predict, flash, layout, inspect],
   );
   return (
     <>
       <div className="grid min-w-0 content-start gap-2">
-        <WorkspaceHeading hideLink={!!children}>
+        <WorkspaceHeading hideLink={hideLink || !!children}>
           <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
             <Switch id="board-values" checked={shown} onCheckedChange={show} />
             Werte<span className="sr-only"> im Feld</span>
@@ -370,10 +400,11 @@ export default function QLearningGrid({
         </div>
         <figure
           className="grid gap-2"
-          aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${round.returning ? returnDescription : description}`}
+          aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
         >
           <div className="mx-auto w-full max-w-[19rem] px-10 py-3 sm:max-w-[clamp(16rem,calc(100svh-29rem),20rem)]">
             <Board
+              layout={round.layout}
               returning={round.returning}
               row={round.row}
               column={round.column}

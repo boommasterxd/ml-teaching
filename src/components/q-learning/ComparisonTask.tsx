@@ -251,7 +251,17 @@ function winner(a: Contestant, b: Contestant) {
   return `Roboter ${name} gewinnt mit ${Math.abs(difference)} Punkten Vorsprung. ${feedback(second, b.rate)}`;
 }
 
-function Race({ a, b, progress }: { a: Contestant; b: Contestant; progress: Lesson }) {
+function Race({
+  a,
+  b,
+  progress,
+  next,
+}: {
+  next: () => void;
+  a: Contestant;
+  b: Contestant;
+  progress: Lesson;
+}) {
   const { complete, select } = progress;
   const finish = useCallback(() => complete(3), [complete]);
   const change = useCallback(() => select(2), [select]);
@@ -265,6 +275,11 @@ function Race({ a, b, progress }: { a: Contestant; b: Contestant; progress: Less
         <Button variant="outline" className="min-h-11" onClick={change}>
           Zufällige Schritte ändern
         </Button>
+        {drive.finished && (
+          <Button className="min-h-11" onClick={next}>
+            Nächste Mission
+          </Button>
+        )}
         <p className="text-sm">
           Je {maxRounds} Trainingsrunden · Höchstens {movesPerRound} Schritte pro Testfahrt
         </p>
@@ -283,8 +298,10 @@ function Race({ a, b, progress }: { a: Contestant; b: Contestant; progress: Less
 
 export default function ComparisonTask({
   active,
+  next,
   progress,
 }: {
+  next: () => void;
   active: boolean;
   progress: Lesson;
 }) {
@@ -313,7 +330,7 @@ export default function ComparisonTask({
         Spalte 7 und unten das Ziel mit +40 Punkten in Zeile 7, Spalte 6.
       </p>
       {step === 3 && a && b ? (
-        <Race a={a} b={b} progress={progress} />
+        <Race next={next} a={a} b={b} progress={progress} />
       ) : (
         <Experiment key={step} saved={step === 1 ? a : b} save={save} progress={progress} />
       )}

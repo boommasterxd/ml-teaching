@@ -104,6 +104,16 @@ motion shows the final positions immediately. Leaving an exercise disposes
 its worker and timer. Only completed test results survive navigation within
 the mounted workspace.
 
+Mission 4 preserves the learned table across edits to a 5 × 5 board. Each
+training run uses 200 rounds with 30% exploration. Test drives use a fixed
+tie order and stop at the first repeated cell because the policy is fixed.
+Leaving the experiment discards its temporary board and training state.
+
+Free play has separate editable movement and Q-learning programs. Both use
+the same custom board and retain their blocks while the workspace is mounted.
+A changed board starts with empty Q-values. The shared editor rejects changes
+that cut off every path from the start to the treasure.
+
 Learners can choose directions
 directly, combine a condition with random and greedy choices, or use one
 epsilon-greedy selector. Ties among the best actions are sampled uniformly. Moving captures the old state,

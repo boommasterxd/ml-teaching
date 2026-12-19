@@ -1,6 +1,7 @@
 import { type Command, type Machine, type StepResult, maxRunMs } from '@/lib/q-learning-command';
 import { Program, isMove, programIssue } from './program';
 import { type Round, initialRound, wallStart } from '@/lib/q-learning-grid';
+import { customStart } from '@/lib/q-learning-layout';
 import type { mountEditor } from './editor';
 import { openWorker } from './run-worker';
 
@@ -95,6 +96,10 @@ function createTrips() {
   };
 }
 
+function beginning(round: Round) {
+  return round.layout ? customStart(round.layout) : wallStart(round.returning);
+}
+
 export function createRun(update: (state: State) => void) {
   let editor: RunEditor | null = null;
   let machine: Machine = { round: initialRound, learning: initialState.learning };
@@ -172,7 +177,7 @@ export function createRun(update: (state: State) => void) {
       return;
     }
     if (mode === 'start') {
-      reset(wallStart(machine.round.returning));
+      reset(beginning(machine.round));
     }
     if (!active) {
       fromStart = machine.round.steps === 0;
@@ -197,7 +202,8 @@ export function createRun(update: (state: State) => void) {
     reset,
     edited: () => reset(machine.round),
     switchMap,
-    clear: () => reset(wallStart(machine.round.returning), {}),
+    restart: () => reset(beginning(machine.round)),
+    clear: () => reset(beginning(machine.round), {}),
     pause: () => finish('paused'),
     stop: () => finish('stopped'),
   };

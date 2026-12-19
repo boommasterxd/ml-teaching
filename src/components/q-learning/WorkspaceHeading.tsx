@@ -76,19 +76,11 @@ export function MissionPicker({
         <NativeSelectOption value="compare">
           Mission 3 · Strategien vergleichen{strategy.completed === 3 && ' ✓'}
         </NativeSelectOption>
+        <NativeSelectOption value="experiment">Mission 4 · Wege verändern</NativeSelectOption>
+        <NativeSelectOption value="free">Freies Spiel</NativeSelectOption>
       </NativeSelect>
-      {selected === 'compare' ? (
-        <p className="text-sm font-medium text-muted-foreground">
-          Wann lohnt es sich, neue Wege auszuprobieren?
-        </p>
-      ) : (
-        <p className="text-sm font-medium text-muted-foreground">
-          {selected === 'loop'
-            ? 'Der Roboter lernt aus Punkten.'
-            : 'Du gibst jeden Schritt mit Blöcken vor.'}
-        </p>
-      )}
-      {children}
+      <p className="text-sm font-medium text-muted-foreground">{descriptions[selected]}</p>
+      {selected !== 'experiment' && selected !== 'free' && children}
       {selected === 'compare' && (
         <p className="text-sm text-pretty">
           <strong>Aufgabe {strategy.step} · </strong>
@@ -116,3 +108,11 @@ const instructions = [
   'Stelle mit dem Regler ein, wie oft Roboter B eine zufällige Richtung wählt. Trainiere ihn und teste, ob er den größeren Schatz findet.',
   'Starte das Rennen. Beide Roboter wählen jetzt bei jedem Schritt die Richtung mit dem höchsten Q-Wert. Wer sammelt mehr Punkte?',
 ];
+
+const descriptions: Record<string, string> = {
+  wall: 'Du gibst jeden Schritt mit Blöcken vor.',
+  loop: 'Der Roboter lernt aus Punkten.',
+  compare: 'Wann lohnt es sich, neue Wege auszuprobieren?',
+  experiment: 'Was passiert, wenn sich der Weg nach dem Training ändert?',
+  free: 'Gestalte dein Feld und programmiere deinen Roboter.',
+};

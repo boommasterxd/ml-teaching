@@ -2,6 +2,7 @@ import { type Machine, cellIndex, executeStep, percentages } from './q-learning-
 import { type Strategy, trainingDirection } from './q-learning-strategy';
 import { comparisonStart, initialRound } from './q-learning-grid';
 import type { Expression } from './q-learning-expression';
+import { customStart } from './q-learning-layout';
 import { writeExample } from './q-learning-example';
 
 export const maxRounds = 200;
@@ -90,6 +91,13 @@ function recordVisit(
   }
 }
 
+function beginning({ round }: Training) {
+  if (round.layout) {
+    return customStart(round.layout);
+  }
+  return round.comparison ? comparisonStart : initialRound;
+}
+
 function trainMove(state: Training, request: TrainingRequest): Training | null {
   const updated = learnMove(state, request);
   if (!updated) {
@@ -104,7 +112,7 @@ function trainMove(state: Training, request: TrainingRequest): Training | null {
     return { ...state, round: updated.round, learning: updated.learning, commands };
   }
   return {
-    round: state.round.comparison ? comparisonStart : initialRound,
+    round: beginning(state),
     learning: { table: updated.learning.table },
     commands,
     completed: state.completed + 1,

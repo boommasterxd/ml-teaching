@@ -28,6 +28,7 @@ export type Direction = keyof typeof offsets;
 export const rewards = { free: -1, blocked: -2, goal: 10 } as const;
 
 export type Round = {
+  layout?: readonly string[];
   comparison?: true;
   returning?: true;
   direction: Direction | null;
@@ -39,7 +40,7 @@ export type Round = {
   outcome: 'start' | 'free' | 'wall' | 'edge' | 'goal';
 };
 
-function startRound(layout: readonly string[]): Round {
+export function startRound(layout: readonly string[]): Round {
   const startRow = layout.findIndex((line) => line.includes('S'));
 
   return {
@@ -107,7 +108,7 @@ export function move(round: Round, direction: Direction): Round {
   const row = round.row + dy;
   const column = round.column + dx;
   const route = round.returning ? returnGrid : grid;
-  const layout = round.comparison ? comparisonGrid : route;
+  const layout = round.comparison ? comparisonGrid : (round.layout ?? route);
   const tile = layout[row]?.[column];
   const outcome = destination(tile);
   const blocked = outcome === 'edge' || outcome === 'wall';

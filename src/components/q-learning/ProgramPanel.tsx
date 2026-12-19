@@ -1,0 +1,253 @@
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { type Editor, type createRun, initialState, locked, phases } from './program-run';
+import { Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
+import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import BlockControls from './BlockControls';
+import { Button } from '@/components/ui/button';
+import type { Category } from './catalog';
+import type { Edit } from './editor';
+import { FieldSet } from '@/components/ui/field';
+import { RoundResult } from '@/components/QLearningGrid';
+import { Spinner } from '@/components/ui/spinner';
+import { createRetryableLoader } from '@/lib/create-retryable-loader';
+import { programIssue } from './program';
+
+const prepareEditor = createRetryableLoader(() => import('./editor'));
+
+export type Run = ReturnType<typeof createRun>;
+export function useEditor(shouldLoad: boolean, run?: Run, learning = false) {
+  const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<Editor | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [category, setCategory] = useState<Category>();
+  const [snapshot, setSnapshot] = useState<ReturnType<Editor['snapshot']>>();
+
+  useEffect(() => {
+    if (!shouldLoad || status !== 'loading') {
+      return undefined;
+    }
+    let active = true;
+    async function load() {
+      const { mountEditor } = await prepareEditor();
+      if (!active || !host.current) {
+        return;
+      }
+      editor.current = mountEditor(
+        host.current,
+        () => {
+          run?.edited();
+          setSnapshot(editor.current?.snapshot());
+        },
+        () => setCategory(undefined),
+        !run,
+        learning,
+      );
+      run?.attach(editor.current);
+      setSnapshot(editor.current.snapshot());
+      setStatus('ready');
+    }
+    void load().catch(() => {
+      if (active) {
+        setStatus('error');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [status, shouldLoad, run, learning]);
+
+  useEffect(
+    () => () => {
+      run?.attach(null);
+      editor.current?.dispose();
+      editor.current = null;
+    },
+    [run],
+  );
+
+  const retry = useCallback(() => setStatus('loading'), []);
+  const edit = useCallback((action: Edit) => editor.current?.edit(action), []);
+  const selectTarget = useCallback((target: string) => editor.current?.selectTarget(target), []);
+  const selectCategory = useCallback((key?: Category, basic?: boolean) => {
+    editor.current?.showCategory(key, basic);
+    setCategory(key);
+  }, []);
+  return {
+    host,
+    learningProgram: learning,
+    editor,
+    status,
+    snapshot,
+    retry,
+    edit,
+    category,
+    selectTarget,
+    selectCategory,
+  };
+}
+
+type Controls = ReturnType<typeof useEditor>;
+type Program = Controls & typeof initialState & { run: Run };
+
+function editorIssue(snapshot: Program['snapshot']) {
+  if (snapshot?.pending) {
+    return snapshot.pending === 'Boolean'
+      ? 'Füge eine Bedingung aus „Logik“ oder „Wahrnehmung“ ein.'
+      : 'Füge einen Zahlenwert oder eine Rechnung in die freie Stelle ein.';
+  }
+  if (!snapshot?.commands) {
+    return snapshot?.issue ?? 'Prüfe die verbundenen Blöcke.';
+  }
+  return snapshot.issue ?? programIssue(snapshot.commands);
+}
+
+function RunStatus({ snapshot, phase }: Pick<Program, 'snapshot' | 'phase'>) {
+  if (snapshot?.commands?.length === 0) {
+    return (
+      <output className="block text-sm font-medium">
+        Verbinde mindestens einen Block mit dem Startblock
+      </output>
+    );
+  }
+  const issue = editorIssue(snapshot);
+  if (issue || phase === 'error') {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {issue ??
+            'Fehler beim Ausführen. Prüfe, ob die Richtung und alle Werte gesetzt sind und du nicht durch null teilst.'}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  return (
+    <output className="flex items-center gap-2 text-sm font-medium">
+      <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+      {phases[phase]}
+      {phase === 'limit' &&
+        ` · Maximal ${maxMoves} Schritte, ${maxCommands} Blöcke oder ${maxRunMs / 1000} Sekunden`}
+    </output>
+  );
+}
+
+export function RunControls({ run, phase, round, snapshot, learning, progress }: Program) {
+  const running = phase === 'running';
+  const resume = phase === 'paused' || phase === 'stepped';
+  const busy = phase === 'stepping';
+  const canStep = phase === 'ready' || resume;
+  const startLabel = resume ? 'Fortsetzen' : 'Start';
+  const toggle = useCallback(() => {
+    if (running) {
+      run.pause();
+    } else {
+      run.execute(resume ? 'resume' : 'start');
+    }
+  }, [run, running, resume]);
+  const step = useCallback(() => run.execute('step'), [run]);
+  const reset = run.restart;
+  return (
+    <>
+      <FieldSet
+        aria-label="Laufsteuerung"
+        disabled={!snapshot}
+        className="grid min-w-0 grid-cols-2 disabled:invisible gap-2 max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-11 [&_button]:px-2 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
+      >
+        <Button className="sm:min-w-28" disabled={busy} focusableWhenDisabled onClick={toggle}>
+          {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {running ? 'Pause' : startLabel}
+        </Button>
+        <Button variant="outline" disabled={!canStep} focusableWhenDisabled onClick={step}>
+          <StepForward aria-hidden="true" />
+          Einzelschritt
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!running && !resume && !busy}
+          focusableWhenDisabled
+          onClick={run.stop}
+        >
+          <Square aria-hidden="true" />
+          Stopp
+        </Button>
+        <Button variant="ghost" onClick={reset}>
+          <RotateCcw aria-hidden="true" />
+          Neuer Versuch
+        </Button>
+      </FieldSet>
+      {snapshot ? (
+        <RunStatus snapshot={snapshot} phase={phase} />
+      ) : (
+        <div aria-hidden="true" className="h-5" />
+      )}
+      <div className="grid justify-items-center lg:hidden">
+        <RoundResult round={round} compact />
+        {!round.layout && phase === 'goal' && progress.completed && (
+          <a
+            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+            href="#mission"
+          >
+            {round.returning ? 'Mission geschafft' : 'Weiter zur zweiten Aufgabe'}
+          </a>
+        )}
+      </div>
+      {learning.message && (
+        <p
+          className="rounded-lg bg-muted px-3 py-2 text-sm font-medium tabular-nums"
+          aria-live={running ? 'off' : 'polite'}
+        >
+          {learning.message}
+        </p>
+      )}
+      {learning.variables && (
+        <dl className="flex flex-wrap gap-3">
+          {Object.entries(learning.variables).map(([name, value]) => (
+            <div key={name} className="flex gap-2">
+              <dt>{name}</dt>
+              <dd className="font-semibold">{displayValue(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
+  );
+}
+
+export function ProgramCanvas({
+  program,
+  phase = 'ready',
+  hidden,
+  retryLoad,
+}: {
+  program: Controls;
+  phase?: Program['phase'];
+  hidden: boolean;
+  retryLoad: () => void;
+}) {
+  return (
+    <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
+      <p className="mb-2 text-sm text-muted-foreground">
+        Tippe auf einen Block oder ziehe ihn ins Programm.
+      </p>
+      <BlockControls {...program} phase={phase}>
+        <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden lg:min-h-[34rem]">
+          <div inert={locked(phase)} className="robot-editor absolute inset-0" ref={program.host} />
+          {program.status === 'loading' && (
+            <output className="absolute inset-0 flex items-center justify-center gap-2 text-sm">
+              <Spinner aria-hidden="true" />
+              Blockeditor wird geladen
+            </output>
+          )}
+          {program.status === 'error' && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                Blockeditor konnte nicht geladen werden.
+                <Button onClick={retryLoad}>Erneut versuchen</Button>
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+      </BlockControls>
+    </div>
+  );
+}

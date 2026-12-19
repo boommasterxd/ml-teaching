@@ -21,7 +21,7 @@ function preference(values?: Learning['table'][number]) {
   return options.length === 1 ? options[0] : undefined;
 }
 
-function neighbor(index: number, key: string) {
+function neighbor(index: number, key: string, layout: readonly string[]) {
   const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
   if (!horizontal && key !== 'ArrowUp' && key !== 'ArrowDown') {
     return undefined;
@@ -32,7 +32,7 @@ function neighbor(index: number, key: string) {
   for (let distance = 1; distance < width; distance++) {
     const y = horizontal ? row : row + sign * distance;
     const x = horizontal ? column + sign * distance : column;
-    const tile = grid[y]?.[x];
+    const tile = layout[y]?.[x];
     if (tile && tile !== '#') {
       return y * width + x;
     }
@@ -41,6 +41,7 @@ function neighbor(index: number, key: string) {
 }
 
 export type Inspection = {
+  layout: readonly string[];
   learning: Learning;
   index: number;
   shown: boolean;
@@ -66,7 +67,7 @@ export default function FieldChoice({
   const select = useCallback(() => choose(field), [choose, field]);
   const navigate = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
-      const next = neighbor(field, event.key);
+      const next = neighbor(field, event.key, inspection.layout);
       if (next === undefined) {
         return;
       }
@@ -77,7 +78,7 @@ export default function FieldChoice({
         ?.querySelector<HTMLButtonElement>(`button[value="${next}"]`)
         ?.focus();
     },
-    [choose, field],
+    [choose, field, inspection.layout],
   );
   const label = [
     position(field),

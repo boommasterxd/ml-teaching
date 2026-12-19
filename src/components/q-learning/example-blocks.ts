@@ -141,3 +141,25 @@ export function previewTraining(
     preview.dispose();
   };
 }
+
+export function learningProgram() {
+  const steps = [
+    'choose',
+    'act',
+    'best',
+    'discount',
+    'reward',
+    'subtract',
+    'rate',
+    'add',
+    'save',
+    'repeat',
+  ];
+  return steps.reduceRight<Blockly.serialization.blocks.State | undefined>(
+    (next, operation) => ({
+      type: 'robot_' + operation,
+      ...(next && { next: { block: next } }),
+    }),
+    undefined,
+  )!;
+}

@@ -36,13 +36,22 @@ export type Contestant = {
 };
 
 export function contestant(rate: number, training: TrainingState): Contestant {
-  const path = [comparisonStart];
-  let round = comparisonStart;
+  return { rate, training, path: testPath(comparisonStart, training.learning) };
+}
+export function testPath(start: typeof comparisonStart, learning: TrainingState['learning']) {
+  const path = [start];
+  let round = start;
   while (round.outcome !== 'goal' && round.steps < movesPerRound) {
-    round = testMove({ round, learning: training.learning });
+    round = testMove({ round, learning });
+    const repeated =
+      !!start.layout &&
+      path.some((previous) => previous.row === round.row && previous.column === round.column);
     path.push(round);
+    if (repeated) {
+      break;
+    }
   }
-  return { rate, training, path };
+  return path;
 }
 
 export function useComparison(saved?: Contestant) {
@@ -59,7 +68,7 @@ export function useComparison(saved?: Contestant) {
   return { ...feedback, trainer };
 }
 
-export function useDrive(length: number, finish: () => void, initial = 0) {
+export function useDrive(length: number, finish?: () => void, initial = 0) {
   const [step, setStep] = useState(initial);
   const [moving, move] = useState(false);
   const reduce = useShouldReduceMotion();
@@ -81,7 +90,7 @@ export function useDrive(length: number, finish: () => void, initial = 0) {
         setStep(next);
         if (next >= length) {
           move(false);
-          finish();
+          finish?.();
         }
       },
       reduce ? 0 : 180,
