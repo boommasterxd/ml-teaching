@@ -120,16 +120,26 @@ function Calculation({ learning, round }: Machine) {
       {update.target !== undefined && (
         <details>
           <summary className="control-focus cursor-pointer py-3 font-medium">
-            Rechenschritte anzeigen
+            Wie hat der Roboter gerechnet?
           </summary>
-          <ol className="grid gap-2">
-            <li>Bester Folgewert: {number(last.best)}</li>
+          <ol className="grid list-decimal gap-2 ps-5">
+            <li>
+              Für diesen Schritt gab es {number(round.reward)}{' '}
+              {Math.abs(round.reward) === 1 ? 'Punkt' : 'Punkte'}.
+            </li>
+            <li>
+              {round.outcome === 'goal' ? (
+                'Am Schatz endet die Runde. Die Zukunft zählt jetzt 0.'
+              ) : (
+                <>Der beste Q-Wert am nächsten Feld ist {number(last.best)}.</>
+              )}
+            </li>
             <li>
               {update.formula ? (
                 <>Zielwert = {update.formula}</>
               ) : (
                 <>
-                  Zielwert = Punkte + Gewichtung × bester Folgewert
+                  Zum Schritt zählt hier noch die Hälfte des besten nächsten Werts.
                   <br />
                   {number(round.reward)} + {number(discount)} × {number(last.best)}
                 </>
@@ -137,10 +147,9 @@ function Calculation({ learning, round }: Machine) {
               = <strong>{number(update.target)}</strong>
             </li>
             <li>
-              Neuer Q-Wert = alter Q-Wert + Lernrate × (Zielwert − alter Q-Wert)
-              <br />
-              {number(last.old)} + {number(alpha)} × ({number(update.target)} − {number(last.old)})
-              = <strong>{number(update.value)}</strong>
+              Der Roboter nimmt die Mitte zwischen alter Schätzung und Zielwert.
+              <br />({number(last.old)} + {number(update.target)}) × {number(alpha)}={' '}
+              <strong>{number(update.value)}</strong>
             </li>
           </ol>
         </details>
@@ -183,7 +192,10 @@ export default function LearningTable({
       className="control-focus grid min-w-0 scroll-mt-24 gap-1 border-t pt-2 text-sm wrap-anywhere"
     >
       <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-0">
-        <CardTitle as="h3" className="robot-heading text-lg">
+        <CardTitle
+          as="h3"
+          className="flex items-center gap-2 border-0 pb-0 [&_svg]:w-5 [&_svg]:text-primary text-lg"
+        >
           <TableProperties aria-hidden="true" />
           Q-Werte
         </CardTitle>

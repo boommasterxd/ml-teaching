@@ -2,6 +2,7 @@ import AnimatedLink from '@/components/AnimatedLink';
 import { Heading } from '@/components/ui/typography';
 import { Lightbulb } from 'lucide-react';
 import RobotWorkspace from '@/components/q-learning/RobotWorkspace';
+import RoundReplay from '@/components/q-learning/RoundReplay';
 import { learningPaths } from '@/lib/learning-paths';
 
 export const simulationTitle = 'Q-Learning-Simulation';
@@ -25,6 +26,12 @@ export default function QLearningSimulationPage() {
         </AnimatedLink>
       </header>
       <RobotWorkspace />
+      <details className="border-t text-sm">
+        <summary className="control-focus cursor-pointer py-3 font-medium">
+          Experiment · Wie lernt der Roboter über mehrere Runden?
+        </summary>
+        <RoundReplay />
+      </details>
       <details className="border-t text-sm">
         <summary className="control-focus cursor-pointer py-3 font-medium">
           <Lightbulb className="mx-1 inline size-5 text-primary" aria-hidden="true" /> Ideen zum

@@ -145,12 +145,20 @@ function save(learning: Learning, last: Transition, value: number, target?: numb
   };
 }
 
-export function adjustValue({ round, learning }: Machine, target: number): Machine | null {
+export function updatedEstimate(old: number, target: number, rate = alpha) {
+  return old + rate * (target - old);
+}
+
+export function adjustValue(
+  { round, learning }: Machine,
+  target: number,
+  rate = alpha,
+): Machine | null {
   const { last } = learning;
   if (!last || !Number.isFinite(target)) {
     return null;
   }
-  const value = last.old + alpha * (target - last.old);
+  const value = updatedEstimate(last.old, target, rate);
   return Number.isFinite(value) ? { round, learning: save(learning, last, value, target) } : null;
 }
 

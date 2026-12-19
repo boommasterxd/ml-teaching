@@ -32,11 +32,14 @@ export default function DirectionValues({
             className={cn(
               'absolute rounded-full border border-foreground/50 bg-background px-1 text-xs leading-4 font-semibold whitespace-nowrap text-foreground tabular-nums',
               position,
+              values[key] > 0 && 'text-emerald-800 dark:text-emerald-300',
+              values[key] < 0 && 'text-red-800 dark:text-red-300',
               value.length > 4 && 'px-0.5 text-[10px]',
               changed && 'border-primary bg-primary text-primary-foreground',
             )}
           >
             {arrow}
+            {values[key] > 0 ? '+' : ''}
             {value}
           </span>
         );

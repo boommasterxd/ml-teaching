@@ -16,7 +16,7 @@ export default function WorkspaceHeading({
   const Icon = program ? Blocks : MapIcon;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2">
-      <CardTitle className="robot-heading text-xl">
+      <CardTitle className="flex items-center gap-2 border-0 pb-0 [&_svg]:w-5 [&_svg]:text-primary text-xl">
         <Icon aria-hidden="true" />
         {program ?? 'Spielfeld'}
       </CardTitle>

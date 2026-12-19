@@ -77,17 +77,14 @@ function instruction(predict: boolean, machine: Machine) {
   return 'Finde den Weg zum Schatz. Beobachte, wie sich die Q-Werte ändern.';
 }
 
-export default function Discovery({
-  active,
-  step,
-  complete,
-  advance,
-}: {
+type DiscoveryProps = {
   active: boolean;
   step: number;
   complete: (task: number) => void;
   advance: () => void;
-}) {
+};
+
+export default function Discovery({ active, step, complete, advance }: DiscoveryProps) {
   const { visible, beforeGoal, correct, reset: restart, move, answer } = useManualSteps(complete);
   const [prediction, setPrediction] = useState<Machine>();
   const [guess, setGuess] = useState<Direction>();
@@ -141,9 +138,17 @@ export default function Discovery({
       tabIndex={-1}
       className="control-focus col-span-full mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-3 p-3 sm:p-5 md:grid-cols-[2fr_3fr] md:gap-8"
     >
-      <QLearningGrid machine={machine} locked={false} automatic={false} predict={predict && !guess}>
+      <QLearningGrid
+        machine={machine}
+        locked={false}
+        automatic={false}
+        thoughts
+        predict={predict && !guess}
+      >
         <Heading className="control-focus scroll-mt-24 border-0 pb-0 text-xl" aria-live="polite">
-          {predict ? 'Aufgabe 2 · Was wählt der Roboter?' : 'Aufgabe 1 · Punkte sammeln'}
+          {predict
+            ? 'Aufgabe 2 · Was wählt der Roboter?'
+            : 'Aufgabe 1 · Was merkt sich der Roboter?'}
         </Heading>
         <p className="text-sm">{instruction(predict, machine)}</p>
         {!predict && <StepFeedback machine={machine} answer={answer} correct={correct} />}

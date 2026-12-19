@@ -42,17 +42,6 @@
   stroke-width: 4px;
 }
 
-.robot-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  border: 0;
-  padding-bottom: 0;
-}
-.robot-heading svg {
-  color: var(--primary);
-  width: 1.3rem;
-}
 .robot-canvas {
   background:
     radial-gradient(

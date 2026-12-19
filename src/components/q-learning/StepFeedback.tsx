@@ -25,6 +25,9 @@ function insight({ last, update }: Machine['learning']) {
   if (update.formula && update.target !== undefined) {
     return `Deine Blöcke ergeben den Zielwert ${number(update.target)}. Der neue Q-Wert liegt genau zwischen ${number(last.old)} und ${number(update.target)}.`;
   }
+  if (update.target !== undefined && last.best > 0) {
+    return `Am nächsten Feld kennt der Roboter schon eine gute Richtung (Q-Wert ${number(last.best)}). Die Hälfte davon zählt zu den Punkten dieses Schritts dazu.`;
+  }
   return update.value > last.old
     ? 'Der Roboter schätzt diesen Weg jetzt besser ein.'
     : 'Der Roboter schätzt diesen Weg jetzt schlechter ein.';

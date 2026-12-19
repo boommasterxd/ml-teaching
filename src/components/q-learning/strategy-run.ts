@@ -68,7 +68,7 @@ export function useComparison(saved?: Contestant) {
   return { ...feedback, trainer };
 }
 
-export function useDrive(length: number, finish?: () => void, initial = 0) {
+export function useDrive(length: number, finish?: () => void, initial = 0, delay = 180) {
   const [step, setStep] = useState(initial);
   const [moving, move] = useState(false);
   const reduce = useShouldReduceMotion();
@@ -93,9 +93,9 @@ export function useDrive(length: number, finish?: () => void, initial = 0) {
           finish?.();
         }
       },
-      reduce ? 0 : 180,
+      reduce ? 0 : delay,
     );
     return () => window.clearTimeout(timer);
-  }, [moving, step, length, reduce, finish]);
+  }, [moving, step, length, reduce, finish, delay]);
   return { step, moving, start, reset, finished: length > 0 && step === length };
 }

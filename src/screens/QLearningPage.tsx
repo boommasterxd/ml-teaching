@@ -2,21 +2,19 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heading, Text } from '@/components/ui/typography';
 import AnimatedLink from '@/components/AnimatedLink';
 import { ArrowRight } from '@/components/icons/arrow-right';
-import { Button } from '@/components/ui/button';
 import LearningHubLink from '@/components/LearningHubLink';
 import { RobotHeroScene } from '@/components/hero/HeroScene';
 import ScrollReveal from '@/components/hero/ScrollReveal';
+import TreasureGame from '@/components/q-learning/TreasureGame';
 import { learningPaths } from '@/lib/learning-paths';
 import { robotPosterImages } from '@/components/hero/poster-assets';
 
-const exampleLabel = 'Zum Roboterbeispiel';
-const exampleLink = <a href="#roboter-entscheidung" aria-label={exampleLabel} />;
 const practiceIcon = {
   content: <ArrowRight data-icon="inline-end" aria-hidden="true" />,
   position: 'end',
 } as const;
 
-function RoboHero() {
+function RobotIntro() {
   return (
     <section className="hero-section" aria-labelledby="reward-learning-title">
       <RobotHeroScene sources={robotPosterImages}>
@@ -25,15 +23,8 @@ function RoboHero() {
             Lernen durch <span className="hero-accent">Belohnung</span>
           </Heading>
           <Text variant="lead" className="hero-description">
-            Wie findet eine KI durch Ausprobieren heraus, welche Entscheidung sie ihrem Ziel
-            näherbringt?
+            Hilf dem Roboter, den Schatz zu finden. Was merkt er sich für den nächsten Versuch?
           </Text>
-          <div className="hero-actions">
-            <Button size="lg" render={exampleLink}>
-              {exampleLabel}
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
-            </Button>
-          </div>
         </div>
       </RobotHeroScene>
     </section>
@@ -49,38 +40,16 @@ function ReinforcementLearningIntro() {
             Was ist Reinforcement Learning?
           </Heading>
           <Text>
-            Reinforcement Learning, auf Deutsch „verstärkendes Lernen“, ist eine Methode des
-            maschinellen Lernens. Ein System probiert Handlungen aus und bekommt dafür eine
-            Rückmeldung in Form einer Belohnung. Daraus lernt es, welche Entscheidungen sich auf
-            Dauer lohnen.
-          </Text>
-          <Text>
-            Das hilft bei KI-Aufgaben, bei denen Menschen ein Ziel vorgeben können, aber nicht für
-            jede Situation den besten nächsten Schritt kennen.
-          </Text>
-          <Text>
-            Wie das funktioniert, zeigt ein einfaches Beispiel: Ein Roboter soll auf einem Spielfeld
-            ans Ziel kommen. Für seine Schritte bekommt er Punkte. Daran lässt sich zeigen, warum
-            sich manchmal ein Umweg lohnt.
+            Für den Schatz bekommt der Roboter Punkte. An der Mauer verliert er welche. Diese
+            Rückmeldung heißt <strong>Belohnung</strong>. So lernt er durch Ausprobieren, welche
+            Entscheidungen sich auf Dauer lohnen. Das nennt man verstärkendes Lernen (Reinforcement
+            Learning).
           </Text>
         </div>
       </ScrollReveal>
     </section>
   );
 }
-
-const decisions = [
-  {
-    title: 'Gegen die Mauer laufen',
-    description:
-      'Der Roboter versucht, nach rechts zu gehen. Die Mauer blockiert den Schritt. Er bleibt auf seinem Feld und bekommt Minuspunkte.',
-  },
-  {
-    title: 'Einen Umweg nehmen',
-    description:
-      'Der Roboter geht zuerst nach oben auf ein freies Feld. Von dort kommt er um die Mauer herum. Am Ziel bekommt er Pluspunkte.',
-  },
-];
 
 function ExampleCards({
   examples,
@@ -105,7 +74,7 @@ function ExampleCards({
   );
 }
 
-function RoboDecision() {
+function RobotDecision() {
   return (
     <section
       id="roboter-entscheidung"
@@ -116,82 +85,55 @@ function RoboDecision() {
       <ScrollReveal kind="reading" asChild className="landing-section-heading">
         <div>
           <Heading id="reward-learning-decision" className="home-chapter-title">
-            Beispiel: Wenn sich ein Umweg lohnt
+            Wie kommt der Roboter zum Schatz?
           </Heading>
-          <Text>Auf dem Spielfeld versperrt eine Mauer rechts den direkten Weg zum Ziel.</Text>
+          <Text>
+            Du wählst den ersten Weg. Beim zweiten Versuch entscheidet der Roboter selbst.
+          </Text>
         </div>
       </ScrollReveal>
-      <ExampleCards examples={decisions} />
+      <TreasureGame />
     </section>
   );
 }
 
 const terms = [
-  {
-    number: '01',
-    term: 'Agent',
-    definition:
-      'Ein Agent entscheidet, was er als Nächstes tut, und führt die Aktion aus. Hier ist der Roboter der Agent. Er wählt zum Beispiel, ob er nach rechts oder nach oben geht.',
-  },
-  {
-    number: '02',
-    term: 'Umgebung',
-    definition:
-      'Die Umgebung ist die Welt, in der der Agent handelt. Hier ist das Spielfeld mit seinen Regeln die Umgebung. Die Mauer blockiert einen Schritt nach rechts, ein freies Feld lässt den Roboter weitergehen.',
-  },
-  {
-    number: '03',
-    term: 'Zustand',
-    definition:
-      'Der Zustand beschreibt die aktuelle Situation. Weil das Spielfeld gleich bleibt, reicht hier die Position des Roboters. Vor der Mauer steht er auf einem anderen Feld als nach einem Schritt nach oben.',
-  },
-  {
-    number: '04',
-    term: 'Aktion',
-    definition:
-      'Eine Aktion ist eine Handlung, die der Agent auswählt. Der Roboter wählt zum Beispiel „nach rechts“. Das ist seine Aktion, auch wenn die Mauer ihn aufhält und sich sein Zustand dadurch nicht ändert.',
-  },
-  {
-    number: '05',
-    term: 'Unmittelbare Belohnung',
-    definition:
-      'Die unmittelbare Belohnung ist die Rückmeldung in Punkten direkt nach einer Aktion. Beim Versuch, gegen die Mauer zu gehen, bekommt der Roboter Minuspunkte. Die Pluspunkte für das Ziel bekommt er erst bei dem Schritt, mit dem er es erreicht.',
-  },
-] as const;
+  ['Agent', 'Wer handelt? Hier ist es der Roboter.'],
+  [
+    'Umgebung',
+    'Wo spielt der Roboter? Auf dem Spielfeld mit seinen Mauern, dem Schatz und den Spielregeln.',
+  ],
+  ['Zustand', 'Wo steht der Roboter gerade? Auf dieser festen Karte reicht die Position.'],
+  [
+    'Aktion',
+    'Was versucht der Roboter? Zum Beispiel nach rechts zu fahren, auch wenn dort eine Mauer steht.',
+  ],
+  ['Belohnung', 'Wie viele Punkte bringt der Versuch sofort? Bei einer Mauer sind es −2.'],
+  [
+    'Q-Wert',
+    'Wie sehr lohnt sich diese Richtung von diesem Feld aus auf Dauer? Das ist die Schätzung des Roboters.',
+  ],
+  [
+    'Q-Tabelle',
+    'Wo stehen die Schätzungen? In jeder Zeile findest du ein Feld mit seinen vier Richtungen.',
+  ],
+];
 
-function RoboTerms() {
+function RobotTerms() {
   return (
-    <section className="home-chapter" aria-labelledby="reward-learning-terms">
-      <div className="home-questions-grid landing-container">
-        <ScrollReveal kind="text">
-          <div>
-            <Text className="home-chapter-label">Grundbegriffe</Text>
-            <Heading id="reward-learning-terms" className="home-chapter-title">
-              So lernt der Roboter
-            </Heading>
+    <details className="landing-container border-y">
+      <summary className="control-focus cursor-pointer py-5 text-lg font-semibold">
+        Wörterbuch zum Spiel
+      </summary>
+      <dl className="grid gap-4 pb-6 sm:grid-cols-2">
+        {terms.map(([term, definition]) => (
+          <div key={term}>
+            <dt className="font-semibold">{term}</dt>
+            <dd>{definition}</dd>
           </div>
-        </ScrollReveal>
-        <ol className="divide-y divide-border/70">
-          {terms.map(({ number, term, definition }, index) => (
-            <li key={term} className="py-5 first:pt-0 last:pb-0">
-              <ScrollReveal kind="reading" index={index} asChild>
-                <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline gap-x-4">
-                  <span className="font-mono text-sm font-medium text-primary" aria-hidden="true">
-                    {number}
-                  </span>
-                  <div className="space-y-1.5">
-                    <Heading as="h3" className="home-chapter-subtitle text-foreground">
-                      {term}
-                    </Heading>
-                    <Text className="text-foreground">{definition}</Text>
-                  </div>
-                </div>
-              </ScrollReveal>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -208,20 +150,17 @@ function QLearningMethod() {
           </CardHeader>
           <CardContent className="grid gap-4 px-0">
             <Text>
-              Q-Learning ist eine Methode des Reinforcement Learning. Ein Agent, also ein System,
-              das Entscheidungen trifft, schätzt für jede Aktion in einer bestimmten Situation, wie
-              sehr sie sich auf Dauer lohnt. Diese Schätzung heißt <strong>Q-Wert</strong>. Sie
-              berücksichtigt sowohl die sofortige Belohnung als auch die Belohnungen, die der Agent
-              bei späteren Entscheidungen erwartet.
+              Der Roboter merkt sich für jede Wahl eine Zahl. Sie schätzt, wie sehr sich diese Wahl
+              auf Dauer lohnt. Diese Zahl heißt <strong>Q-Wert</strong>.
             </Text>
             <Text>
-              Nach jeder Aktion passt der Agent den Q-Wert anhand der erhaltenen Belohnung und
-              seiner bisherigen Schätzung für die beste nächste Aktion an. Durch wiederholtes
-              Ausprobieren lernt er, welche Aktionen sich in welcher Situation lohnen.
+              Am Anfang sind beide Wege gleich bewertet. Pluspunkte machen einen Weg für den Roboter
+              interessanter, Minuspunkte machen ihn weniger attraktiv.
             </Text>
             <Text>
-              Beim Roboter kann ein Schritt in den Umweg einen hohen Q-Wert haben, weil er später
-              zum Ziel führt und dort Punkte bringt.
+              Im Spiel oben zählt der ganze Weg als eine Entscheidung. In der Simulation lernt der
+              Roboter bei jedem Schritt. Dort zählt auch, was er vom nächsten Feld aus noch
+              erreichen kann.
             </Text>
           </CardContent>
         </Card>
@@ -284,7 +223,6 @@ function LanguageModelExample() {
           </Text>
         </div>
       </ScrollReveal>
-      <LearningHubLink className="mt-4 h-auto min-h-11 px-0" />
     </section>
   );
 }
@@ -298,8 +236,8 @@ function QLearningPractice() {
             Q-Learning selbst ausprobieren
           </Heading>
           <Text>
-            In der Simulation kannst du beobachten, wie sich Entscheidungen durch Belohnungen
-            verändern.
+            Programmiere den Roboter, baue seine Lernregel mit Blöcken und schicke zwei Roboter ins
+            Rennen. Zum Schluss gestaltest du deine eigene Karte.
           </Text>
           <AnimatedLink
             href={learningPaths.qLearningPractice}
@@ -318,13 +256,21 @@ function QLearningPractice() {
 export default function QLearningPage() {
   return (
     <div className="landing-page">
-      <RoboHero />
+      <RobotIntro />
+      <RobotDecision />
       <ReinforcementLearningIntro />
-      <RoboDecision />
-      <RoboTerms />
       <QLearningMethod />
-      <LanguageModelExample />
+      <RobotTerms />
       <QLearningPractice />
+      <details className="landing-container">
+        <summary className="control-focus cursor-pointer py-5 text-lg font-semibold">
+          Extra · Wie lernen Sprachmodelle?
+        </summary>
+        <LanguageModelExample />
+      </details>
+      <div className="landing-container">
+        <LearningHubLink className="my-4 h-auto min-h-11 px-0" />
+      </div>
     </div>
   );
 }
