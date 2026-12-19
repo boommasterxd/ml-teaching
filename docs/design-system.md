@@ -82,13 +82,17 @@ browser scrolling on activation. Reduced motion uses the native fragment jump.
 The opportunities, limitations and entry questions follow the previews.
 The Q-learning workspace starts with a compact heading and a wall task with
 two optional hints. An expandable guide follows the program, board and Q-table.
-At `lg` and above, the board and table stack to the right of the editor.
+The board and its Q-values share a card before the editor, to its left from `lg` upward.
+Both panels scroll with the page. The optional direction overlay follows the same
+field selection as the table.
 The playfield uses a five-column grid of square cells. Static symbols mark
 the robot, start, walls and goal. Shared buttons move the robot or reset the round.
 
 Blockly owns block connections, field editing and dragging on the dotted canvas.
-Seven labeled categories open a native flyout beside the start block or above
-it on narrow canvases. An upward move is attached to the fixed start block initially.
+The first task starts with four movement blocks. Below `lg`, direct buttons
+insert them through the editor because a horizontal flyout cannot show all four
+directions at once. Learners can reveal all seven categories at any time.
+Categories open a native flyout beside the start block or above it on narrow canvases. An upward move is attached to the fixed start block initially.
 Clicking, tapping or
 pressing Enter on a block fills the first compatible open input in expression order or appends
 to the selected main, loop or branch sequence. Each direction adds a new move.
@@ -101,9 +105,7 @@ the display groups arithmetic by move to avoid rapid scrolling. Only status
 transitions are announced automatically. Playback and pause lock editing and
 manual movement. The main action switches between start, pause and resume.
 The board shows position, last direction and reward, step count and total.
-Below `lg`, compact results follow the controls. The Q-values card appears from task 1
-onward, after the controls on small screens and below the board on desktop.
-A link next to the task switch jumps directly to the card. A field selector and
+Below `lg`, compact results follow the controls. A field selector and
 the full table cover all non-wall cells, including unvisited zero rows.
 Each programmed move updates the previous field with a learning rate and discount of 0.5
 unless the program contains an explicit save block. In that case the learner's

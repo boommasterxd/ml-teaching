@@ -1,7 +1,5 @@
-import { Heading, Text } from '@/components/ui/typography';
 import AnimatedLink from '@/components/AnimatedLink';
-import { EntryReveal } from '@/components/ui/entry-reveal';
-import LearningHubLink from '@/components/LearningHubLink';
+import { Heading } from '@/components/ui/typography';
 import { Lightbulb } from 'lucide-react';
 import RobotWorkspace from '@/components/q-learning/RobotWorkspace';
 import { learningPaths } from '@/lib/learning-paths';
@@ -11,28 +9,19 @@ const back = ['nav-back'];
 
 export default function QLearningSimulationPage() {
   return (
-    <div className="landing-container grid grid-cols-1 gap-6 py-4 [--page-content-max-width:108rem] [--page-content-padding:clamp(1.25rem,3vw,3rem)]">
-      <header className="grid grid-cols-1 justify-items-start gap-2 border-b pb-5 md:grid-cols-[1fr_auto] md:items-center">
-        <LearningHubLink className="h-auto min-h-11 px-0 md:col-span-2" />
-        <Heading
-          as="h1"
-          className="wrap-anywhere text-4xl font-semibold tracking-tight sm:text-5xl"
-        >
+    <div className="landing-container grid grid-cols-1 gap-2 py-2 sm:gap-4 [--page-content-max-width:108rem] [--page-content-padding:clamp(1.25rem,3vw,3rem)]">
+      <header className="flex flex-wrap items-center justify-between gap-x-2">
+        <Heading as="h1" className="text-lg font-semibold tracking-tight sm:text-3xl">
           {simulationTitle}
         </Heading>
-        <EntryReveal kind="reading" asChild>
-          <Text variant="lead" className="text-pretty text-base">
-            Führe den Roboter zum Ziel, baue eine Lernschleife und vergleiche Strategien.
-          </Text>
-        </EntryReveal>
         <AnimatedLink
           href={learningPaths.qLearning}
           transitionTypes={back}
-          variant="outline"
-          size="lg"
-          className="h-auto min-h-11 max-w-full py-2 text-center whitespace-normal md:col-start-2 md:row-start-2"
+          variant="link"
+          className="min-h-11 px-0"
         >
-          Q-Learning verstehen
+          <span className="sm:hidden">Erklärung</span>
+          <span className="max-sm:hidden">Q-Learning verstehen</span>
         </AnimatedLink>
       </header>
       <RobotWorkspace />

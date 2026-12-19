@@ -1,10 +1,9 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { type ChangeEvent, useCallback, useState } from 'react';
 import {
   type Learning,
   type Machine,
   alpha,
-  cellIndex,
   directionKeys,
   directions,
   discount,
@@ -25,13 +24,12 @@ import type { Direction } from '@/lib/q-learning-grid';
 import { TableProperties } from 'lucide-react';
 import { grid } from '@/lib/q-learning-grid';
 import { number } from '@/lib/q-learning-example';
+import { position } from './FieldChoice';
 
-const fields = Array.from(grid.join(''), (tile, index) => ({ tile, index }))
-  .filter(({ tile }) => tile !== '#')
-  .map(({ index }) => index);
-
-function position(index: number) {
-  return `Zeile ${Math.floor(index / grid[0].length) + 1}, Spalte ${(index % grid[0].length) + 1}`;
+function openFields(layout: readonly string[]) {
+  return Array.from(layout.join(''), (tile, index) => ({ tile, index }))
+    .filter(({ tile }) => tile !== '#')
+    .map(({ index }) => index);
 }
 
 function label(key: Direction) {
@@ -39,8 +37,18 @@ function label(key: Direction) {
   return name[0].toUpperCase() + name.slice(1);
 }
 
-function Values({ learning, index }: { learning: Learning; index?: number }) {
-  const { last, update } = learning;
+function Values({
+  fields,
+  learning,
+  index,
+  flash,
+}: {
+  fields: number[];
+  learning: Learning;
+  index?: number;
+  flash: boolean;
+}) {
+  const { last } = learning;
   return (
     <Table
       aria-label={index === undefined ? 'Q-Werte aller Felder' : position(index)}
@@ -67,12 +75,14 @@ function Values({ learning, index }: { learning: Learning; index?: number }) {
                 </TableHead>
               )}
               {directionKeys.map((key) => {
-                const marked = update && last?.from === field && last.direction === key;
+                const current = last?.from === field && last.direction === key;
+                const marked = flash && current;
                 return (
                   <TableCell
                     key={key}
                     data-changed={marked}
-                    className="data-[changed=true]:rounded-lg data-[changed=true]:bg-primary data-[changed=true]:font-bold data-[changed=true]:text-primary-foreground"
+                    data-pending={current && !learning.update}
+                    className="data-[pending=true]:rounded-lg data-[pending=true]:ring-2 data-[pending=true]:ring-primary data-[pending=true]:ring-inset data-[changed=true]:rounded-lg data-[changed=true]:bg-primary data-[changed=true]:font-bold data-[changed=true]:text-primary-foreground"
                   >
                     {marked && (
                       <>
@@ -141,22 +151,25 @@ function Calculation({ learning, round }: Machine) {
 
 export default function LearningTable({
   machine,
+  index,
+  select,
   clear,
   disabled,
+  flash,
 }: {
   machine: Machine;
+  index: number;
+  select: (index: number) => void;
   clear?: () => void;
   disabled: boolean;
+  flash: boolean;
 }) {
-  const { learning, round } = machine;
-  const current = learning.last?.from ?? cellIndex(round);
-  const [selection, select] = useState<{ learning: Learning; index: number }>();
-  const index = selection?.learning === learning ? selection.index : current;
+  const fields = openFields(machine.round.layout ?? grid);
+  const { learning } = machine;
+  const { last } = learning;
   const choose = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      select({ learning, index: Number(event.currentTarget.value) });
-    },
-    [learning],
+    (event: ChangeEvent<HTMLSelectElement>) => select(Number(event.currentTarget.value)),
+    [select],
   );
   const [expanded, expand] = useState(false);
   const toggle = useCallback(
@@ -164,23 +177,18 @@ export default function LearningTable({
     [],
   );
   return (
-    <Card
+    <section
       id="q-werte"
       tabIndex={-1}
-      className="control-focus min-w-0 scroll-mt-24 gap-4 py-4 text-sm"
+      className="control-focus grid min-w-0 scroll-mt-24 gap-1 border-t pt-2 text-sm wrap-anywhere"
     >
-      <CardHeader className="px-4">
-        <CardTitle className="robot-heading text-xl">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-0">
+        <CardTitle as="h3" className="robot-heading text-lg">
           <TableProperties aria-hidden="true" />
           Q-Werte
         </CardTitle>
-        <CardDescription>
-          Ein Q-Wert zeigt, wie sehr sich eine Richtung auf diesem Feld voraussichtlich lohnt.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid min-w-0 grid-cols-1 gap-3 px-4">
         <NativeSelect
-          className="w-full"
+          className="min-w-0 flex-1 basis-36"
           aria-label="Feld auswählen"
           value={index}
           onChange={choose}
@@ -191,13 +199,18 @@ export default function LearningTable({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <Values learning={learning} index={index} />
-        <Calculation {...machine} />
-        <details className="border-t" onToggle={toggle}>
+      </CardHeader>
+      <CardContent className="grid min-w-0 grid-cols-1 gap-2 px-0">
+        <Values fields={fields} flash={flash} learning={learning} index={index} />
+        {last?.from === index && <Calculation {...machine} />}
+        <CardDescription>
+          Der Q-Wert schätzt, wie sehr sich eine Richtung auf diesem Feld lohnt.
+        </CardDescription>
+        <details className="border-t [&_[data-slot=table-container]]:max-h-64" onToggle={toggle}>
           <summary className="control-focus cursor-pointer py-3 font-medium">
             Ganze Q-Tabelle anzeigen
           </summary>
-          {expanded && <Values learning={learning} />}
+          {expanded && <Values fields={fields} flash={flash} learning={learning} />}
         </details>
         {clear && (
           <Button
@@ -210,6 +223,6 @@ export default function LearningTable({
           </Button>
         )}
       </CardContent>
-    </Card>
+    </section>
   );
 }

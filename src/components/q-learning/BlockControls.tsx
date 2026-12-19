@@ -14,7 +14,14 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { type Category, categories, categoryKeys, exampleCategories, isCategory } from './catalog';
+import {
+  type Category,
+  categories,
+  categoryKeys,
+  exampleCategories,
+  isCategory,
+  movementPalette,
+} from './catalog';
 import { type Editor, type State, locked } from './program-run';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import {
@@ -154,37 +161,64 @@ function Settings(props: Props) {
 }
 
 function Categories({
+  learningProgram,
   active,
   keys,
   change,
+  insert,
   disabled,
 }: {
   active?: Category;
+  learningProgram: boolean;
   keys: Category[];
-  change: (value?: Category) => void;
+  insert: (event: MouseEvent<HTMLButtonElement>) => void;
+  change: (value?: Category, basic?: boolean) => void;
   disabled: boolean;
 }) {
+  const [expanded, expand] = useState(learningProgram);
+  const basic = keys === categoryKeys && !expanded;
+  const toggle = useCallback(() => {
+    change();
+    expand((value) => !value);
+  }, [change]);
   const select = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { category } = event.currentTarget.dataset;
       if (isCategory(category)) {
-        change(active === category ? undefined : category);
+        change(active === category ? undefined : category, basic);
       }
     },
-    [active, change],
+    [active, basic, change],
   );
   return (
     <FieldSet
       aria-label="Blockkategorien"
       className="grid min-w-0 grid-cols-2 content-start gap-1 border-b bg-background/80 p-2 sm:grid-cols-4 lg:grid-cols-1 lg:border-e lg:border-b-0"
     >
+      {basic &&
+        movementPalette.map((piece) => (
+          <Button
+            key={piece.value}
+            value={piece.value}
+            className="min-h-11 px-1 text-xs lg:hidden"
+            variant="outline"
+            disabled={disabled}
+            onClick={insert}
+          >
+            Gehe nach {piece.label}
+          </Button>
+        ))}
       {keys.map((key) => {
+        if (basic && key !== 'movement') {
+          return null;
+        }
         const Icon = icons[key];
         return (
           <Button
             key={key}
             variant="ghost"
-            className="robot-category min-h-11 justify-start rounded-lg px-2 text-[0.8125rem] max-sm:gap-1 max-sm:px-1 max-sm:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
+            data-basic={basic}
+            className="robot-category max-lg:data-[basic=true]:hidden min-h-11 justify-start rounded-lg px-2 text-[0.8125rem] max-sm:gap-1 max-sm:px-1 max-sm:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
             data-category={key}
             aria-expanded={active === key}
             aria-pressed={active === key}
@@ -196,6 +230,17 @@ function Categories({
           </Button>
         );
       })}
+      {keys === categoryKeys && (
+        <Button
+          className="min-h-11 px-2 text-xs max-lg:col-span-full"
+          variant="outline"
+          aria-expanded={expanded}
+          disabled={disabled}
+          onClick={toggle}
+        >
+          {expanded ? 'Nur Bewegung' : 'Alle Blöcke'}
+        </Button>
+      )}
     </FieldSet>
   );
 }
@@ -220,7 +265,26 @@ function useActions(edit: Props['edit']) {
     [edit],
   );
 }
+function useBlockActions(edit: Props['edit'], target?: Snapshot['targets'][number]) {
+  const insert = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const piece = movementPalette.find((item) => item.value === event.currentTarget.value);
+      if (piece && target) {
+        edit({ piece, target: target.key });
+      }
+    },
+    [edit, target],
+  );
+  const remove = useCallback(() => {
+    if (target && !target.empty) {
+      edit({ remove: target.key });
+    }
+  }, [edit, target]);
+  return { insert, remove };
+}
+
 export default function BlockControls({
+  learningProgram,
   snapshot,
   edit,
   phase,
@@ -229,20 +293,17 @@ export default function BlockControls({
   selectCategory,
   selectTarget,
 }: Props & {
+  learningProgram: boolean;
   children: ReactNode;
   category?: Category;
-  selectCategory: (key?: Category) => void;
+  selectCategory: (key?: Category, basic?: boolean) => void;
   selectTarget: (target: string) => void;
 }) {
   const [destination, setDestination] = useState('root');
   const disabled = locked(phase);
   const target = snapshot?.targets.find((t) => t.key === destination) ?? snapshot?.targets[0];
   const actions = useActions(edit);
-  const remove = useCallback(() => {
-    if (target && !target.empty) {
-      edit({ remove: target.key });
-    }
-  }, [edit, target]);
+  const { insert, remove } = useBlockActions(edit, target);
   const chooseTarget = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { value } = event.currentTarget;
@@ -286,9 +347,11 @@ export default function BlockControls({
       </div>
       <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
         <Categories
+          learningProgram={learningProgram}
           keys={snapshot?.draft ? exampleCategories : categoryKeys}
           active={active}
           change={selectCategory}
+          insert={insert}
           disabled={disabled || !snapshot}
         />
         <div className="flex min-w-0 flex-col">

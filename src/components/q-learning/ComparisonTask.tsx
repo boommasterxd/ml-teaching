@@ -1,113 +1,19 @@
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Heading, Text } from '@/components/ui/typography';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { type TrainingState, createTraining, initialTraining } from './training-run';
-import {
-  comparisonGoals,
-  comparisonPosition,
-  comparisonStart,
-  goalPoints,
-} from '@/lib/q-learning-grid';
-import { explorationRates, testMove } from '@/lib/q-learning-strategy';
+import { Card, CardTitle } from '@/components/ui/card';
+import { type Contestant, contestant, useComparison, useDrive } from './strategy-run';
+import { comparisonGoals, comparisonStart, goalPoints } from '@/lib/q-learning-grid';
 import { maxRounds, movesPerRound } from '@/lib/q-learning-training';
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useMemo, useState } from 'react';
 import { Board } from '@/components/QLearningGrid';
 import { Button } from '@/components/ui/button';
+import type { Progress as Lesson } from './TaskProgress';
 import { Progress } from '@/components/ui/progress';
+import { Slider } from '@/components/ui/slider';
+import type { TrainingState } from './training-run';
 import { directions } from '@/lib/q-learning-command';
 import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
-function testFinished(round: typeof comparisonStart) {
-  return round.outcome === 'goal' || round.steps === movesPerRound;
-}
-
-function goalDelta(previous: TrainingState, next: TrainingState) {
-  if (next.phase !== 'running') {
-    return { hits: [] as number[], spot: undefined };
-  }
-  const hits: number[] = [];
-  const nextLow = next.visits?.[comparisonGoals.L] ?? 0;
-  const nextHigh = next.visits?.[comparisonGoals.H] ?? 0;
-  const hitLow = nextLow > (previous.visits?.[comparisonGoals.L] ?? 0);
-  const hitHigh = nextHigh > (previous.visits?.[comparisonGoals.H] ?? 0);
-  if (hitLow) {
-    hits.push(comparisonGoals.L);
-  }
-  if (hitHigh) {
-    hits.push(comparisonGoals.H);
-  }
-  if (hitHigh && nextHigh <= 3) {
-    return { hits, spot: comparisonPosition(comparisonGoals.H) };
-  }
-  if (hitLow && nextLow <= 3) {
-    return { hits, spot: comparisonPosition(comparisonGoals.L) };
-  }
-  return { hits, spot: undefined };
-}
-
-function useComparison(active: boolean, exploration: number) {
-  const [feedback, setFeedback] = useState<{
-    training: TrainingState;
-    hits: number[];
-    spot?: { row: number; column: number };
-  }>({ training: initialTraining, hits: [] });
-  const update = useCallback((next: TrainingState) => {
-    setFeedback((prev) => ({ training: next, ...goalDelta(prev.training, next) }));
-  }, []);
-  const [trainer] = useState(() => createTraining(update));
-  const { training, hits, spot } = feedback;
-  const [round, setRound] = useState(comparisonStart);
-  const [testing, setTesting] = useState(false);
-  const running = training.phase === 'running';
-  const finished = testFinished(round);
-  useEffect(() => trainer.dispose, [trainer]);
-  const stop = useCallback(() => {
-    if (running) {
-      trainer.stop();
-    }
-    setTesting(false);
-  }, [running, trainer]);
-  const leave = useEffectEvent(stop);
-  useEffect(() => {
-    if (!active) {
-      return undefined;
-    }
-    return () => leave();
-  }, [active]);
-  useEffect(() => {
-    if (!active || !testing) {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => {
-      const next = testMove({ round, learning: training.learning });
-      setRound(next);
-      if (testFinished(next)) {
-        setTesting(false);
-      }
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [active, testing, round, training.learning]);
-  const reset = useCallback(() => {
-    trainer.reset();
-    setTesting(false);
-    setRound(comparisonStart);
-  }, [trainer]);
-  const train = useCallback(() => {
-    setRound(comparisonStart);
-    trainer.compare(exploration);
-  }, [trainer, exploration]);
-  const test = useCallback(() => {
-    setRound(comparisonStart);
-    setTesting(true);
-  }, []);
-  return { training, hits, spot, round, testing, running, finished, stop, train, test, reset };
-}
-
-type Run = ReturnType<typeof useComparison>;
-
-function TrainingFeedback({ training }: Pick<Run, 'training'>) {
+function TrainingFeedback({ training }: { training: TrainingState }) {
   const { completed, round, visits } = training;
   const progress = completed + ' von ' + maxRounds + ' Trainingsrunden';
   const low = visits?.[comparisonGoals.L] ?? 0;
@@ -137,155 +43,297 @@ function TrainingFeedback({ training }: Pick<Run, 'training'>) {
   );
 }
 
-function Result({ run }: { run: Run }) {
-  const { training, round, testing, finished, running } = run;
-  const outcome =
-    round.outcome === 'goal' ? `Ziel +${round.reward} erreicht` : 'Schrittlimit erreicht';
-  const status = testing ? 'Testfahrt läuft' : 'Testfahrt ausstehend';
-  const points = String(round.points).replace('-', '−');
+function score(round: typeof comparisonStart) {
+  const goal = round.outcome === 'goal' ? 'Schatz +' + round.reward : 'Kein Schatz';
+  return `${goal} · ${round.steps} Schritte · ${String(round.points).replace('-', '−')} Punkte`;
+}
+
+function feedback(round: typeof comparisonStart, rate: number) {
+  if (!rate) {
+    return 'A biegt am Ende des Gangs immer rechts zum Schatz mit 20 Punkten ab. Den Weg nach unten zum Schatz mit 40 Punkten hat er nie ausprobiert.';
+  }
+  if (round.outcome !== 'goal') {
+    return 'Nach 50 Schritten ist Schluss. Lass B seltener zufällige Schritte machen. Dann kann B den Weg, den er schon kennt, häufiger üben.';
+  }
+  return round.reward === goalPoints.H
+    ? 'B hat beim Ausprobieren den größeren Schatz entdeckt. Jetzt findet er ihn mithilfe seiner Q-Werte.'
+    : 'B nimmt den kleinen Schatz. Stelle am Regler ein, wie oft B zufällige Schritte macht, und trainiere ihn erneut.';
+}
+
+function useExperiment(
+  saved: Contestant | undefined,
+  rate: number,
+  save: (robot: Contestant) => void,
+) {
+  const run = useComparison(saved);
+  const { training, trainer } = run;
+  const robot = useMemo(
+    () => (training.phase === 'complete' ? contestant(rate, training) : undefined),
+    [rate, training],
+  );
+  const finish = useCallback(() => {
+    if (robot) {
+      save(robot);
+    }
+  }, [robot, save]);
+  const drive = useDrive((robot?.path.length ?? 1) - 1, finish, (saved?.path.length ?? 1) - 1);
+  const { reset } = drive;
+  const train = useCallback(() => {
+    reset();
+    trainer.compare(rate);
+  }, [rate, trainer, reset]);
+  const reduce = useShouldReduceMotion();
+  const running = training.phase === 'running';
+  const round = robot?.path[drive.step] ?? comparisonStart;
+  const position = running && !reduce ? (run.spot ?? training.round) : round;
+  return { ...run, drive, train, running, round, position };
+}
+
+type ExerciseProps = {
+  saved?: Contestant;
+  save: (robot: Contestant) => void;
+  progress: Lesson;
+};
+
+function ExperimentResult({ run, rate }: { run: ReturnType<typeof useExperiment>; rate: number }) {
+  const { training, running, drive, round } = run;
+  const trained = training.phase === 'complete';
   return (
-    <div className="grid content-start gap-1 text-sm tabular-nums max-lg:min-h-20">
+    <>
+      {' '}
       <TrainingFeedback training={training} />
-      <output className={running ? 'sr-only' : 'font-semibold'} aria-atomic="true">
-        {running && 'Training läuft · '}
-        {training.phase === 'stopped' && 'Training gestoppt · '}
-        {training.phase === 'complete' && !testing && !finished && 'Training abgeschlossen · '}
-        {finished ? `Testfahrt: ${outcome}` : status}
-        {finished && (
-          <span>
-            {' '}
-            · {round.steps} Schritte · {points} Punkte
-          </span>
-        )}
+      <output className="font-semibold" aria-atomic="true">
+        {running && 'Training läuft'}
+        {training.phase === 'stopped' && 'Training gestoppt'}
+        {trained &&
+          !drive.moving &&
+          !drive.finished &&
+          'Training geschafft! Starte die Testfahrt. Jetzt zählen nur die Q-Werte.'}
+        {drive.moving && 'Testfahrt läuft'}
+        {drive.finished && score(round)}
       </output>
+      {drive.finished && <p>{feedback(round, rate)}</p>}
       {(training.phase === 'limit' || training.phase === 'error') && (
         <Alert variant="destructive">
           <AlertDescription>Training fehlgeschlagen. Starte es erneut.</AlertDescription>
         </Alert>
       )}
-    </div>
+    </>
   );
 }
 
-function StrategyCard({
-  active,
-  exploration,
-  change,
-}: {
-  active: boolean;
-  exploration: number;
-  change?: React.ChangeEventHandler<HTMLSelectElement>;
-}) {
-  const name = change ? 'B' : 'A';
-  const run = useComparison(active, exploration);
-  const { running, testing, training, hits, spot, round, reset } = run;
-  const reduce = useShouldReduceMotion();
-  const position = running && !reduce ? (spot ?? training.round) : round;
-  const select = useCallback(
-    (event: React.ChangeEvent<HTMLSelectElement>) => {
-      reset();
-      change?.(event);
+function Experiment({ saved, save, progress }: ExerciseProps) {
+  const first = progress.step === 1;
+  const [rate, setRate] = useState(saved?.rate ?? (first ? 0 : 30));
+  const run = useExperiment(saved, rate, save);
+  const { training, trainer, train, running, drive, position, hits } = run;
+  const { reset } = drive;
+  const change = useCallback(
+    (value: number) => {
+      if (value !== rate) {
+        reset();
+        trainer.reset();
+        setRate(value);
+      }
     },
-    [change, reset],
+    [trainer, reset, rate],
   );
+  const trained = training.phase === 'complete';
+  const busy = running || drive.moving;
   return (
-    <Card className="min-w-0 gap-4" as="fieldset" aria-label={'Strategie ' + name}>
-      <CardHeader>
-        <CardTitle as="h3" className="text-xl">
-          Strategie {name}
+    <Card className="mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 items-center gap-5 p-4 sm:p-6 md:grid-cols-[2fr_3fr] md:gap-8">
+      <div className="mx-auto w-full max-w-60 sm:max-w-80">
+        <Board
+          comparison
+          row={position.row}
+          column={position.column}
+          visits={training.visits}
+          highlighted={hits}
+        />
+      </div>
+      <div className="grid min-w-0 gap-3 text-sm">
+        <CardTitle className="text-xl">
+          {first ? 'Roboter A · Bekannte Wege' : 'Roboter B · Neue Wege'}
         </CardTitle>
-        <div className="flex min-h-16 md:max-lg:min-h-28 flex-wrap items-center gap-x-2 rounded-lg bg-muted px-3 py-2 font-medium">
-          {change ? (
-            <>
-              Zufällig in
-              <NativeSelect
-                aria-label="Zufällige Entscheidungen von 100"
-                value={exploration}
-                onChange={select}
-              >
-                {explorationRates.map((rate) => (
-                  <NativeSelectOption key={rate} value={rate}>
-                    {rate}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              von 100 Entscheidungen, sonst bester Zug
-            </>
+        {first ? (
+          <p>
+            A macht keine zufälligen Schritte. Sind mehrere Richtungen gleich gut, prüft er zuerst
+            oben, dann rechts, dann unten und zuletzt links.
+          </p>
+        ) : (
+          <div>
+            <p className="font-semibold">Zufällige Schritte beim Training · {rate} %</p>
+            <Slider
+              className="h-11"
+              aria-label="Zufällige Schritte beim Training"
+              aria-valuetext={rate + ' Prozent'}
+              min={10}
+              max={100}
+              step={10}
+              value={rate}
+              onValueChange={change}
+              disabled={busy}
+            />
+            <p>
+              Bei jedem Schritt wählt B mit einer Wahrscheinlichkeit von {rate} % eine zufällige
+              Richtung. Sonst wählt er die Richtung mit dem höchsten Q-Wert.
+            </p>
+          </div>
+        )}
+        <p className="text-muted-foreground">
+          Schatz +20 oder +40 · Schritt −1 · Mauer oder Rand −2
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {busy ? (
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={running ? trainer.stop : drive.reset}
+            >
+              Stopp
+            </Button>
           ) : (
-            'Immer zufällig'
+            <Button
+              className="min-h-11"
+              variant={drive.finished ? 'outline' : 'default'}
+              onClick={trained ? drive.start : train}
+            >
+              {trained ? 'Testfahrt starten' : 'Training starten'}
+            </Button>
+          )}
+          {drive.finished && (
+            <Button className="min-h-11" onClick={progress.advance}>
+              Nächste Aufgabe
+            </Button>
           )}
         </div>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="flex flex-wrap gap-2">
-          <Button className="min-h-11" disabled={testing} onClick={running ? run.stop : run.train}>
-            {name} {running ? 'stoppen' : 'trainieren'}
-          </Button>
-          <Button
-            className="min-h-11"
-            variant="outline"
-            disabled={training.phase !== 'complete'}
-            onClick={testing ? run.stop : run.test}
-          >
-            {name} {testing ? 'stoppen' : 'testen'}
-          </Button>
-        </div>
-        <Result run={run} />
-        <div className="mx-auto w-full max-w-80">
-          <Board
-            comparison
-            row={position.row}
-            column={position.column}
-            visits={training.visits}
-            highlighted={hits}
-          />
-        </div>
-        {exploration === 0 && run.finished && (
-          <Text className="font-semibold">
-            Warum bleibt der Roboter ohne Zufall beim kleineren Ziel +{goalPoints.L}?
-          </Text>
-        )}
-      </CardContent>
+        <ExperimentResult run={run} rate={rate} />
+      </div>
     </Card>
   );
 }
 
-export default function ComparisonTask({ active }: { active: boolean }) {
-  const [rate, setRate] = useState(30);
-  const change = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
-    setRate(Number(event.target.value));
-  }, []);
+function Racer({ robot, name, step }: { robot: Contestant; name: string; step: number }) {
+  const { path, rate, training } = robot;
+  const index = Math.min(step, path.length - 1);
+  const round = path[index];
   return (
-    <div className={active ? 'grid min-w-0 gap-5 lg:col-span-2' : 'hidden'}>
-      <section className="grid gap-3 border-s-4 border-primary ps-4 sm:ps-5">
-        <Heading className="grid gap-2 border-0 pb-0 text-2xl leading-tight sm:text-3xl">
-          <Badge className="px-3 py-1 text-sm font-semibold tracking-normal">Aufgabe 3</Badge>
-          Strategien vergleichen
-        </Heading>
-        <Text>
-          Trainiere den Roboter zweimal. Ändere nur, wie oft er zufällig auswählt. Vergleiche
-          anschließend seine Testfahrten.
-        </Text>
-        <p className="text-sm">
-          Hier nutzt du eine fertige Lernschleife. Am Ende des Gangs liegt rechts ein Ziel mit +
-          {goalPoints.L} Punkten und unten eines mit +{goalPoints.H}. Jeder freie Schritt kostet
-          einen Punkt, Mauer oder Rand kosten zwei.
-        </p>
-        <p className="sr-only">
-          7 Zeilen und 7 Spalten. Start in Zeile 7, Spalte 1. Mauern trennen den offenen
-          Startbereich vom Gang in Spalte 6. Am Ende des Gangs liegt rechts das Ziel mit +
-          {goalPoints.L} Punkten in Zeile 6, Spalte 7 und unten das Ziel mit +{goalPoints.H} Punkten
-          in Zeile 7, Spalte 6.
-        </p>
-      </section>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        <StrategyCard active={active} exploration={100} />
-        <StrategyCard active={active} exploration={rate} change={change} />
+    <Card className="grid min-w-0 grid-cols-1 content-start gap-2 p-2.5 sm:gap-3 sm:p-5">
+      <CardTitle as="h2" className="text-sm sm:text-lg">
+        Roboter {name} · {rate} % zufällige Schritte im Training
+      </CardTitle>
+      <p className="grid text-sm tabular-nums sm:flex sm:gap-3">
+        <strong>{round.points} Punkte</strong>
+        <span>{index} Schritte</span>
+        <span>{round.outcome === 'goal' ? 'Schatz +' + round.reward : 'Kein Schatz'}</span>
+      </p>
+      <div className="mx-auto w-full max-w-72 max-sm:[&>div]:gap-0.5 max-sm:[&_span]:text-[9px] max-sm:[&>div>div]:rounded-sm">
+        <Board comparison row={round.row} column={round.column} />
       </div>
-      <Text className="font-semibold">
-        Welche Unterschiede siehst du? Wann war Ausprobieren nützlich?
-        {rate !== 0 && ' Probiere bei B auch 0 von 100 aus.'}
-      </Text>
+      <p className="text-xs tabular-nums sm:text-sm">
+        Im Training gefunden
+        <br />
+        +20: {training.visits?.[comparisonGoals.L] ?? 0} Mal · +40:{' '}
+        {training.visits?.[comparisonGoals.H] ?? 0} Mal
+      </p>
+    </Card>
+  );
+}
+
+function winner(a: Contestant, b: Contestant) {
+  const first = a.path.at(-1)!;
+  const second = b.path.at(-1)!;
+  const difference = second.points - first.points;
+  if (!difference) {
+    return 'Gleichstand! Beide haben gleich viele Punkte gesammelt.';
+  }
+  const name = difference > 0 ? 'B' : 'A';
+  return `Roboter ${name} gewinnt mit ${Math.abs(difference)} Punkten Vorsprung. ${feedback(second, b.rate)}`;
+}
+
+function Race({
+  a,
+  b,
+  progress,
+  next,
+}: {
+  next: () => void;
+  a: Contestant;
+  b: Contestant;
+  progress: Lesson;
+}) {
+  const { complete, select } = progress;
+  const finish = useCallback(() => complete(3), [complete]);
+  const change = useCallback(() => select(2), [select]);
+  const drive = useDrive(Math.max(a.path.length, b.path.length) - 1, finish);
+  return (
+    <section className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-3" aria-label="Rennen">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button className="min-h-11" onClick={drive.moving ? drive.reset : drive.start}>
+          {drive.moving ? 'Stopp' : 'Rennen starten'}
+        </Button>
+        <Button variant="outline" className="min-h-11" onClick={change}>
+          Zufällige Schritte ändern
+        </Button>
+        {drive.finished && (
+          <Button className="min-h-11" onClick={next}>
+            Nächste Mission
+          </Button>
+        )}
+        <p className="text-sm">
+          Je {maxRounds} Trainingsrunden · Höchstens {movesPerRound} Schritte pro Testfahrt
+        </p>
+      </div>
+      <output className="text-sm font-semibold sm:text-base">
+        {drive.finished && 'Mission geschafft! ' + winner(a, b)}
+        {drive.moving && 'Rennen läuft'}
+      </output>
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4">
+        <Racer robot={a} name="A" step={drive.step} />
+        <Racer robot={b} name="B" step={drive.step} />
+      </div>
+    </section>
+  );
+}
+
+export default function ComparisonTask({
+  active,
+  next,
+  progress,
+}: {
+  next: () => void;
+  active: boolean;
+  progress: Lesson;
+}) {
+  const [a, setA] = useState<Contestant>();
+  const [b, setB] = useState<Contestant>();
+  const { step, complete } = progress;
+  const save = useCallback(
+    (robot: Contestant) => {
+      if (step === 1) {
+        setA(robot);
+      } else {
+        setB(robot);
+      }
+      complete(step);
+    },
+    [step, complete],
+  );
+  if (!active) {
+    return null;
+  }
+  return (
+    <div className="col-span-full min-w-0">
+      <p className="sr-only">
+        7 Zeilen und 7 Spalten. Start in Zeile 7, Spalte 1. Mauern trennen den offenen Startbereich
+        vom Gang in Spalte 6. Am Ende des Gangs liegt rechts das Ziel mit +20 Punkten in Zeile 6,
+        Spalte 7 und unten das Ziel mit +40 Punkten in Zeile 7, Spalte 6.
+      </p>
+      {step === 3 && a && b ? (
+        <Race next={next} a={a} b={b} progress={progress} />
+      ) : (
+        <Experiment key={step} saved={step === 1 ? a : b} save={save} progress={progress} />
+      )}
     </div>
   );
 }

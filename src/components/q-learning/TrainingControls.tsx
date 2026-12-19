@@ -17,6 +17,7 @@ import type { Expression } from '@/lib/q-learning-expression';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import TrainingProgress from './TrainingProgress';
+import { percentages } from '@/lib/q-learning-command';
 
 type Props = {
   state: TrainingState;
@@ -24,6 +25,7 @@ type Props = {
   editor: Editor;
   draft: Draft & { expression: Expression };
   restart: () => void;
+  next?: () => void;
 };
 
 function RoundSelection({
@@ -106,7 +108,7 @@ function Tempo({ state, run }: Pick<Props, 'state' | 'run'>) {
   );
 }
 
-export default function TrainingControls({ state, run, editor, draft, restart }: Props) {
+export default function TrainingControls({ state, run, editor, draft, restart, next }: Props) {
   const [count, change] = useState(String(state.rounds));
   const host = useRef<HTMLDivElement>(null);
   const controls = useRef<HTMLFieldSetElement>(null);
@@ -133,8 +135,9 @@ export default function TrainingControls({ state, run, editor, draft, restart }:
   return (
     <>
       <p>
-        Alle vier Richtungen sind gleich wahrscheinlich. Nach dem Ziel oder {movesPerRound}{' '}
-        Schritten startet der Roboter mit den gelernten Q-Werten neu.
+        Der Roboter wählt die Richtung mit dem höchsten Q-Wert. Bei {percentages.choose} % der Züge
+        probiert er eine zufällige Richtung aus. Nach dem Ziel oder {movesPerRound} Schritten
+        startet der Roboter mit den gelernten Q-Werten neu.
       </p>
       <FieldSet ref={controls} aria-label="Training einstellen" className="max-w-md gap-3">
         <RoundSelection state={state} count={count} change={change} />
@@ -176,6 +179,7 @@ export default function TrainingControls({ state, run, editor, draft, restart }:
         </FieldSet>
       </FieldSet>
       <TrainingProgress state={state} count={Number(count)} />
+      <TrainingSummary state={state} next={next} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
         <p id="reset-warning" className="text-sm">
           Beim Zurücksetzen gehen alle gelernten Q-Werte verloren.
@@ -190,12 +194,35 @@ export default function TrainingControls({ state, run, editor, draft, restart }:
         </Button>
       </div>
       <div className="robot-canvas relative h-80 overflow-hidden">
-        <span className="sr-only">Wähle zufällig. Gehe in diese Richtung. {draft.description}</span>
+        <span className="sr-only">
+          Wähle Richtung mit {percentages.choose} % Zufall. Gehe in diese Richtung.{' '}
+          {draft.description}
+        </span>
         <div ref={host} className="robot-editor absolute inset-0" />
       </div>
       <Button variant="ghost" className="min-h-11 justify-self-start" onClick={restart}>
         <RotateCcw aria-hidden="true" /> Beispiel neu starten
       </Button>
+    </>
+  );
+}
+
+function TrainingSummary({ state, next }: Pick<Props, 'state' | 'next'>) {
+  return (
+    <>
+      {state.phase === 'complete' ? (
+        <output className="text-sm font-medium">
+          Schatz erreicht · {state.goals} von {state.completed} Runden.
+          {state.previous > 0
+            ? ` Davor waren es ${state.previousGoals} von ${state.previous} Runden.`
+            : ' Wähle „Weitertrainieren“ und vergleiche die Ergebnisse.'}
+        </output>
+      ) : null}
+      {next && (
+        <Button className="min-h-11 justify-self-start" onClick={next}>
+          Nächste Mission
+        </Button>
+      )}
     </>
   );
 }

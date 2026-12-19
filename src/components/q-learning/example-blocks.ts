@@ -128,7 +128,7 @@ export function previewTraining(
   const preview = create(host, true, () => undefined);
   preview.getFlyout()?.hide();
   const act = { type: 'robot_act', next: { block: target } };
-  const choice = { type: 'robot_random', next: { block: act } };
+  const choice = { type: 'robot_choose', next: { block: act } };
   Blockly.serialization.blocks.append(
     { type: 'robot_start', x: 18, y: 18, next: { block: choice } },
     preview,
@@ -140,4 +140,26 @@ export function previewTraining(
     resize.disconnect();
     preview.dispose();
   };
+}
+
+export function learningProgram() {
+  const steps = [
+    'choose',
+    'act',
+    'best',
+    'discount',
+    'reward',
+    'subtract',
+    'rate',
+    'add',
+    'save',
+    'repeat',
+  ];
+  return steps.reduceRight<Blockly.serialization.blocks.State | undefined>(
+    (next, operation) => ({
+      type: 'robot_' + operation,
+      ...(next && { next: { block: next } }),
+    }),
+    undefined,
+  )!;
 }

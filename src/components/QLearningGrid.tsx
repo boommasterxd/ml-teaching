@@ -8,28 +8,42 @@ import {
   Bot,
   BrickWall,
   CircleDot,
-  Flag,
+  Gem,
 } from 'lucide-react';
-import { type MouseEvent, useCallback } from 'react';
+import FieldChoice, { type Inspection } from './q-learning/FieldChoice';
+import {
+  type Learning,
+  type Machine,
+  cellIndex,
+  directions,
+  isDirection,
+} from '@/lib/q-learning-command';
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   comparisonGrid,
   comparisonReward,
   grid,
   initialRound,
   move,
+  returnGrid,
   rewards,
+  wallIndex,
+  wallStart,
 } from '@/lib/q-learning-grid';
-import { directions, isDirection } from '@/lib/q-learning-command';
 import { Button } from './ui/button';
 import { FieldSet } from './ui/field';
+import { Label } from './ui/label';
+import LearningTable from './q-learning/LearningTable';
+import { Switch } from './ui/switch';
 import { Text } from './ui/typography';
+import WorkspaceHeading from './q-learning/WorkspaceHeading';
 import { cn } from '@/lib/utils';
 
 const controls = [
-  ['left', 'Links', ArrowLeft],
   ['up', 'Oben', ArrowUp],
-  ['down', 'Unten', ArrowDown],
   ['right', 'Rechts', ArrowRight],
+  ['down', 'Unten', ArrowDown],
+  ['left', 'Links', ArrowLeft],
 ] as const;
 
 const feedback = {
@@ -40,7 +54,7 @@ const feedback = {
   goal: 'Ziel erreicht!',
 };
 
-const landmarks = { S: 'Start', '#': 'Mauer', G: 'Ziel' };
+const landmarks = { S: 'Start', '#': 'Mauer', G: 'Schatz' };
 const trailShades = ['bg-primary/10', 'bg-primary/20', 'bg-primary/30', 'bg-primary/40'] as const;
 
 function trailShade(count: number, peak: number) {
@@ -73,16 +87,24 @@ function boardCells(layout: readonly string[]) {
   );
 }
 const cells = boardCells(grid);
+const returnCells = boardCells(returnGrid);
 const comparisonCells = boardCells(comparisonGrid);
-const description = grid
-  .map((line, row) =>
-    Array.from(line, (tile, column) =>
-      tile === 'S' || tile === '#' || tile === 'G'
-        ? `${landmarks[tile]} in Zeile ${row + 1}, Spalte ${column + 1}.`
-        : '',
-    ).join(' '),
-  )
-  .join(' ');
+function tileName(tile: string) {
+  return tile === 'S' || tile === '#' || tile === 'G' ? landmarks[tile] : 'frei';
+}
+function describe(layout: readonly string[]) {
+  return layout
+    .map((line, row) =>
+      Array.from(line, (tile, column) =>
+        tile === 'S' || tile === '#' || tile === 'G'
+          ? `${landmarks[tile]} in Zeile ${row + 1}, Spalte ${column + 1}.`
+          : '',
+      ).join(' '),
+    )
+    .join(' ');
+}
+
+const returnDescription = describe(returnGrid);
 
 function Cell({
   tile,
@@ -90,7 +112,9 @@ function Cell({
   compact,
   trail,
   highlighted,
+  children,
 }: {
+  children?: ReactNode;
   tile: string;
   occupied: boolean;
   compact?: boolean;
@@ -98,7 +122,7 @@ function Cell({
   highlighted?: boolean;
 }) {
   const points = comparisonReward(tile);
-  const Marker = tile === 'S' ? CircleDot : Flag;
+  const Marker = tile === 'S' ? CircleDot : Gem;
   return (
     <div
       className={cn(
@@ -126,6 +150,7 @@ function Cell({
       {(tile === 'G' || tile === 'S') && (
         <Marker className={occupied ? 'absolute top-[5%] right-[5%] size-1/4' : 'size-1/2'} />
       )}
+      {children}
     </div>
   );
 }
@@ -134,19 +159,28 @@ export function Board({
   row,
   column,
   comparison,
+  returning,
   visits,
   highlighted,
-}: Pick<typeof initialRound, 'row' | 'column' | 'comparison'> & {
+  inspection,
+  layout,
+  paint,
+}: Pick<typeof initialRound, 'row' | 'column' | 'comparison' | 'returning'> & {
+  inspection?: Inspection;
+  layout?: readonly string[];
+  paint?: (event: MouseEvent<HTMLButtonElement>) => void;
   visits?: Record<number, number>;
   highlighted?: readonly number[];
 }) {
+  const custom = useMemo(() => layout && boardCells(layout), [layout]);
+  const routeCells = custom ?? (returning ? returnCells : cells);
   const peak = visits ? Math.max(0, ...Object.values(visits)) : 0;
   return (
     <div
       className={comparison ? 'grid grid-cols-7 gap-1' : 'grid grid-cols-5 gap-1.5'}
-      aria-hidden="true"
+      aria-hidden={inspection || paint ? undefined : true}
     >
-      {(comparison ? comparisonCells : cells).map((cell) => (
+      {(comparison ? comparisonCells : routeCells).map((cell) => (
         <Cell
           key={cell.id}
           tile={cell.tile}
@@ -154,7 +188,35 @@ export function Board({
           compact={comparison}
           trail={visits ? trailShade(visits[cell.index] ?? 0, peak) : undefined}
           highlighted={highlighted?.includes(cell.index)}
-        />
+        >
+          {paint && cell.tile === '.' && highlighted?.includes(cell.index) && (
+            <span aria-hidden="true" className="font-bold">
+              {highlighted.indexOf(cell.index)}
+            </span>
+          )}
+          {paint && (
+            <Button
+              variant="ghost"
+              className="absolute inset-0 size-full cursor-pointer rounded-lg p-0 hover:bg-primary/25"
+              value={cell.index}
+              onClick={paint}
+              aria-label={`Zeile ${cell.row + 1}, Spalte ${cell.column + 1}, ${tileName(cell.tile)}`}
+              aria-description={
+                highlighted?.includes(cell.index)
+                  ? 'Alter Weg, Schritt ' + highlighted.indexOf(cell.index)
+                  : undefined
+              }
+            />
+          )}
+          {inspection && cell.tile !== '#' && (
+            <FieldChoice
+              inspection={inspection}
+              field={cell.index}
+              tile={cell.tile}
+              occupied={row === cell.row && column === cell.column}
+            />
+          )}
+        </Cell>
       ))}
     </div>
   );
@@ -162,27 +224,14 @@ export function Board({
 
 function Legend() {
   return (
-    <figcaption className="grid gap-2 text-center text-sm text-balance">
-      <div className="[&_svg]:inline [&_svg]:size-4 [&_svg]:align-text-bottom" aria-hidden="true">
-        <span className="whitespace-nowrap">
-          <Bot /> Roboter
-        </span>{' '}
-        ·{' '}
-        <span className="whitespace-nowrap">
-          <CircleDot /> Start
-        </span>{' '}
-        ·{' '}
-        <span className="whitespace-nowrap">
-          <BrickWall /> Mauer
-        </span>{' '}
-        ·{' '}
-        <span className="whitespace-nowrap">
-          <Flag /> Ziel
-        </span>
-      </div>
-      <Text variant="muted">
-        Freies Feld −{-rewards.free} · Mauer oder Rand −{-rewards.blocked} · Ziel +{rewards.goal}
-      </Text>
+    <figcaption className="flex flex-wrap justify-center gap-x-3 text-xs text-muted-foreground [&_svg]:inline [&_svg]:size-4 [&_svg]:align-text-bottom">
+      <span>Schritt −{-rewards.free}</span>
+      <span>
+        <BrickWall aria-hidden="true" /> Mauer oder Rand −{-rewards.blocked}
+      </span>
+      <span>
+        <Gem aria-hidden="true" /> Schatz +{rewards.goal}
+      </span>
     </figcaption>
   );
 }
@@ -192,7 +241,7 @@ export function RoundResult({ round, compact }: { round: typeof initialRound; co
   const lastMove = direction ? `Nach ${directions[direction]}` : 'Keine Richtung';
   const score = `${reward > 0 ? '+' : ''}${String(reward).replace('-', '−')} ${Math.abs(reward) === 1 ? 'Punkt' : 'Punkte'}`;
   return (
-    <div className="grid gap-1 text-center tabular-nums">
+    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-center tabular-nums">
       <Text variant="small">
         {compact
           ? `Z${row + 1} · S${column + 1} · ${lastMove} · ${score}`
@@ -211,18 +260,52 @@ export function RoundResult({ round, compact }: { round: typeof initialRound; co
   );
 }
 
-export default function QLearningGrid({
+type GridProps = {
+  machine: Machine;
+  onChange?: (round: typeof initialRound) => void;
+  clear?: () => void;
+  locked: boolean;
+  automatic: boolean;
+  hideLink?: boolean;
+  predict?: boolean;
+  children?: ReactNode;
+};
+
+export function DirectionButtons({
+  disabled,
+  onClick,
+  labeled = false,
+}: {
+  disabled: boolean;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  labeled?: boolean;
+}) {
+  return (
+    <>
+      {controls.map(([direction, label, Icon]) => (
+        <Button
+          key={direction}
+          value={direction}
+          size={labeled ? 'default' : 'icon-lg'}
+          className={labeled ? 'min-h-11' : 'size-11'}
+          aria-label={label}
+          disabled={disabled}
+          focusableWhenDisabled
+          onClick={onClick}
+        >
+          <Icon aria-hidden="true" />
+          {labeled && label}
+        </Button>
+      ))}
+    </>
+  );
+}
+
+function ManualControls({
   round,
   onChange,
   locked,
-  automatic,
-}: {
-  round: typeof initialRound;
-  onChange?: (round: typeof initialRound) => void;
-  locked: boolean;
-  automatic: boolean;
-}) {
-  const { row, column, outcome } = round;
+}: Pick<GridProps, 'onChange' | 'locked'> & { round: Machine['round'] }) {
   const moveRobot = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { value } = event.currentTarget;
@@ -232,43 +315,122 @@ export default function QLearningGrid({
     },
     [onChange, round],
   );
-  const reset = useCallback(() => onChange?.(initialRound), [onChange]);
+  const reset = useCallback(
+    () => onChange?.(wallStart(round.returning)),
+    [onChange, round.returning],
+  );
   return (
-    <div className="mx-auto grid max-w-sm gap-4">
-      <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
-        <RoundResult round={round} />
-      </div>
-      <figure
-        className="grid gap-3"
-        aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${description}`}
+    <details className="border-t text-sm">
+      <summary className="control-focus cursor-pointer py-3 font-medium">
+        Roboter selbst steuern
+      </summary>
+      <FieldSet
+        aria-label="Roboter bewegen"
+        className="min-w-0 flex-row flex-wrap justify-center gap-2 [&_button]:max-w-full"
       >
-        <Board row={row} column={column} />
-        <Legend />
-      </figure>
-      {onChange && (
-        <FieldSet
-          aria-label="Roboter bewegen"
-          className="min-w-0 flex-row flex-wrap justify-center gap-2"
+        <DirectionButtons disabled={locked || round.outcome === 'goal'} onClick={moveRobot} />
+        <Button
+          variant="outline"
+          className="h-auto min-h-11 whitespace-normal max-sm:px-1"
+          onClick={reset}
         >
-          {controls.map(([direction, label, Icon]) => (
-            <Button
-              key={direction}
-              value={direction}
-              size="icon-lg"
-              className="size-11"
-              aria-label={label}
-              disabled={locked || outcome === 'goal'}
-              focusableWhenDisabled
-              onClick={moveRobot}
-            >
-              <Icon aria-hidden="true" />
-            </Button>
-          ))}
-          <Button variant="outline" className="h-11" onClick={reset}>
-            Neuer Versuch
-          </Button>
-        </FieldSet>
-      )}
-    </div>
+          Neuer Versuch
+        </Button>
+      </FieldSet>
+    </details>
+  );
+}
+
+function useValueFlash(learning: Learning, automatic: boolean) {
+  const { update, last } = learning;
+  const [expired, expire] = useState<Learning['update']>();
+  const flash = !automatic && !!update && update !== expired && update.value !== last?.old;
+  useEffect(() => {
+    if (!flash) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => expire(update), 1500);
+    return () => window.clearTimeout(timer);
+  }, [flash, update]);
+  return flash;
+}
+
+export default function QLearningGrid({
+  machine,
+  onChange,
+  clear,
+  locked,
+  automatic,
+  hideLink,
+  predict = false,
+  children,
+}: GridProps) {
+  const { round, learning } = machine;
+  const flash = useValueFlash(learning, automatic);
+  const [shown, show] = useState(false);
+  const [selection, select] = useState<{ learning: Learning; index: number }>();
+  const current = learning.last?.from ?? cellIndex(round);
+  const index = selection?.learning === learning ? selection.index : current;
+  const choose = useCallback((field: number) => select({ learning, index: field }), [learning]);
+  const inspect = useCallback(
+    (field: number) => {
+      choose(field);
+      show(true);
+    },
+    [choose],
+  );
+  const impact = wallIndex(round);
+  const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
+  const layout = round.layout ?? grid;
+  const inspection = useMemo(
+    () => ({ learning, index, shown, predict, flash, layout, choose: inspect }),
+    [learning, index, shown, predict, flash, layout, inspect],
+  );
+  return (
+    <>
+      <div className="grid min-w-0 content-start gap-2">
+        <WorkspaceHeading hideLink={hideLink || !!children}>
+          <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
+            <Switch id="board-values" checked={shown} onCheckedChange={show} />
+            Werte<span className="sr-only"> im Feld</span>
+          </Label>
+        </WorkspaceHeading>
+        <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
+          <RoundResult round={round} />
+        </div>
+        <figure
+          className="grid gap-2"
+          aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
+        >
+          <div className="mx-auto w-full max-w-[19rem] px-10 py-3 sm:max-w-[clamp(16rem,calc(100svh-29rem),20rem)]">
+            <Board
+              layout={round.layout}
+              returning={round.returning}
+              row={round.row}
+              column={round.column}
+              inspection={inspection}
+              highlighted={highlighted}
+            />
+          </div>
+          <Legend />
+          <p className="text-center text-xs text-muted-foreground">
+            Tippe auf ein Feld, um seine Q-Werte zu sehen.
+            {!predict && ' Gibt es eine beste Richtung, zeigt ein Pfeil dorthin.'}
+          </p>
+        </figure>
+      </div>
+      <div className="grid min-w-0 content-start gap-2">
+        {children}
+        <LearningTable
+          machine={machine}
+          index={index}
+          select={choose}
+          clear={clear}
+          disabled={locked}
+          flash={flash}
+        />
+        {onChange && <ManualControls round={round} onChange={onChange} locked={locked} />}
+      </div>
+    </>
   );
 }

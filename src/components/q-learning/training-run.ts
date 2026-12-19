@@ -9,6 +9,7 @@ import {
   validRounds,
 } from '@/lib/q-learning-training';
 import { comparisonStart } from '@/lib/q-learning-grid';
+import { customStart } from '@/lib/q-learning-layout';
 import { maxRunMs } from '@/lib/q-learning-command';
 import { openWorker } from './run-worker';
 
@@ -21,6 +22,9 @@ export const speeds = [
 const compareTimelapse = { delay: 60, moves: maxBatchMoves };
 
 function trainingPace(state: TrainingState, expression: Batch['expression']) {
+  if (state.round.layout) {
+    return compareTimelapse;
+  }
   if (!('exploration' in expression)) {
     return speeds[state.speed];
   }
@@ -53,6 +57,7 @@ function nextRun(state: TrainingState, rounds: number): TrainingState {
   return {
     ...state,
     ...emptyTraining,
+    round: state.round.layout ? customStart(state.round.layout) : emptyTraining.round,
     learning: { table: state.learning.table },
     previous: state.previous + state.completed,
     previousGoals: state.previousGoals + state.goals,
@@ -97,7 +102,7 @@ export function createTraining(update: (state: TrainingState) => void) {
       // Allow every move at the slowest pace, including scheduling overhead.
       remaining = maxRunMs + rounds * movesPerRound * (speeds[0].delay + 100);
       state = nextRun(state, rounds);
-      if ('exploration' in expression) {
+      if ('exploration' in expression && !state.round.layout) {
         state.round = comparisonStart;
       }
     }
@@ -131,6 +136,11 @@ export function createTraining(update: (state: TrainingState) => void) {
     }
   }
   return {
+    practice: (layout: readonly string[], table: Training['learning']['table']) => {
+      dispose();
+      state = { ...initialTraining, round: customStart(layout), learning: { table } };
+      start({ exploration: 30 }, maxRounds);
+    },
     compare: (exploration: number) => {
       dispose();
       state = { ...initialTraining, speed: speeds.length - 1 };

@@ -1,29 +1,34 @@
-import { Heading, Text } from '@/components/ui/typography';
+import { type State, locked } from './program-run';
 import { useCallback, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AnimatedFeedback } from '@/components/ui/animated-feedback';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type { WallProgress } from './program-run';
+import { Text } from '@/components/ui/typography';
 
-const hints = [
-  'Direkt rechts ist eine Mauer. Welche Richtung ist frei?',
-  'Geh über die oberste oder die unterste Zeile um die Mauer.',
-];
-
-function Hints() {
+function Hints({ returning }: { returning: boolean }) {
+  const hints = [
+    returning
+      ? 'Der Schatz liegt jetzt links. Welche Blöcke schicken dich nach rechts?'
+      : 'Rechts steht eine Mauer. Welche Richtung ist frei?',
+    returning
+      ? 'Gehe oben um die Mauer. Tausche rechts gegen links.'
+      : 'Gehe oben oder unten um die Mauer. Jeder Umweg kostet Punkte.',
+  ];
   const [shown, setShown] = useState(0);
-  const advance = useCallback(() => setShown((current) => (current + 1) % (hints.length + 1)), []);
+  const advance = useCallback(
+    () => setShown((current) => (current + 1) % (hints.length + 1)),
+    [hints.length],
+  );
   return (
     <>
       <Button
-        className="min-h-11 w-fit md:col-start-2 md:row-start-1 md:self-center"
+        className="min-h-11 w-fit self-center"
         variant="outline"
         aria-controls="wall-hint"
         aria-expanded={shown > 0}
         onClick={advance}
       >
-        {['Tipp anzeigen', 'Zweiten Tipp anzeigen', 'Tipps ausblenden'][shown]}
+        {['Tipp', 'Tipp 2', 'Schließen'][shown]}
       </Button>
       <div id="wall-hint" aria-live="polite" aria-atomic="true" className="col-span-full">
         <AnimatePresence initial={false}>
@@ -40,28 +45,63 @@ function Hints() {
   );
 }
 
-export default function WallTask({ progress }: { progress: WallProgress }) {
+function instruction({ round, progress, phase, otherCompleted }: State) {
+  if (progress.completed && otherCompleted && round.returning && phase === 'goal') {
+    return 'Beide Wege geschafft! Du hast jeden Schritt vorgegeben. In Mission 2 lernt der Roboter, selbst zu entscheiden.';
+  }
+  if (progress.completed && phase === 'goal') {
+    return 'Schatz gefunden! Was passiert, wenn Start und Schatz die Plätze tauschen? Wähle „Nächste Aufgabe“ und beobachte deinen Roboter.';
+  }
+  if (round.outcome === 'goal') {
+    return 'Du hast den Roboter selbst zum Schatz gesteuert. Baue den Weg jetzt mit Bewegungsblöcken nach und drücke „Start“.';
+  }
+  if (round.returning) {
+    if (phase === 'end') {
+      return 'Dein Programm hat den Schatz verfehlt. Ändere die Richtungen in deinen Blöcken, damit der Roboter den Schatz links erreicht. Drücke erneut „Start“.';
+    }
+    return 'Start und Schatz haben die Plätze getauscht. Prüfe, welche Blöcke du ändern musst, damit der Roboter den Schatz links erreicht.';
+  }
+  if (phase === 'end') {
+    return 'Der Roboter ist stehen geblieben. Welche Schritte fehlen noch bis zum Schatz? Ergänze oder ändere die Bewegungsblöcke und drücke erneut „Start“.';
+  }
+  return 'Programmiere den Roboter so, dass er allein um die Mauer zum Schatz fährt. Verbinde dazu Bewegungsblöcke unter „Wenn du startest“ und drücke „Start“.';
+}
+
+export default function WallTask({
+  state,
+  switchMap,
+  next,
+}: {
+  state: State;
+  switchMap: () => void;
+  next: () => void;
+}) {
+  const { progress, round, phase, otherCompleted } = state;
+  const done = progress.completed && otherCompleted;
+  const returning = !!round.returning;
+  const advance = useCallback(() => {
+    document.getElementById('mission')?.focus();
+    switchMap();
+  }, [switchMap]);
   return (
-    <section
-      aria-labelledby="wall-task"
-      className="grid min-w-0 gap-4 border-s-4 border-primary ps-4 wrap-anywhere sm:ps-5"
-    >
-      <div className="grid md:grid-cols-[1fr_auto] md:gap-x-5">
-        <Heading
-          id="wall-task"
-          className="grid gap-2 border-0 pb-0 text-2xl leading-tight sm:text-3xl"
-        >
-          <Badge className="px-3 py-1 text-sm font-semibold tracking-normal">
-            Aufgabe 1{progress.completed && ' · Erledigt'}
-          </Badge>
-          Den Roboter um die Mauer führen
-        </Heading>
-        <Text className="col-span-full pt-2 text-pretty max-md:pb-3">
-          Führe den Roboter mit Blöcken um die Mauer. Probiere zuerst{' '}
-          <strong>‚Gehe nach oben‘</strong> mit <strong>Einzelschritt</strong> aus.
+    <section aria-label="Mission 1" className="grid min-w-0 gap-2 wrap-anywhere">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 sm:gap-x-6">
+        <Text className="text-pretty text-sm" aria-live="polite">
+          <strong>{returning ? 'Aufgabe 2' : 'Aufgabe 1'} · </strong>
+          {instruction(state)}
         </Text>
-        <Hints />
+        <Hints key={String(returning)} returning={returning} />
       </div>
+      {progress.completed && (
+        <Button
+          className="min-h-11 justify-self-start"
+          disabled={locked(phase)}
+          focusableWhenDisabled
+          onClick={returning && done ? next : advance}
+        >
+          {returning && done ? 'Nächste Mission' : 'Nächste Aufgabe'}
+        </Button>
+      )}
       {progress.completed && (
         <div className="grid gap-2" aria-live="polite" aria-atomic="true">
           <ol className="flex flex-wrap gap-x-8 gap-y-2 text-sm tabular-nums">

@@ -1,6 +1,7 @@
 import { type Command, type Machine, type StepResult, maxRunMs } from '@/lib/q-learning-command';
 import { Program, isMove, programIssue } from './program';
-import { type Round, initialRound } from '@/lib/q-learning-grid';
+import { type Round, initialRound, wallStart } from '@/lib/q-learning-grid';
+import { customStart } from '@/lib/q-learning-layout';
 import type { mountEditor } from './editor';
 import { openWorker } from './run-worker';
 
@@ -13,24 +14,25 @@ export const phases = {
   running: 'Programm läuft',
   paused: 'Pausiert',
   stopped: 'Gestoppt',
-  end: 'Der Roboter ist noch nicht am Ziel. Ergänze einen Block.',
+  end: 'Ziel verfehlt. Prüfe die Reihenfolge deiner Blöcke.',
   goal: 'Ziel erreicht',
   limit: 'Limit erreicht',
   error: 'Fehler',
 } as const;
 type Phase = keyof typeof phases;
 type Result = Pick<Round, 'steps' | 'points'>;
-export type WallProgress = { completed: boolean; results: Result[] };
+type WallProgress = { completed: boolean; results: Result[] };
 
 function recordSuccess(progress: WallProgress, { steps, points }: Round): WallProgress {
   return { completed: true, results: [...progress.results.slice(-1), { steps, points }] };
 }
 
-export type State = Machine & { phase: Phase; progress: WallProgress };
+export type State = Machine & { phase: Phase; progress: WallProgress; otherCompleted: boolean };
 export const initialState: State = {
   round: initialRound,
   learning: { table: {} },
   phase: 'ready',
+  otherCompleted: false,
   progress: { completed: false, results: [] },
 };
 
@@ -50,10 +52,58 @@ type RunEditor = Pick<Editor, 'sync' | 'startId' | 'lock' | 'highlight'> & {
   snapshot: () => Pick<ReturnType<Editor['snapshot']>, 'commands'>;
 };
 
+function runnable(editor: RunEditor) {
+  editor.sync();
+  const { commands } = editor.snapshot();
+  if (!commands?.length) {
+    editor.highlight(editor.startId);
+    return undefined;
+  }
+  return programIssue(commands) ? undefined : commands;
+}
+
+function syncEditor(
+  editor: RunEditor | null,
+  active: Program | undefined,
+  phase: Phase,
+  next: Phase,
+) {
+  if (locked(phase) !== locked(next)) {
+    editor?.lock(locked(next));
+  }
+  editor?.highlight(
+    next === 'error' ? (active?.current.blockId ?? null) : (active?.confirmed ?? null),
+  );
+}
+
+function createTrips() {
+  let { progress } = initialState;
+  let other = { progress, table: initialState.learning.table };
+  return {
+    status: () => ({ progress, otherCompleted: other.progress.completed }),
+    complete(round: Round) {
+      progress = recordSuccess(progress, round);
+    },
+    swap({ round, learning }: Machine, phase: Phase) {
+      if (locked(phase) || (!progress.completed && !round.returning)) {
+        return undefined;
+      }
+      const saved = other;
+      other = { progress, table: learning.table };
+      ({ progress } = saved);
+      return { start: wallStart(!round.returning), table: saved.table };
+    },
+  };
+}
+
+function beginning(round: Round) {
+  return round.layout ? customStart(round.layout) : wallStart(round.returning);
+}
+
 export function createRun(update: (state: State) => void) {
   let editor: RunEditor | null = null;
   let machine: Machine = { round: initialRound, learning: initialState.learning };
-  let { progress } = initialState;
+  const trips = createTrips();
   let phase: Phase = 'ready';
   let active: Program | undefined;
   let fromStart = true;
@@ -69,14 +119,9 @@ export function createRun(update: (state: State) => void) {
   }
 
   function show(next: Phase) {
-    if (locked(phase) !== locked(next)) {
-      editor?.lock(locked(next));
-    }
-    editor?.highlight(
-      next === 'error' ? (active?.current.blockId ?? null) : (active?.confirmed ?? null),
-    );
+    syncEditor(editor, active, phase, next);
     phase = next;
-    update({ ...machine, phase, progress });
+    update({ ...machine, phase, ...trips.status() });
   }
 
   function finish(next: Phase) {
@@ -84,12 +129,22 @@ export function createRun(update: (state: State) => void) {
     show(next);
   }
 
-  function reset(value: Round, clear = false) {
+  function reset(value: Round, table = machine.learning.table) {
     cancel();
     active = undefined;
     remaining = maxRunMs;
-    machine = { round: value, learning: { table: clear ? {} : machine.learning.table } };
+    machine = { round: value, learning: { table } };
     show(value.outcome === 'goal' ? 'goal' : 'ready');
+  }
+
+  function switchMap() {
+    const trip = trips.swap(machine, phase);
+    if (trip) {
+      reset(trip.start, trip.table);
+      if (trip.start.returning) {
+        execute('start');
+      }
+    }
   }
 
   function receive(program: Program, result: StepResult) {
@@ -97,7 +152,7 @@ export function createRun(update: (state: State) => void) {
       return finish('error');
     }
     if (fromStart && result.round.outcome === 'goal' && machine.round.outcome !== 'goal') {
-      progress = recordSuccess(progress, result.round);
+      trips.complete(result.round);
     }
     machine = { round: result.round, learning: result.learning };
     const end = program.advance(machine);
@@ -117,17 +172,12 @@ export function createRun(update: (state: State) => void) {
     if (!editor || worker) {
       return;
     }
-    editor.sync();
-    const { commands } = editor.snapshot();
-    if (!commands?.length) {
-      editor.highlight(editor.startId);
-      return;
-    }
-    if (programIssue(commands)) {
+    const commands = runnable(editor);
+    if (!commands) {
       return;
     }
     if (mode === 'start') {
-      reset(initialRound);
+      reset(beginning(machine.round));
     }
     if (!active) {
       fromStart = machine.round.steps === 0;
@@ -151,7 +201,9 @@ export function createRun(update: (state: State) => void) {
     },
     reset,
     edited: () => reset(machine.round),
-    clear: () => reset(initialRound, true),
+    switchMap,
+    restart: () => reset(beginning(machine.round)),
+    clear: () => reset(beginning(machine.round), {}),
     pause: () => finish('paused'),
     stop: () => finish('stopped'),
   };
