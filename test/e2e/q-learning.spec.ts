@@ -92,8 +92,12 @@ test('a learner can assemble the update, keep it across attempts and change the 
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const click = (name: string) => editor.getByRole('button', { name, exact: true }).click();
-  const addBlock = (name: string) =>
-    editor.getByRole('option', { name }).click({ position: { x: 18, y: 12 } });
+  const addBlock = async (name: string) => {
+    const option = editor.getByRole('option', { name, exact: true });
+    // Blockly scrolls its SVG flyout on focus, independently of page scrolling.
+    await option.focus();
+    await option.click({ position: { x: 18, y: 12 } });
+  };
   await click('Alle Blöcke');
   await click('Lernen');
   await addBlock('Nimm den besten Folgewert');
