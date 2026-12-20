@@ -128,6 +128,21 @@ export function readValue(block: Block, name: string): Expression {
   }
 }
 
+function compileIf(block: Block): Instruction {
+  const branches: { expression: Expression; body: Instruction[] }[] = [];
+  for (let index = 0; block.getInput('IF' + index); index++) {
+    branches.push({
+      expression: readValue(block, 'IF' + index),
+      body: sequence(block.getInputTargetBlock('DO' + index)),
+    });
+  }
+  const fallback = sequence(block.getInputTargetBlock('ELSE'));
+  return branches.reduceRight<Instruction[]>(
+    (otherwise, branch) => [{ type: 'if', blockId: block.id, ...branch, otherwise }],
+    fallback,
+  )[0];
+}
+
 function instruction(block: Block): Instruction {
   const blockId = block.id;
   const type = block.type.slice(6);
@@ -147,12 +162,13 @@ function instruction(block: Block): Instruction {
         body: sequence(block.getInputTargetBlock('DO')),
       };
     case 'if':
+      return compileIf(block);
     case 'until':
       return {
         type,
         blockId,
-        expression: readValue(block, type === 'if' ? 'IF0' : 'BOOL'),
-        body: sequence(block.getInputTargetBlock(type === 'if' ? 'DO0' : 'DO')),
+        expression: readValue(block, 'BOOL'),
+        body: sequence(block.getInputTargetBlock('DO')),
         otherwise: sequence(block.getInputTargetBlock('ELSE')),
       };
     case 'set':

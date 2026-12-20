@@ -35,6 +35,10 @@ Blockly.setLocale({
   ...messages,
   CONTROLS_IF_MSG_IF: 'Falls',
   CONTROLS_IF_MSG_THEN: 'dann',
+  CONTROLS_IF_MSG_ELSEIF: 'sonst wenn',
+  CONTROLS_IF_MSG_ELSE: 'sonst',
+  ARIA_LABEL_ADD_ELSE_IF: '„Sonst wenn“ hinzufügen',
+  ARIA_LABEL_REMOVE_ELSE_IF: '„Sonst wenn“ entfernen',
   MATH_RANDOM_INT_TITLE: 'Zufallszahl zwischen %1 und %2',
   VARIABLES_SET: 'Setze %1 auf %2',
 });
@@ -133,6 +137,19 @@ function fieldValue(block: Blockly.Block, field: string) {
   return field === 'VAR' ? variableName(block) : String(block.getFieldValue(field));
 }
 
+function branchLabel(block: Blockly.Block, type: string, name: string) {
+  if (type !== 'if') {
+    return 'Schleife';
+  }
+  if (name === 'ELSE') {
+    return 'Sonst';
+  }
+  if (name === 'DO0') {
+    return 'Dann';
+  }
+  return block.getInput('DO2') ? `Sonst wenn ${name.slice(2)}` : 'Sonst wenn';
+}
+
 function slots(start: Blockly.Block) {
   const blocks = start.getDescendants(true);
   const targets = [{ key: 'root', label: 'Hauptprogramm', connection: start.nextConnection! }];
@@ -153,14 +170,15 @@ function slots(start: Blockly.Block) {
       open = firstSlot(block);
     }
     const type = block.type.slice(6);
-    for (const input of ['DO', 'DO0', 'ELSE']) {
-      const connection = block.getInput(input)?.connection;
-      if (!connection) {
+    for (const input of block.inputList) {
+      if (input.type !== Blockly.inputs.inputTypes.STATEMENT || !input.connection) {
         continue;
       }
-      const branch = input === 'ELSE' ? 'Sonst' : 'Dann';
-      const label = type === 'if' ? branch : 'Schleife';
-      targets.push({ key: block.id + input, label: `${label} · Block ${index}`, connection });
+      targets.push({
+        key: block.id + input.name,
+        label: `${branchLabel(block, type, input.name)} · Block ${index}`,
+        connection: input.connection,
+      });
     }
     for (const field of ['PERCENT', 'NUM', 'TIMES', 'VAR', 'MIN', 'MAX']) {
       if (block.getField(field)) {
