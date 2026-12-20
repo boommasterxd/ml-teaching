@@ -1,10 +1,26 @@
 import 'blockly/blocks';
+import '@blockly/block-plus-minus';
 import * as Blockly from 'blockly/core';
 import { type Category, categories } from './catalog';
 import { InlineVariable } from './inline-fields';
 import { maxMoves } from '@/lib/q-learning-command';
 
 type Setup = (block: Blockly.Block) => void;
+type IfBlock = Blockly.Block & {
+  elseIfCount_?: number;
+  addElseIf_?: () => void;
+  loadExtraState?: (state: { elseIfCount?: number; hasElse?: boolean }) => void;
+  plus?: () => void;
+};
+const maxElseIfs = 10;
+
+function enforceStatementChecks(block: Blockly.Block) {
+  for (const input of block.inputList) {
+    if (input.type === Blockly.inputs.inputTypes.STATEMENT) {
+      input.connection?.setCheck('robot_move');
+    }
+  }
+}
 
 // Keep course identifiers and connection rules local. Never modify Blockly's global defaults.
 function standard(type: string, category: Category, setup?: Setup) {
@@ -15,11 +31,7 @@ function standard(type: string, category: Category, setup?: Setup) {
       this.setColour(categories[category].colour);
       this.previousConnection?.setCheck('robot_move');
       this.nextConnection?.setCheck('robot_move');
-      for (const input of this.inputList) {
-        if (input.type === Blockly.inputs.inputTypes.STATEMENT) {
-          input.connection?.setCheck('robot_move');
-        }
-      }
+      enforceStatementChecks(this);
       setup?.(this);
     },
   };
@@ -76,7 +88,29 @@ export const standardBlocks = {
       );
     }
   }),
-  robot_if: standard('controls_ifelse', 'control'),
+  robot_if: standard('controls_if', 'control', (block) => {
+    const branch = block as IfBlock;
+    const { addElseIf_, loadExtraState, plus } = branch;
+    if (addElseIf_) {
+      branch.addElseIf_ = function () {
+        addElseIf_.call(this);
+        enforceStatementChecks(this);
+      };
+    }
+    if (loadExtraState) {
+      branch.loadExtraState = function (state) {
+        loadExtraState.call(this, state);
+        enforceStatementChecks(this);
+      };
+    }
+    if (plus) {
+      branch.plus = function () {
+        if ((this.elseIfCount_ ?? 0) < maxElseIfs) {
+          plus.call(this);
+        }
+      };
+    }
+  }),
   robot_times: standard('controls_repeat', 'control', (block) => {
     const count = block.getField('TIMES');
     if (count instanceof Blockly.FieldNumber) {

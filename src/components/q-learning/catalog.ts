@@ -72,8 +72,9 @@ export const palette: Piece[] = [
     (item) => !['old', 'future', 'result'].includes(item.value!),
   ),
   { type: 'goal', label: 'Ziel erreicht?', category: 'sensing', output: 'Boolean' },
+  { type: 'if', label: 'Falls … dann', category: 'control', value: 'if' },
+  { type: 'if', label: 'Falls … dann … sonst', category: 'control', value: 'ifelse' },
   ...group('control', {
-    if: 'Falls … sonst',
     times: 'Wiederhole … mal',
     until: 'Wiederhole bis …',
     repeat: operations.repeat,

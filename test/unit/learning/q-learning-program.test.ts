@@ -1,8 +1,13 @@
+import * as Blockly from 'blockly/core';
+import * as german from 'blockly/msg/de';
 import { type Expression, evaluate } from '@/lib/q-learning-expression';
 import { type Instruction, Program, programIssue } from '@/components/q-learning/program';
 import { type Machine, executeStep, maxCommands } from '@/lib/q-learning-command';
 import { expect, it } from 'vitest';
+import { choiceIssue } from '@/lib/q-learning-choice';
+import { compile } from '@/components/q-learning/compile';
 import { initialRound } from '@/lib/q-learning-grid';
+import { startType } from '@/components/q-learning/blocks';
 
 const initial: Machine = { round: initialRound, learning: { table: {} } };
 const number = (value: number): Expression => ({ kind: 'number', value });
@@ -80,4 +85,97 @@ it('evaluates logical expressions and rejects missing variables and division by 
   expect(
     evaluate({ kind: 'binary', op: 'divide', left: number(1), right: steps }, initial),
   ).toBeUndefined();
+});
+
+function eqVariable(name: string, value: number) {
+  return {
+    type: 'robot_compare',
+    fields: { OP: 'EQ' },
+    inputs: {
+      A: { block: { type: 'robot_variable', fields: { VAR: { name, type: '' } } } },
+      B: { block: { type: 'robot_number', fields: { NUM: value } } },
+    },
+  };
+}
+
+function moveBlock(direction: 'up' | 'right' | 'down' | 'left') {
+  return { type: 'robot_move', fields: { DIRECTION: direction } };
+}
+
+function compileBlocks(next: Blockly.serialization.blocks.State) {
+  const messages: Record<string, string> = {};
+  for (const [key, value] of Object.entries(german)) {
+    if (typeof value === 'string') {
+      messages[key] = value;
+    }
+  }
+  Blockly.setLocale(messages);
+  const workspace = new Blockly.Workspace();
+  try {
+    const start = Blockly.serialization.blocks.append(
+      { type: startType, next: { block: next } },
+      workspace,
+    );
+    return compile(start);
+  } finally {
+    workspace.dispose();
+  }
+}
+
+it('compiles extendable else-if chains for all four choice directions', () => {
+  const compiled = compileBlocks({
+    type: 'robot_set',
+    fields: { VAR: { name: 'Richtung', type: '' } },
+    inputs: {
+      VALUE: {
+        block: {
+          type: 'robot_roll',
+          inputs: {
+            FROM: { block: { type: 'robot_number', fields: { NUM: 1 } } },
+            TO: { block: { type: 'robot_number', fields: { NUM: 4 } } },
+          },
+        },
+      },
+    },
+    next: {
+      block: {
+        type: 'robot_if',
+        extraState: { elseIfCount: 2, hasElse: true },
+        inputs: {
+          IF0: { block: eqVariable('Richtung', 1) },
+          DO0: { block: moveBlock('up') },
+          IF1: { block: eqVariable('Richtung', 2) },
+          DO1: { block: moveBlock('right') },
+          IF2: { block: eqVariable('Richtung', 3) },
+          DO2: { block: moveBlock('down') },
+          ELSE: { block: moveBlock('left') },
+        },
+      },
+    },
+  });
+  expect(compiled.issue).toBeUndefined();
+  expect(choiceIssue(compiled.commands!)).toBeUndefined();
+});
+
+it('skips an if-only block without else when its condition is false', () => {
+  const compiled = compileBlocks({
+    type: 'robot_if',
+    inputs: {
+      IF0: {
+        block: {
+          type: 'robot_compare',
+          fields: { OP: 'EQ' },
+          inputs: {
+            A: { block: { type: 'robot_number', fields: { NUM: 1 } } },
+            B: { block: { type: 'robot_number', fields: { NUM: 2 } } },
+          },
+        },
+      },
+      DO0: { block: moveBlock('up') },
+    },
+  });
+  expect(compiled.issue).toBeUndefined();
+  const result = run(compiled.commands!);
+  expect(result.end).toBe('end');
+  expect(result.round.steps).toBe(0);
 });

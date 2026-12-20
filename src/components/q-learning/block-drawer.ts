@@ -6,6 +6,12 @@ function bound(name: string, value: string) {
 }
 
 export function blockState(piece: Piece): Blockly.serialization.blocks.State {
+  if (piece.type === 'if') {
+    return {
+      type: 'robot_if',
+      extraState: piece.value === 'ifelse' ? { hasElse: true } : undefined,
+    };
+  }
   if (piece.field === 'VAR' || piece.type === 'variable') {
     return {
       type: 'robot_' + piece.type,
@@ -105,7 +111,7 @@ export function showBlocks(
       option.removeAttribute('aria-owns');
       option.setAttribute(
         'aria-label',
-        available === examplePalette || pieces[index].type === 'roll'
+        available === examplePalette || pieces[index].type === 'roll' || pieces[index].type === 'if'
           ? pieces[index].label
           : block.toString(),
       );

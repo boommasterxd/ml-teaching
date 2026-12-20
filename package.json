@@ -36,6 +36,7 @@
   "dependencies": {
     "@animate-ui/react": "^2.5.1",
     "@base-ui/react": "1.9.0",
+    "@blockly/block-plus-minus": "13.5.1",
     "@hookform/resolvers": "7.0.16",
     "@tanstack/react-virtual": "^3.15.0",
     "@tensorflow-models/knn-classifier": "^1.2.6",
