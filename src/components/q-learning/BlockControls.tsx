@@ -325,8 +325,8 @@ export default function BlockControls({
     [selectTarget],
   );
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-muted/40">
-      <div className="flex min-h-11 flex-wrap items-center gap-1 border-b bg-background/80 px-2 max-sm:gap-0 max-sm:px-1">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/60 bg-transparent">
+      <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-border/60 bg-background/60 px-2 max-sm:gap-0 max-sm:px-1">
         {actions.map(({ key, label, Icon, activate }) => (
           <Button
             key={key}

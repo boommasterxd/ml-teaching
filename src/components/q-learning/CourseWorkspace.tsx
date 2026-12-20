@@ -2,16 +2,26 @@
 
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { type Drafts, courseSeed } from './course-draft';
-import { ProgramCanvas, RunControls, useEditor } from './ProgramPanel';
-import WorkspaceHeading, { CoursePicker } from './WorkspaceHeading';
+import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
+import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
+import WorkspaceStage, {
+  BoardMiniPreview,
+  ProgramMiniPreview,
+  WorkspaceBar,
+  WorkspaceBoard,
+  WorkspaceGrid,
+  WorkspaceProgram,
+  WorkspaceQTable,
+  useWorkspaceView,
+} from './WorkspaceStage';
 import { accepts, choiceLength, recipes } from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import type { Command } from '@/lib/q-learning-command';
+import { CoursePicker } from './WorkspaceHeading';
 import CourseTraining from './CourseTraining';
 import { FieldSet } from '@/components/ui/field';
-import QLearningGrid from '@/components/QLearningGrid';
+import { QTableCard } from './LearningTable';
 import RobotWorkspace from './RobotWorkspace';
 import { choiceIssue } from '@/lib/q-learning-choice';
 
@@ -100,7 +110,38 @@ function courseFeedback(mission: number, commands: Command[] | null | undefined,
   return undefined;
 }
 
-function Lesson({ mission, drafts, complete, next, done }: Props) {
+function MissionBanner({
+  feedback,
+  final,
+  valid,
+  done,
+  next,
+}: {
+  feedback?: string;
+  final: boolean;
+  valid?: boolean;
+  done: boolean;
+  next: () => void;
+}) {
+  return (
+    <div className="grid min-w-0 gap-2 empty:hidden">
+      {feedback && <output className="text-sm">{feedback}</output>}
+      {final && valid && (
+        <output className="text-sm">
+          Dein Programm ist bereit. Starte das Training oder bearbeite deine Karte.
+        </output>
+      )}
+      {done && valid && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+          <output className="font-medium">Mission geschafft!</output>
+          {!final && <Button onClick={next}>Nächste Mission</Button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function useLessonState({ mission, drafts, complete, done }: Omit<Props, 'next'>) {
   const [seed] = useState(() => courseSeed(mission, drafts));
   const [state, update] = useState(initialState);
   const [run] = useState(() => createRun(update, true));
@@ -114,7 +155,7 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
   const steps = program.snapshot?.steps;
   useEffect(() => {
     if (steps) {
-      drafts.set(mission, { steps, valid: !!valid });
+      drafts.set(mission, { steps, valid: Boolean(valid) });
     }
   }, [steps, valid, drafts, mission]);
   useEffect(() => {
@@ -123,52 +164,89 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
     }
   }, [final, valid, executed, done, complete]);
   const phase = busy ? 'running' : state.phase;
+  return { state, run, program, setBusy, commands, valid: Boolean(valid), final, feedback, phase };
+}
+
+function Lesson({ mission, drafts, complete, next, done }: Props) {
+  const { state, run, program, setBusy, commands, valid, final, feedback, phase } = useLessonState({
+    mission,
+    drafts,
+    complete,
+    done,
+  });
+  const qTableAvailable = mission >= 2;
+  const view = useWorkspaceView({ qTableAvailable });
+  const { index, choose } = useSelectedField(state);
+  const flash = useValueFlash(state.learning, phase === 'running');
+
+  if (final) {
+    return (
+      <CourseTraining
+        commands={valid && commands ? commands : undefined}
+        blockCount={program.snapshot?.count}
+        complete={complete}
+        busy={setBusy}
+      >
+        <MissionBanner feedback={feedback} final valid={valid} done={done} next={next} />
+        <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
+          <ProgramCanvas program={program} phase={phase} hidden={false} retryLoad={program.retry} />
+        </FieldSet>
+      </CourseTraining>
+    );
+  }
+
+  const showBoard = view.mode === 'board' || view.mode === 'split';
+  const showTable = qTableAvailable && view.tableOpen && showBoard;
+
   return (
-    <>
-      {final ? (
-        <CourseTraining
-          commands={valid ? commands : undefined}
-          complete={complete}
-          busy={setBusy}
-        />
-      ) : (
-        <Card
-          id="spielfeld"
-          tabIndex={-1}
-          className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-4"
-        >
+    <WorkspaceStage>
+      <WorkspaceBar view={view} qTableAvailable={qTableAvailable}>
+        <RunButtons {...program} {...state} run={run} onStart={view.onStart} onStep={view.onStep} />
+      </WorkspaceBar>
+      <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
+      <MissionBanner feedback={feedback} final={false} valid={valid} done={done} next={next} />
+      <WorkspaceGrid mode={view.mode} showTable={showTable}>
+        <WorkspaceProgram hidden={view.mode === 'board'}>
+          <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
+            <ProgramCanvas
+              program={program}
+              phase={phase}
+              hidden={false}
+              retryLoad={program.retry}
+            />
+          </FieldSet>
+          {view.mode === 'program' && (
+            <BoardMiniPreview round={state.round} onExpand={view.openBoard} />
+          )}
+        </WorkspaceProgram>
+        <WorkspaceBoard show={showBoard}>
           <QLearningGrid
             machine={state}
             locked={locked(phase)}
             automatic={phase === 'running'}
             clear={run.clear}
+            hideLink
+            hideTable
+            showQValuesToggle={qTableAvailable}
+            selectedField={index}
+            onSelectField={choose}
           />
-        </Card>
+        </WorkspaceBoard>
+        <WorkspaceQTable show={showTable} mode={view.mode}>
+          <QTableCard
+            machine={state}
+            index={index}
+            select={choose}
+            clear={run.clear}
+            disabled={locked(phase)}
+            flash={flash}
+          />
+        </WorkspaceQTable>
+      </WorkspaceGrid>
+      {view.mode === 'board' && (
+        <ProgramMiniPreview onExpand={view.openProgram} blockCount={program.snapshot?.count} />
       )}
-      <Card
-        id="programm"
-        tabIndex={-1}
-        className="control-focus min-w-0 scroll-mt-24 gap-3 p-3 wrap-anywhere sm:p-5 max-lg:row-start-2"
-      >
-        <WorkspaceHeading program="Dein Algorithmus" />
-        <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
-          {!final && <RunControls {...program} {...state} run={run} />}
-          {feedback && <output className="text-sm">{feedback}</output>}
-          {final && valid && (
-            <output className="text-sm">
-              Dein Programm ist bereit. Starte das Training am Spielfeld.
-            </output>
-          )}
-          {done && valid && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <output>Mission geschafft!</output>
-              {!final && <Button onClick={next}>Nächste Mission</Button>}
-            </div>
-          )}
-          <ProgramCanvas program={program} phase={phase} hidden={false} retryLoad={program.retry} />
-        </FieldSet>
-      </Card>
-    </>
+    </WorkspaceStage>
   );
 }
 
@@ -192,18 +270,20 @@ export default function CourseWorkspace() {
   }, [mission]);
   const switchMode = useCallback(() => setExtras((value) => !value), []);
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{extras ? 'Weitere Übungen' : 'Programmiere Q-Learning'}</h2>
-        <Button variant="outline" onClick={switchMode}>
-          {extras ? 'Zurück zu den Missionen' : 'Weitere Übungen'}
-        </Button>
-      </div>
+    <div className="grid min-w-0 gap-3">
       {extras ? (
-        <RobotWorkspace />
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Weitere Übungen</h2>
+            <Button variant="outline" size="sm" onClick={switchMode}>
+              Zurück zu den Missionen
+            </Button>
+          </div>
+          <RobotWorkspace />
+        </>
       ) : (
-        <div className="grid grid-cols-1 gap-2 sm:gap-4 lg:grid-cols-[clamp(21rem,33vw,28rem)_minmax(0,1fr)]">
-          <div className="col-span-full grid min-w-0 grid-cols-1 items-center gap-3 border-y py-3 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-x-8">
+        <>
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 border-y py-3 lg:grid-cols-[20rem_minmax(0,1fr)_auto] lg:items-center lg:gap-x-6">
             <CoursePicker
               label="Mission"
               missions={missions}
@@ -215,12 +295,12 @@ export default function CourseWorkspace() {
             <div className="text-sm">
               <p>{tasks[mission]}</p>
               <details key={mission}>
-                <summary className="control-focus w-fit cursor-pointer py-2 font-medium text-primary">
+                <summary className="control-focus w-fit cursor-pointer py-1.5 font-medium text-primary">
                   Tipp
                 </summary>
-                {hints[mission]}
+                <p className="pb-1">{hints[mission]}</p>
                 {mission === 0 && (
-                  <p className="mt-2">
+                  <p className="mt-2 pb-1">
                     Oder baue die Auswahl selbst. Wähle unter „Variablen“ den Block „Setze Variable
                     auf“. Füge aus „Rechnen“ den Block „Zufallszahl zwischen … und …“ ein. Wähle
                     vier ganze Zahlen, zum Beispiel 1 bis 4. Tippe im Programm auf den Namen, um ihn
@@ -232,6 +312,9 @@ export default function CourseWorkspace() {
                 )}
               </details>
             </div>
+            <Button variant="outline" size="sm" className="w-fit" onClick={switchMode}>
+              Weitere Übungen
+            </Button>
           </div>
           <Lesson
             key={mission}
@@ -241,8 +324,8 @@ export default function CourseWorkspace() {
             next={next}
             complete={complete}
           />
-        </div>
+        </>
       )}
-    </>
+    </div>
   );
 }

@@ -271,6 +271,10 @@ type GridProps = {
   locked: boolean;
   automatic: boolean;
   hideLink?: boolean;
+  hideTable?: boolean;
+  showQValuesToggle?: boolean;
+  selectedField?: number;
+  onSelectField?: (index: number) => void;
   predict?: boolean;
   thoughts?: boolean;
   children?: ReactNode;
@@ -346,7 +350,7 @@ function ManualControls({
   );
 }
 
-function useValueFlash(learning: Learning, automatic: boolean) {
+export function useValueFlash(learning: Learning, automatic: boolean) {
   const { update, last } = learning;
   const [expired, expire] = useState<Learning['update']>();
   const flash = !automatic && !!update && update !== expired && update.value !== last?.old;
@@ -360,6 +364,27 @@ function useValueFlash(learning: Learning, automatic: boolean) {
   return flash;
 }
 
+export function useSelectedField(machine: Machine) {
+  const { round, learning } = machine;
+  const [selection, select] = useState<{ learning: Learning; index: number }>();
+  const current = learning.last?.from ?? cellIndex(round);
+  const index = selection?.learning === learning ? selection.index : current;
+  const choose = useCallback((field: number) => select({ learning, index: field }), [learning]);
+  return { index, choose };
+}
+
+function useGridField(
+  machine: Machine,
+  selectedField: number | undefined,
+  onSelectField: ((index: number) => void) | undefined,
+) {
+  const { index: internalIndex, choose: internalChoose } = useSelectedField(machine);
+  return {
+    index: selectedField ?? internalIndex,
+    choose: onSelectField ?? internalChoose,
+  };
+}
+
 export default function QLearningGrid({
   machine,
   onChange,
@@ -367,6 +392,10 @@ export default function QLearningGrid({
   locked,
   automatic,
   hideLink,
+  hideTable = false,
+  showQValuesToggle = true,
+  selectedField,
+  onSelectField,
   predict = false,
   thoughts = false,
   children,
@@ -374,10 +403,7 @@ export default function QLearningGrid({
   const { round, learning } = machine;
   const flash = useValueFlash(learning, automatic);
   const [shown, show] = useState(thoughts);
-  const [selection, select] = useState<{ learning: Learning; index: number }>();
-  const current = learning.last?.from ?? cellIndex(round);
-  const index = selection?.learning === learning ? selection.index : current;
-  const choose = useCallback((field: number) => select({ learning, index: field }), [learning]);
+  const { index, choose } = useGridField(machine, selectedField, onSelectField);
   const inspect = useCallback(
     (field: number) => {
       choose(field);
@@ -389,17 +415,23 @@ export default function QLearningGrid({
   const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
   const layout = round.layout ?? grid;
   const inspection = useMemo(
-    () => ({ learning, index, shown, predict, flash, layout, choose: inspect }),
-    [learning, index, shown, predict, flash, layout, inspect],
+    () =>
+      showQValuesToggle
+        ? { learning, index, shown, predict, flash, layout, choose: inspect }
+        : undefined,
+    [showQValuesToggle, learning, index, shown, predict, flash, layout, inspect],
   );
+  const hasSecondary = !hideTable || Boolean(children) || Boolean(onChange);
   return (
     <>
       <div className="grid min-w-0 content-start gap-2">
-        <WorkspaceHeading hideLink={hideLink || !!children}>
-          <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
-            <Switch id="board-values" checked={shown} onCheckedChange={show} />
-            Q-Werte im Feld
-          </Label>
+        <WorkspaceHeading hideLink={hideLink || Boolean(children)}>
+          {showQValuesToggle && (
+            <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
+              <Switch id="board-values" checked={shown} onCheckedChange={show} />
+              Q-Werte im Feld
+            </Label>
+          )}
         </WorkspaceHeading>
         <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
           <RoundResult round={round} />
@@ -419,24 +451,30 @@ export default function QLearningGrid({
             />
           </div>
           <Legend />
-          <p className="text-center text-xs text-muted-foreground">
-            Wähle ein Feld für seine Q-Werte.
-            {!predict && ' Der einzelne Pfeil zeigt die beste Richtung.'}
-          </p>
+          {showQValuesToggle && (
+            <p className="text-center text-xs text-muted-foreground">
+              Wähle ein Feld für seine Q-Werte.
+              {!predict && ' Der einzelne Pfeil zeigt die beste Richtung.'}
+            </p>
+          )}
         </figure>
       </div>
-      <div className="grid min-w-0 content-start gap-2">
-        {children}
-        <LearningTable
-          machine={machine}
-          index={index}
-          select={choose}
-          clear={clear}
-          disabled={locked}
-          flash={flash}
-        />
-        {onChange && <ManualControls round={round} onChange={onChange} locked={locked} />}
-      </div>
+      {hasSecondary && (
+        <div className="grid min-w-0 content-start gap-2">
+          {children}
+          {!hideTable && (
+            <LearningTable
+              machine={machine}
+              index={index}
+              select={choose}
+              clear={clear}
+              disabled={locked}
+              flash={flash}
+            />
+          )}
+          {onChange && <ManualControls round={round} onChange={onChange} locked={locked} />}
+        </div>
+      )}
     </>
   );
 }

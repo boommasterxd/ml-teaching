@@ -80,11 +80,7 @@ The reward board remains visible during the shared preview cycle.
 The hero's fragment link focuses the combined experiments section and uses smooth
 browser scrolling on activation. Reduced motion uses the native fragment jump.
 The opportunities, limitations and entry questions follow the previews.
-The Q-learning workspace starts with a compact heading and a wall task with
-two optional hints. An expandable guide follows the program, board and Q-table.
-The board and its Q-values share a card before the editor, to its left from `lg` upward.
-Both panels scroll with the page. The optional direction overlay follows the same
-field selection as the table.
+The Q-learning workspace starts with a compact mission bar, shared run controls and a view switcher (`Programm`, `Nebeneinander` from `lg` upward, and `Spielfeld`). The Blockly editor sits directly on the page background without a surrounding card, paired with a clickable mini-preview card of the board in the corner during programming; in `Spielfeld` mode, a matching clickable mini-preview card of the program sits in the bottom-right corner to return to editing. Starting a run switches from `Programm` to `Spielfeld` automatically unless `Nebeneinander` was chosen explicitly; single-stepping switches to `Nebeneinander` on desktop so block highlighting and robot movement stay visible together. The playfield and Q-table use separate cards. In the guided course, Missions 1 and 2 hide the Q-table and board Q-value overlay completely; from Mission 3 onward and in the additional exercises, the Q-table card appears on demand when running or via its toggle and lets learners switch between the selected field and all fields. The optional direction overlay follows the same field selection as the table.
 The playfield uses a five-column grid of square cells. Static symbols mark
 the robot, start, walls and goal. Shared buttons move the robot or reset the round.
 
