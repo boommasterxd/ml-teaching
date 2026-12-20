@@ -1,16 +1,61 @@
 import { Card, CardTitle } from '@/components/ui/card';
-import { ProgramCanvas, RunControls, useEditor } from './ProgramPanel';
+import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
+import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
+import WorkspaceStage, {
+  BoardMiniPreview,
+  ProgramMiniPreview,
+  WorkspaceBar,
+  WorkspaceBoard,
+  WorkspaceGrid,
+  WorkspaceProgram,
+  WorkspaceQTable,
+  useWorkspaceView,
+} from './WorkspaceStage';
 import { createRun, initialState, locked } from './program-run';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { FieldSet } from '@/components/ui/field';
 import MapBuilder from './MapBuilder';
-import QLearningGrid from '@/components/QLearningGrid';
-import WorkspaceHeading from './WorkspaceHeading';
+import { QTableCard } from './LearningTable';
 import { customStart } from '@/lib/q-learning-layout';
 
 const starter = ['.....', '...G.', '.....', '.S...', '.....'];
 type Mode = 'moves' | 'learn';
 type Layout = readonly string[];
+
+function PlaygroundHint({ learn }: { learn: boolean }) {
+  return (
+    <div className="grid min-w-0 gap-2 text-sm">
+      <p>
+        {learn
+          ? 'Drücke „Start“. Der Roboter probiert Wege aus und speichert für jeden Schritt einen Q-Wert. Starte mehrmals. Findet er den Schatz schneller?'
+          : 'Füge Bewegungsblöcke bis zum Schatz hinzu. Der erste Block zeigt schon nach oben. Mit „Einzelschritt“ kannst du jeden Block einzeln testen.'}
+      </p>
+      {learn && (
+        <details>
+          <summary className="control-focus w-fit cursor-pointer py-1.5 font-medium">
+            Was machen die Blöcke?
+          </summary>
+          <ol className="grid list-decimal gap-2 ps-5">
+            <li>Die ersten beiden Blöcke wählen eine Richtung und bewegen den Roboter.</li>
+            <li>
+              Danach zählen die Punkte für diesen Schritt und ein Teil der Punkte, die später
+              möglich sind.
+            </li>
+            <li>
+              Die Lernrate bestimmt, wie stark sich der Q-Wert ändert. Der Roboter speichert ihn und
+              wiederholt alles.
+            </li>
+          </ol>
+          <p className="mt-2">
+            Ändere die Prozentzahl im ersten Block. Wie oft soll der Roboter eine zufällige Richtung
+            ausprobieren?
+          </p>
+        </details>
+      )}
+    </div>
+  );
+}
 
 function Playground({
   active,
@@ -29,8 +74,11 @@ function Playground({
   const [run] = useState(() => createRun(setState));
   const learn = mode === 'learn';
   const program = useEditor(active, run, learn);
+  const view = useWorkspaceView({ qTableAvailable: true });
+  const { index, choose } = useSelectedField(state);
   const { phase } = state;
   const busy = locked(phase);
+  const flash = useValueFlash(state.learning, phase === 'running');
   useEffect(() => {
     if (active && state.round.layout?.join('') !== layout.join('')) {
       run.reset(customStart(layout), {});
@@ -46,63 +94,69 @@ function Playground({
   if (!active && program.status === 'loading') {
     return null;
   }
+
+  const showBoard = view.mode === 'board' || view.mode === 'split';
+  const showTable = showBoard && view.tableOpen;
+
   return (
-    <>
-      {active && (
-        <Card
-          id="spielfeld"
-          tabIndex={-1}
-          className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-4"
-        >
-          <Button variant="outline" className="min-h-11" disabled={busy} onClick={back}>
+    <WorkspaceStage hidden={!active}>
+      <WorkspaceBar view={view} qTableAvailable>
+        <div className="flex flex-wrap items-center gap-2">
+          <RunButtons
+            {...program}
+            {...state}
+            run={run}
+            onStart={view.onStart}
+            onStep={view.onStep}
+          />
+          <Button variant="outline" size="sm" className="min-h-10" disabled={busy} onClick={back}>
             Zurück zum Bauen
           </Button>
+        </div>
+      </WorkspaceBar>
+      <PlaygroundHint learn={learn} />
+      <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
+      <WorkspaceGrid mode={view.mode} showTable={showTable}>
+        <WorkspaceProgram hidden={view.mode === 'board'}>
+          <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
+            <ProgramCanvas
+              program={program}
+              phase={phase}
+              hidden={!active}
+              retryLoad={program.retry}
+            />
+          </FieldSet>
+          {view.mode === 'program' && (
+            <BoardMiniPreview round={state.round} onExpand={view.openBoard} />
+          )}
+        </WorkspaceProgram>
+        <WorkspaceBoard show={showBoard}>
           <QLearningGrid
             machine={state}
             clear={run.clear}
             locked={busy}
             automatic={phase === 'running'}
+            hideLink
+            hideTable
+            selectedField={index}
+            onSelectField={choose}
           />
-        </Card>
+        </WorkspaceBoard>
+        <WorkspaceQTable show={showTable} mode={view.mode}>
+          <QTableCard
+            machine={state}
+            index={index}
+            select={choose}
+            clear={run.clear}
+            disabled={busy}
+            flash={flash}
+          />
+        </WorkspaceQTable>
+      </WorkspaceGrid>
+      {view.mode === 'board' && (
+        <ProgramMiniPreview onExpand={view.openProgram} blockCount={program.snapshot?.count} />
       )}
-      <Card
-        hidden={!active}
-        id={active ? 'programm' : undefined}
-        tabIndex={-1}
-        className="control-focus min-w-0 scroll-mt-24 gap-3 p-3 wrap-anywhere sm:p-5"
-      >
-        <WorkspaceHeading program={learn ? 'Dein Lernprogramm' : 'Dein Weg'} />
-        <p className="text-sm">
-          {learn
-            ? 'Drücke „Start“. Der Roboter probiert Wege aus und speichert für jeden Schritt einen Q-Wert. Starte mehrmals. Findet er den Schatz schneller?'
-            : 'Füge Bewegungsblöcke bis zum Schatz hinzu. Der erste Block zeigt schon nach oben. Mit „Einzelschritt“ kannst du jeden Block einzeln testen.'}
-        </p>
-        {learn && (
-          <details className="text-sm">
-            <summary className="control-focus cursor-pointer py-3 font-medium">
-              Was machen die Blöcke?
-            </summary>
-            <ol className="grid list-decimal gap-2 ps-5">
-              <li>Die ersten beiden Blöcke wählen eine Richtung und bewegen den Roboter.</li>
-              <li>
-                Danach zählen die Punkte für diesen Schritt und ein Teil der Punkte, die später
-                möglich sind.
-              </li>
-              <li>
-                Die Lernrate bestimmt, wie stark sich der Q-Wert ändert. Der Roboter speichert ihn
-                und wiederholt alles.
-              </li>
-            </ol>
-            <p className="mt-2">
-              Ändere die Prozentzahl im ersten Block. Wie oft soll der Roboter eine zufällige
-              Richtung ausprobieren?
-            </p>
-          </details>
-        )}
-        <RunControls {...program} {...state} run={run} />
-        <ProgramCanvas program={program} phase={phase} hidden={!active} retryLoad={program.retry} />
-      </Card>
-    </>
+    </WorkspaceStage>
   );
 }
 

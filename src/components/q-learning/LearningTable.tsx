@@ -1,4 +1,4 @@
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { type ChangeEvent, useCallback, useState } from 'react';
 import {
   type Learning,
@@ -158,6 +158,103 @@ function Calculation({ learning, round }: Machine) {
   );
 }
 
+type TableProps = {
+  machine: Machine;
+  index: number;
+  select: (index: number) => void;
+  clear?: () => void;
+  disabled: boolean;
+  flash: boolean;
+};
+
+export function QTableCard({ machine, index, select, clear, disabled, flash }: TableProps) {
+  const fields = openFields(machine.round.layout ?? grid);
+  const { learning } = machine;
+  const { last } = learning;
+  const [scope, setScope] = useState<'field' | 'all'>('field');
+  const choose = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => select(Number(event.currentTarget.value)),
+    [select],
+  );
+  const showField = useCallback(() => setScope('field'), []);
+  const showAll = useCallback(() => setScope('all'), []);
+
+  return (
+    <Card
+      id="q-werte"
+      tabIndex={-1}
+      className="control-focus min-w-0 scroll-mt-24 gap-3 p-3 text-sm wrap-anywhere sm:p-5"
+    >
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-0">
+        <CardTitle
+          as="h3"
+          className="flex items-center gap-2 border-0 pb-0 text-lg [&_svg]:w-5 [&_svg]:text-primary"
+        >
+          <TableProperties aria-hidden="true" />
+          Q-Tabelle
+        </CardTitle>
+        <div className="flex items-center gap-1 rounded-lg bg-muted/70 p-0.5">
+          <Button
+            size="sm"
+            variant={scope === 'field' ? 'default' : 'ghost'}
+            aria-pressed={scope === 'field'}
+            className="min-h-8 rounded-md px-2.5 text-xs"
+            onClick={showField}
+          >
+            Aktuelles Feld
+          </Button>
+          <Button
+            size="sm"
+            variant={scope === 'all' ? 'default' : 'ghost'}
+            aria-pressed={scope === 'all'}
+            className="min-h-8 rounded-md px-2.5 text-xs"
+            onClick={showAll}
+          >
+            Alle Felder
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="grid min-w-0 grid-cols-1 gap-3 px-0">
+        {scope === 'field' ? (
+          <>
+            <NativeSelect
+              className="w-full"
+              aria-label="Feld auswählen"
+              value={index}
+              onChange={choose}
+            >
+              {fields.map((field) => (
+                <NativeSelectOption value={field} key={field}>
+                  {position(field)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <Values fields={fields} flash={flash} learning={learning} index={index} />
+            {last?.from === index && <Calculation {...machine} />}
+          </>
+        ) : (
+          <div className="max-h-96 overflow-y-auto">
+            <Values fields={fields} flash={flash} learning={learning} />
+          </div>
+        )}
+        <CardDescription>
+          Der Q-Wert schätzt, wie sehr sich eine Richtung auf diesem Feld lohnt.
+        </CardDescription>
+        {clear && (
+          <Button
+            variant="outline"
+            className="h-auto min-h-11 whitespace-normal"
+            disabled={disabled || !Object.keys(learning.table).length}
+            onClick={clear}
+          >
+            Versuch und Q-Werte zurücksetzen
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function LearningTable({
   machine,
   index,
@@ -165,14 +262,7 @@ export default function LearningTable({
   clear,
   disabled,
   flash,
-}: {
-  machine: Machine;
-  index: number;
-  select: (index: number) => void;
-  clear?: () => void;
-  disabled: boolean;
-  flash: boolean;
-}) {
+}: TableProps) {
   const fields = openFields(machine.round.layout ?? grid);
   const { learning } = machine;
   const { last } = learning;

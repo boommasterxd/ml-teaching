@@ -1,12 +1,22 @@
 'use client';
 
 import './editor.css';
-import { ProgramCanvas, type Run, RunControls, useEditor } from './ProgramPanel';
+import { ProgramCanvas, type Run, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
 import { type Progress, TaskProgress, useLessonProgress } from './TaskProgress';
+import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
+import WorkspaceStage, {
+  BoardMiniPreview,
+  ProgramMiniPreview,
+  WorkspaceBar,
+  WorkspaceBoard,
+  WorkspaceGrid,
+  WorkspaceProgram,
+  WorkspaceQTable,
+  useWorkspaceView,
+} from './WorkspaceStage';
 import { createRun, initialState, locked } from './program-run';
 import { createTraining, initialTraining } from './training-run';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Card } from '@/components/ui/card';
 import ComparisonTask from './ComparisonTask';
 import Discovery from './Discovery';
 import type { Draft } from './example-blocks';
@@ -15,10 +25,9 @@ import { FieldSet } from '@/components/ui/field';
 import FreePlay from './FreePlay';
 import MapExperiment from './MapExperiment';
 import { MissionPicker } from './WorkspaceHeading';
-import QLearningGrid from '@/components/QLearningGrid';
+import { QTableCard } from './LearningTable';
 import TrainingControls from './TrainingControls';
 import WallTask from './WallTask';
-import WorkspaceHeading from './WorkspaceHeading';
 import { exampleStart } from '@/lib/q-learning-example';
 import { useInView } from 'motion/react';
 
@@ -173,7 +182,10 @@ function LessonControls({
   task,
   loop,
   area,
-}: Pick<ReturnType<typeof useWorkspace>, 'task' | 'loop' | 'area'>) {
+  onStartTraining,
+}: Pick<ReturnType<typeof useWorkspace>, 'task' | 'loop' | 'area'> & {
+  onStartTraining: () => void;
+}) {
   const { setDraft, restart } = task;
   const returnToExample = useCallback(() => {
     restart();
@@ -185,8 +197,9 @@ function LessonControls({
     const draft = editor?.snapshot().draft;
     if (draft?.expression) {
       setDraft({ ...draft, expression: draft.expression });
+      onStartTraining();
     }
-  }, [loop.editor, setDraft]);
+  }, [loop.editor, setDraft, onStartTraining]);
   return (
     <>
       {loop.snapshot?.draft && loop.editor.current && (
@@ -217,12 +230,93 @@ function LessonControls({
   );
 }
 
-export default function RobotWorkspace() {
-  const { area, state, run, task, wall, loop, current, prepare, retryLoad } = useWorkspace();
-  const title = task.draft ? 'Training ab 0' : 'Beispiel mit vorbereiteten Werten';
+function RobotStage({ workspace }: { workspace: ReturnType<typeof useWorkspace> }) {
+  const { area, state, run, task, wall, loop, current, prepare, retryLoad } = workspace;
+  const view = useWorkspaceView({ qTableAvailable: true });
+  const { index, choose } = useSelectedField(task.machine);
+  const automatic = state.phase === 'running' || task.training.phase === 'running';
+  const flash = useValueFlash(task.machine.learning, automatic);
+  const showStage = !task.separate && !task.discover;
+  const showBoard = task.board && (view.mode === 'board' || view.mode === 'split');
+  const showTable = showBoard && view.tableOpen;
+
   return (
-    <div className="grid grid-cols-1 gap-2 sm:gap-4 lg:grid-cols-[clamp(21rem,33vw,28rem)_minmax(0,1fr)]">
-      <div className="col-span-full grid min-w-0 grid-cols-1 items-center gap-2.5 border-y py-3 lg:gap-y-3 lg:py-4 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-x-8">
+    <WorkspaceStage hidden={!showStage}>
+      <WorkspaceBar view={view} qTableAvailable>
+        {!task.learn && (
+          <RunButtons {...wall} {...state} run={run} onStart={view.onStart} onStep={view.onStep} />
+        )}
+      </WorkspaceBar>
+      {!task.learn && <RunFeedback {...wall} {...state} compactResult={view.mode === 'program'} />}
+      <WorkspaceGrid mode={view.mode} showTable={showTable}>
+        <WorkspaceProgram hidden={view.mode === 'board'}>
+          <FieldSet
+            ref={area}
+            aria-label="Blockeditor"
+            tabIndex={current.status === 'loading' ? 0 : -1}
+            onFocus={prepare}
+            onPointerEnter={prepare}
+            onPointerDown={prepare}
+            className="control-focus min-w-0 flex-1 gap-2"
+          >
+            <LessonControls area={area} task={task} loop={loop} onStartTraining={view.onStart} />
+            <ProgramCanvas
+              program={wall}
+              phase={state.phase}
+              hidden={task.learn}
+              retryLoad={retryLoad}
+            />
+            {((task.learn && !task.discover) || loop.status === 'ready') && (
+              <ProgramCanvas
+                program={loop}
+                hidden={!task.learn || !!task.draft}
+                retryLoad={retryLoad}
+              />
+            )}
+          </FieldSet>
+          {view.mode === 'program' && (
+            <BoardMiniPreview round={task.machine.round} onExpand={view.openBoard} />
+          )}
+        </WorkspaceProgram>
+        <WorkspaceBoard show={showBoard}>
+          <QLearningGrid
+            key={task.learn ? task.lessonKey : 'program'}
+            machine={task.machine}
+            onChange={task.learn ? undefined : run.reset}
+            clear={task.learn ? undefined : run.clear}
+            locked={locked(state.phase)}
+            automatic={automatic}
+            hideLink
+            hideTable
+            selectedField={index}
+            onSelectField={choose}
+          />
+        </WorkspaceBoard>
+        <WorkspaceQTable show={showTable} mode={view.mode}>
+          <QTableCard
+            machine={task.machine}
+            index={index}
+            select={choose}
+            clear={task.learn ? undefined : run.clear}
+            disabled={locked(state.phase)}
+            flash={flash}
+          />
+        </WorkspaceQTable>
+      </WorkspaceGrid>
+      {view.mode === 'board' && (
+        <ProgramMiniPreview onExpand={view.openProgram} blockCount={current.snapshot?.count} />
+      )}
+    </WorkspaceStage>
+  );
+}
+
+export default function RobotWorkspace() {
+  const workspace = useWorkspace();
+  const { state, run, task, prepare } = workspace;
+
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-3">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-2.5 border-y py-3 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-x-8 lg:gap-y-3 lg:py-4">
         <MissionPicker
           picker={task.picker}
           selected={task.mission}
@@ -253,56 +347,7 @@ export default function RobotWorkspace() {
         complete={task.lessonProgress.complete}
         advance={task.lessonProgress.advance}
       />
-      {task.board && (
-        <Card
-          hidden={task.separate}
-          id="spielfeld"
-          tabIndex={-1}
-          className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-4"
-        >
-          <QLearningGrid
-            key={task.learn ? task.lessonKey : 'program'}
-            machine={task.machine}
-            onChange={task.learn ? undefined : run.reset}
-            clear={task.learn ? undefined : run.clear}
-            locked={locked(state.phase)}
-            automatic={state.phase === 'running' || task.training.phase === 'running'}
-          />
-        </Card>
-      )}
-      <Card
-        hidden={task.separate || task.discover}
-        id={task.separate ? undefined : 'programm'}
-        tabIndex={-1}
-        className="control-focus min-w-0 scroll-mt-24 gap-3 p-3 wrap-anywhere sm:p-5"
-      >
-        <WorkspaceHeading program={task.learn ? title : 'Dein Programm'} />
-        <FieldSet
-          ref={area}
-          aria-label="Blockeditor"
-          tabIndex={current.status === 'loading' ? 0 : -1}
-          onFocus={prepare}
-          onPointerEnter={prepare}
-          onPointerDown={prepare}
-          className="control-focus min-w-0 flex-1 gap-2"
-        >
-          <LessonControls area={area} task={task} loop={loop} />
-          {!task.learn && <RunControls {...wall} {...state} run={run} />}
-          <ProgramCanvas
-            program={wall}
-            phase={state.phase}
-            hidden={task.learn}
-            retryLoad={retryLoad}
-          />
-          {((task.learn && !task.discover) || loop.status === 'ready') && (
-            <ProgramCanvas
-              program={loop}
-              hidden={!task.learn || !!task.draft}
-              retryLoad={retryLoad}
-            />
-          )}
-        </FieldSet>
-      </Card>
+      <RobotStage workspace={workspace} />
     </div>
   );
 }

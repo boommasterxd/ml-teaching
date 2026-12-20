@@ -94,7 +94,12 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning: Seed = false
 }
 
 type Controls = ReturnType<typeof useEditor>;
-type Program = Controls & typeof initialState & { run: Run };
+type Program = Controls &
+  typeof initialState & {
+    run: Run;
+    onStart?: () => void;
+    onStep?: () => void;
+  };
 
 function editorIssue(snapshot: Program['snapshot'], mission: Program['mission']) {
   if (
@@ -163,7 +168,14 @@ function emptyMission(mission: Program['mission'], snapshot: Program['snapshot']
   return mission !== undefined && !snapshot?.commands?.length;
 }
 
-export function RunControls({ run, phase, round, snapshot, learning, progress, mission }: Program) {
+export function RunButtons({
+  run,
+  phase,
+  snapshot,
+  mission,
+  onStart,
+  onStep,
+}: Pick<Program, 'run' | 'phase' | 'snapshot' | 'mission' | 'onStart' | 'onStep'>) {
   const running = phase === 'running';
   const resume = phase === 'paused' || phase === 'stepped';
   const busy = phase === 'stepping';
@@ -174,61 +186,83 @@ export function RunControls({ run, phase, round, snapshot, learning, progress, m
     if (running) {
       run.pause();
     } else {
+      onStart?.();
       run.execute(resume ? 'resume' : 'start');
     }
-  }, [run, running, resume]);
-  const step = useCallback(() => run.execute('step'), [run]);
+  }, [run, running, resume, onStart]);
+  const step = useCallback(() => {
+    onStep?.();
+    run.execute('step');
+  }, [run, onStep]);
   const reset = run.restart;
   return (
-    <>
-      <FieldSet
-        aria-label="Laufsteuerung"
-        disabled={!snapshot}
-        className="grid min-w-0 grid-cols-2 disabled:invisible gap-2 max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-11 [&_button]:px-2 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
+    <FieldSet
+      aria-label="Laufsteuerung"
+      disabled={!snapshot}
+      className="grid min-w-0 grid-cols-2 gap-2 disabled:invisible max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-10 [&_button]:px-2.5 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
+    >
+      <Button
+        className="sm:min-w-28"
+        disabled={busy || empty}
+        focusableWhenDisabled
+        onClick={toggle}
       >
-        <Button
-          className="sm:min-w-28"
-          disabled={busy || empty}
-          focusableWhenDisabled
-          onClick={toggle}
-        >
-          {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-          {running ? 'Pause' : startLabel}
-        </Button>
-        <Button variant="outline" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
-          <StepForward aria-hidden="true" />
-          Einzelschritt
-        </Button>
-        <Button
-          variant="outline"
-          disabled={!running && !resume && !busy}
-          focusableWhenDisabled
-          onClick={run.stop}
-        >
-          <Square aria-hidden="true" />
-          Stopp
-        </Button>
-        <Button variant="ghost" onClick={reset}>
-          <RotateCcw aria-hidden="true" />
-          Neuer Versuch
-        </Button>
-      </FieldSet>
+        {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+        {running ? 'Pause' : startLabel}
+      </Button>
+      <Button variant="outline" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
+        <StepForward aria-hidden="true" />
+        Einzelschritt
+      </Button>
+      <Button
+        variant="outline"
+        disabled={!running && !resume && !busy}
+        focusableWhenDisabled
+        onClick={run.stop}
+      >
+        <Square aria-hidden="true" />
+        Stopp
+      </Button>
+      <Button variant="ghost" onClick={reset}>
+        <RotateCcw aria-hidden="true" />
+        Neuer Versuch
+      </Button>
+    </FieldSet>
+  );
+}
+
+export function RunFeedback({
+  phase,
+  round,
+  snapshot,
+  learning,
+  progress,
+  mission,
+  compactResult = false,
+}: Pick<Program, 'phase' | 'round' | 'snapshot' | 'learning' | 'progress' | 'mission'> & {
+  compactResult?: boolean;
+}) {
+  const running = phase === 'running';
+  return (
+    <div className="grid min-w-0 gap-2">
       {snapshot ? (
         <RunStatus mission={mission} snapshot={snapshot} phase={phase} />
       ) : (
         <div aria-hidden="true" className="h-5" />
       )}
-      <div className="grid justify-items-center lg:hidden">
-        <RoundResult round={round} compact />
-        {mission === undefined && !round.layout && phase === 'goal' && progress.completed && (
-          <a
-            className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-            href="#mission"
-          >
-            Übung geschafft
-          </a>
-        )}
-      </div>
+      {compactResult && (
+        <div className="grid justify-items-center lg:hidden">
+          <RoundResult round={round} compact />
+          {mission === undefined && !round.layout && phase === 'goal' && progress.completed && (
+            <a
+              className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+              href="#mission"
+            >
+              Übung geschafft
+            </a>
+          )}
+        </div>
+      )}
       {learning.message && (
         <p
           className="rounded-lg bg-muted px-3 py-2 text-sm font-medium tabular-nums"
@@ -238,7 +272,7 @@ export function RunControls({ run, phase, round, snapshot, learning, progress, m
         </p>
       )}
       {learning.variables && (
-        <dl className="flex flex-wrap gap-3">
+        <dl className="flex flex-wrap gap-3 text-sm">
           {Object.entries(learning.variables).map(([name, value]) => (
             <div key={name} className="flex gap-2">
               <dt>{name}</dt>
@@ -247,7 +281,7 @@ export function RunControls({ run, phase, round, snapshot, learning, progress, m
           ))}
         </dl>
       )}
-    </>
+    </div>
   );
 }
 
