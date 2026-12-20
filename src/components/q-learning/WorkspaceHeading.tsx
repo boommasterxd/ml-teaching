@@ -3,6 +3,7 @@ import type { ChangeEventHandler, ReactNode, Ref } from 'react';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { CardTitle } from '@/components/ui/card';
 import type { Progress } from './TaskProgress';
+import { cn } from '@/lib/utils';
 
 export default function WorkspaceHeading({
   program,
@@ -34,71 +35,52 @@ export default function WorkspaceHeading({
   );
 }
 
+const exercises = [
+  ['wall', 'Der erste Schatz'],
+  ['return', 'Der Rückweg'],
+  ['loop', 'Aus Punkten lernen'],
+  ['predict', 'Die nächste Richtung'],
+  ['rule', 'Die Lernregel bauen'],
+  ['compare', 'Das Rennen'],
+  ['experiment', 'Ein neuer Weg'],
+  ['free', 'Deine eigene Karte'],
+] as const;
+
 export function MissionPicker({
   picker,
   selected,
   toggle,
-  discover,
   completed,
   children,
-  learned,
   strategy,
   prepare,
 }: {
   picker: Ref<HTMLSelectElement>;
   selected: string;
   toggle: ChangeEventHandler<HTMLSelectElement>;
-  discover: boolean;
-  completed: boolean;
+  completed: readonly boolean[];
   children: ReactNode;
-  learned: boolean;
   strategy: Progress;
   prepare?: () => void;
 }) {
   return (
     <>
-      <NativeSelect
-        aria-label="Mission auswählen"
-        onFocus={prepare}
-        onPointerDown={prepare}
-        onPointerEnter={prepare}
-        className="w-full"
-        ref={picker}
-        value={selected}
-        onChange={toggle}
-      >
-        <NativeSelectOption value="wall">
-          Mission 1 · Grundlagen mit Blöcken{completed && ' ✓'}
-        </NativeSelectOption>
-        <NativeSelectOption value="loop">
-          Mission 2 · Q-Learning{learned && ' ✓'}
-        </NativeSelectOption>
-        <NativeSelectOption value="compare">
-          Mission 3 · Strategien vergleichen{strategy.completed === 3 && ' ✓'}
-        </NativeSelectOption>
-        <NativeSelectOption value="experiment">Mission 4 · Wege verändern</NativeSelectOption>
-        <NativeSelectOption value="free">Freies Spiel</NativeSelectOption>
-      </NativeSelect>
-      <p className="text-sm font-medium text-muted-foreground">{descriptions[selected]}</p>
-      {selected !== 'experiment' && selected !== 'free' && children}
+      <CoursePicker
+        missions={exercises}
+        label="Übung"
+        picker={picker}
+        selected={selected}
+        toggle={toggle}
+        completed={completed}
+        prepare={prepare}
+      />
       {selected === 'compare' && (
-        <p className="text-sm text-pretty">
-          <strong>Aufgabe {strategy.step} · </strong>
-          {instructions[strategy.step - 1]}
-        </p>
+        <div className="grid gap-2">
+          {children}
+          <p className="text-sm text-pretty">{instructions[strategy.step - 1]}</p>
+        </div>
       )}
-      {selected === 'loop' && (
-        <p className="text-sm">
-          {discover ? (
-            'Für jedes Feld merkt sich der Roboter, wie sehr sich jede Richtung lohnt. Das sind seine Q-Werte.'
-          ) : (
-            <>
-              <strong>Aufgabe 3 · Baue die Lernregel.</strong> Teste zuerst die Punkte allein.
-              Ergänze dann mit Blöcken, was der Roboter am nächsten Feld erreichen kann.
-            </>
-          )}
-        </p>
-      )}
+      {descriptions[selected] && <p className="text-sm text-pretty">{descriptions[selected]}</p>}
     </>
   );
 }
@@ -110,9 +92,70 @@ const instructions = [
 ];
 
 const descriptions: Record<string, string> = {
-  wall: 'Du gibst jeden Schritt mit Blöcken vor.',
-  loop: 'Der Roboter lernt aus Punkten.',
-  compare: 'Wann lohnt es sich, neue Wege auszuprobieren?',
-  experiment: 'Was passiert, wenn sich der Weg nach dem Training ändert?',
-  free: 'Gestalte dein Feld und programmiere deinen Roboter.',
+  loop: 'Bis jetzt hast du jeden Schritt vorgegeben. Jetzt merkt sich der Roboter für jedes Feld, wie sehr sich jede Richtung lohnt.',
+  predict:
+    'Der Roboter hat den Schatz schon einmal gefunden. Kannst du an seinen Q-Werten erkennen, wohin er als Nächstes fährt?',
+  rule: 'Teste zuerst die Punkte allein. Ergänze dann mit Blöcken, was der Roboter am nächsten Feld erreichen kann.',
+  experiment: 'Der Roboter kennt den Weg zum Schatz. Was passiert, wenn du ihm den Weg versperrst?',
+  free: 'Baue deine eigene Karte. Erreiche den Schatz mit deinem Programm oder lass den Roboter selbst lernen.',
 };
+
+export function CoursePicker({
+  missions,
+  label,
+  picker,
+  selected,
+  toggle,
+  completed,
+  prepare,
+}: {
+  missions: readonly (readonly [string, string])[];
+  label: string;
+  picker: Ref<HTMLSelectElement>;
+  selected: string;
+  toggle: ChangeEventHandler<HTMLSelectElement>;
+  completed: readonly boolean[];
+  prepare?: () => void;
+}) {
+  const count = completed.filter(Boolean).length;
+  return (
+    <div className="grid gap-2">
+      <NativeSelect
+        aria-label={label + ' auswählen'}
+        onFocus={prepare}
+        onPointerDown={prepare}
+        onPointerEnter={prepare}
+        className="w-full"
+        ref={picker}
+        value={selected}
+        onChange={toggle}
+      >
+        {missions.map(([key, title], index) => (
+          <NativeSelectOption key={key} value={key}>
+            {label} {index + 1} · {title}
+            {completed[index] && ' ✓'}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <div className="flex items-center gap-3">
+        <div className="flex flex-1 gap-1" aria-hidden="true">
+          {missions.map(([key], index) => (
+            <span
+              key={key}
+              className={cn(
+                'h-2 flex-1 rounded-full bg-muted-foreground/30',
+                completed[index] && 'bg-primary',
+                key === selected && 'outline outline-offset-1 outline-foreground',
+              )}
+            />
+          ))}
+        </div>
+        <output className="text-xs font-medium">
+          {count === missions.length
+            ? 'Alles geschafft!'
+            : count + ' von ' + missions.length + ' geschafft'}
+        </output>
+      </div>
+    </div>
+  );
+}

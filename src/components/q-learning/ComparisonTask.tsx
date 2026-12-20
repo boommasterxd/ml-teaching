@@ -299,7 +299,7 @@ function Race({
         </Button>
         {drive.finished && (
           <Button className="min-h-11" onClick={next}>
-            Nächste Mission
+            Nächste Übung
           </Button>
         )}
         <p className="text-sm">
@@ -308,7 +308,7 @@ function Race({
       </div>
       <output className="text-sm font-semibold sm:text-base">
         {drive.finished && guess && 'Dein Tipp war ' + guess + '. '}
-        {drive.finished && 'Mission geschafft! ' + winner(a, b)}
+        {drive.finished && 'Übung geschafft! ' + winner(a, b)}
         {drive.moving && 'Rennen läuft'}
       </output>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4">

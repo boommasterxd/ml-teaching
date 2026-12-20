@@ -90,3 +90,15 @@
   outline: 3px solid var(--foreground);
   outline-offset: 2px;
 }
+
+/* Variable names open the same inline text editor as the range bounds. */
+.robot-editor .blocklyVariableField .blocklyFieldRect {
+  fill: white;
+}
+.robot-editor .blocklyVariableField .blocklyFieldText.blocklyDropdownText {
+  fill: #354569 !important;
+}
+/* Blockly overlays a transparent input while the field is being edited. */
+.robot-editor .blocklyEditing .blocklyFieldText {
+  visibility: hidden;
+}

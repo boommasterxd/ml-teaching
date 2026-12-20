@@ -91,6 +91,7 @@ function useExperiment() {
   return {
     route,
     machine,
+    completed: done && success && stage === 'again',
     stage,
     ready,
     trainingNeeded,
@@ -147,14 +148,20 @@ function Actions({ experiment, free }: { experiment: Experiment; free: () => voi
           {stage === 'test' ? 'Weiter zum Training' : 'Spielfeld umbauen'}
         </Button>
       )}
-      {done && stage === 'again' && <Button onClick={free}>Zum freien Spiel</Button>}
+      {experiment.completed && <Button onClick={free}>Nächste Übung</Button>}
       <Button variant="ghost" onClick={restart}>
         {running ? 'Training abbrechen' : 'Von vorn beginnen'}
       </Button>
     </div>
   );
 }
-export default function MapExperiment({ free }: { free: () => void }) {
+export default function MapExperiment({
+  free,
+  complete,
+}: {
+  free: () => void;
+  complete: () => void;
+}) {
   const experiment = useExperiment();
   const {
     stage,
@@ -171,6 +178,11 @@ export default function MapExperiment({ free }: { free: () => void }) {
     failed,
     ready,
   } = experiment;
+  useEffect(() => {
+    if (experiment.completed) {
+      complete();
+    }
+  }, [experiment.completed, complete]);
   return (
     <Card
       id="experiment"

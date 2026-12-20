@@ -11,6 +11,22 @@ import { number } from '@/lib/q-learning-example';
 
 const start: Machine = { round: initialRound, learning: { table: {} } };
 
+function predictionExample(): Machine {
+  const round = { ...initialRound, row: 0, column: 4, outcome: 'free' as const };
+  const result = executeStep({
+    ...start,
+    round,
+    type: 'move',
+    direction: 'down',
+    autoLearn: true,
+    runId: 0,
+    blockId: 'prediction',
+  })!;
+  return { round, learning: { table: result.learning.table } };
+}
+
+const example = predictionExample();
+
 function predictionResult(machine: Machine, guess: Direction) {
   const last = machine.learning.last!;
   const correct = guess === last.direction;
@@ -65,8 +81,11 @@ function useManualSteps(complete: (step: number) => void) {
 }
 
 function instruction(predict: boolean, machine: Machine) {
+  if (machine === example) {
+    return 'Hier siehst du ein Beispiel mit vorbereiteten Q-Werten. Welche Richtung hat den höchsten Wert?';
+  }
   if (predict) {
-    return 'Zurück vor dem Schatz! Der Roboter wählt den höchsten Q-Wert. Tippe auf die Richtung, die er nehmen wird.';
+    return 'Der Roboter wählt die Richtung mit dem höchsten Q-Wert. Tippe auf die Richtung, die er nehmen wird.';
   }
   if (!machine.round.steps) {
     return 'Fahre zuerst nach rechts gegen die Mauer. Was lernt der Roboter dabei?';
@@ -89,7 +108,7 @@ export default function Discovery({ active, step, complete, advance }: Discovery
   const [prediction, setPrediction] = useState<Machine>();
   const [guess, setGuess] = useState<Direction>();
   const predict = step === 2;
-  const machine = predict ? (prediction ?? beforeGoal ?? start) : visible;
+  const machine = predict ? (prediction ?? beforeGoal ?? example) : visible;
   const asking = !predict && !!answer;
   const goal = !asking && machine.round.outcome === 'goal';
   const reset = useCallback(() => {
@@ -146,9 +165,7 @@ export default function Discovery({ active, step, complete, advance }: Discovery
         predict={predict && !guess}
       >
         <Heading className="control-focus scroll-mt-24 border-0 pb-0 text-xl" aria-live="polite">
-          {predict
-            ? 'Aufgabe 2 · Was wählt der Roboter?'
-            : 'Aufgabe 1 · Was merkt sich der Roboter?'}
+          {predict ? 'Was wählt der Roboter?' : 'Was merkt sich der Roboter?'}
         </Heading>
         <p className="text-sm">{instruction(predict, machine)}</p>
         {!predict && <StepFeedback machine={machine} answer={answer} correct={correct} />}
@@ -169,7 +186,7 @@ export default function Discovery({ active, step, complete, advance }: Discovery
         <div className="flex flex-wrap gap-2">
           {goal && (
             <Button className="min-h-11 h-auto whitespace-normal" onClick={advance}>
-              Nächste Aufgabe
+              Nächste Übung
             </Button>
           )}
           <Button className="min-h-11" variant="ghost" onClick={reset}>

@@ -9,6 +9,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
     }
   });
   await page.goto(learningPaths.qLearningPractice);
+  await page.getByRole('button', { name: 'Weitere Übungen' }).click();
   await expect(page.getByText('Start · Zeile 2, Spalte 2')).toBeVisible();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   const start = editor.locator('.robot_start');
@@ -55,6 +56,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
 
 test('connected moves resume at the next block and stop at the goal', async ({ page }) => {
   await page.goto(learningPaths.qLearningPractice);
+  await page.getByRole('button', { name: 'Weitere Übungen' }).click();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const button = (name: string) => editor.getByRole('button', { name, exact: true });
@@ -86,6 +88,7 @@ test('a learner can assemble the update, keep it across attempts and change the 
   page,
 }) => {
   await page.goto(learningPaths.qLearningPractice);
+  await page.getByRole('button', { name: 'Weitere Übungen' }).click();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const click = (name: string) => editor.getByRole('button', { name, exact: true }).click();

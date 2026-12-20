@@ -3,7 +3,7 @@ import * as german from 'blockly/msg/de';
 import {
   type Category,
   type Piece,
-  categories,
+  choicePalette,
   examplePalette,
   movementPalette,
   palette,
@@ -12,13 +12,16 @@ import {
   arrangeExample,
   insertHint,
   inspectExample,
-  learningProgram,
   preparedMove,
   previewTraining,
   wrapTarget,
 } from './example-blocks';
+import { blockState, editableField, showBlocks } from './block-drawer';
 import { compile, firstSlot } from './compile';
+import { firstBlock, insertCourse, saveSteps } from './course-blocks';
 import { installStyles, media, renderer } from './blockly-styles';
+import { renameVariable, variableName } from './variables';
+import type { Seed } from './course-draft';
 import { maxBlocks } from '@/lib/q-learning-command';
 import { startType } from './blocks';
 
@@ -28,7 +31,13 @@ for (const [key, value] of Object.entries(german)) {
     messages[key] = value;
   }
 }
-Blockly.setLocale(messages);
+Blockly.setLocale({
+  ...messages,
+  CONTROLS_IF_MSG_IF: 'Falls',
+  CONTROLS_IF_MSG_THEN: 'dann',
+  MATH_RANDOM_INT_TITLE: 'Zufallszahl zwischen %1 und %2',
+  VARIABLES_SET: 'Setze %1 auf %2',
+});
 function createWorkspace(host: HTMLElement, example: boolean, close: () => void) {
   const horizontalLayout = host.clientWidth < 450;
   const Drawer: new (options: Blockly.Options) => Blockly.IFlyout = horizontalLayout
@@ -50,6 +59,7 @@ function createWorkspace(host: HTMLElement, example: boolean, close: () => void)
     media,
     css: false,
     sounds: false,
+    modalInputs: false,
     trashcan: false,
     comments: false,
     disable: false,
@@ -80,16 +90,17 @@ export type Edit =
   | 'home'
   | { remove: string };
 
-function createStart(workspace: Blockly.WorkspaceSvg, example: boolean, learning: boolean) {
-  const first = learning ? learningProgram() : { type: 'robot_move', fields: { DIRECTION: 'up' } };
+function createStart(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Seed) {
+  const inlineTools = typeof learning === 'object' && learning.mission !== 0;
+  const first = example ? preparedMove : firstBlock(learning);
   return Blockly.serialization.blocks.append(
     {
       type: startType,
-      x: workspace.horizontalLayout || example ? 18 : 330,
-      y: workspace.horizontalLayout ? 130 : 20,
+      x: workspace.horizontalLayout || example || inlineTools ? 18 : 330,
+      y: workspace.horizontalLayout && !inlineTools ? 130 : 20,
       movable: false,
       deletable: false,
-      next: { block: example ? preparedMove : first },
+      ...(first && { next: { block: first } }),
     },
     workspace,
   );
@@ -102,10 +113,25 @@ const fieldNames: Record<string, string> = {
   rate: 'Lernrate',
   times: 'Wiederholungen',
   number: 'Zahl',
+  bound_MIN: 'Kleinste Zahl',
+  bound_MAX: 'Größte Zahl',
   decimal: 'Zahl',
   set: 'Variable',
   variable: 'Variable',
 };
+
+function editField(workspace: Blockly.Workspace, action: Extract<Edit, { field: string }>) {
+  const block = workspace.getBlockById(action.blockId);
+  if (block && action.field === 'VAR') {
+    renameVariable(block, action.value);
+  } else {
+    block?.setFieldValue(action.value, action.field);
+  }
+}
+
+function fieldValue(block: Blockly.Block, field: string) {
+  return field === 'VAR' ? variableName(block) : String(block.getFieldValue(field));
+}
 
 function slots(start: Blockly.Block) {
   const blocks = start.getDescendants(true);
@@ -118,28 +144,32 @@ function slots(start: Blockly.Block) {
     value: string;
   }[] = [];
   let open: Blockly.Connection | null = null;
-  for (const [index, block] of blocks.entries()) {
+  let index = -1;
+  for (const block of blocks) {
+    if (!block.isShadow()) {
+      index++;
+    }
     if (!open && !block.outputConnection) {
       open = firstSlot(block);
     }
     const type = block.type.slice(6);
-    for (const input of ['DO', 'ELSE']) {
+    for (const input of ['DO', 'DO0', 'ELSE']) {
       const connection = block.getInput(input)?.connection;
       if (!connection) {
         continue;
       }
-      const branch = input === 'DO' ? 'Dann' : 'Sonst';
+      const branch = input === 'ELSE' ? 'Sonst' : 'Dann';
       const label = type === 'if' ? branch : 'Schleife';
       targets.push({ key: block.id + input, label: `${label} · Block ${index}`, connection });
     }
-    for (const field of ['PERCENT', 'NUM', 'NAME']) {
+    for (const field of ['PERCENT', 'NUM', 'TIMES', 'VAR', 'MIN', 'MAX']) {
       if (block.getField(field)) {
         fields.push({
           blockId: block.id,
           field,
           decimal: type === 'decimal',
           label: `${fieldNames[type]} · Block ${index}`,
-          value: String(block.getFieldValue(field)),
+          value: fieldValue(block, field),
         });
       }
     }
@@ -153,13 +183,6 @@ function end(connection: Blockly.Connection) {
     tail = tail.targetBlock()!.nextConnection!;
   }
   return tail;
-}
-
-function blockState(piece: Piece) {
-  return {
-    type: 'robot_' + piece.type,
-    fields: piece.field ? { [piece.field]: piece.value } : undefined,
-  };
 }
 
 function extendExample(move: Blockly.Block, piece: Piece, state: ReturnType<typeof blockState>) {
@@ -203,7 +226,11 @@ function insert(
   if (workspace.remainingCapacity() < (wrap ? 2 : 1)) {
     return undefined;
   }
-  if (open && (!output || (open.getCheck() && !open.getCheck()?.includes(output)))) {
+  if (
+    open &&
+    piece.type !== 'set' &&
+    (!output || (open.getCheck() && !open.getCheck()?.includes(output)))
+  ) {
     return undefined;
   }
   const block = Blockly.serialization.blocks.append(
@@ -216,10 +243,10 @@ function insert(
   } else if (block.previousConnection) {
     tail.connect(block.previousConnection);
   }
-  return block.id;
+  return wrap ? block.getInputTargetBlock('VALUE')?.id : block.id;
 }
 
-function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: boolean) {
+function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Seed) {
   const start = createStart(workspace, example, learning);
   const root = example ? start.getNextBlock()! : start;
   if (example) {
@@ -232,8 +259,12 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: bo
   workspace.clearUndo();
   function snapshot() {
     const { open, targets, fields } = slots(root);
+    // Blockly counts built-in shadow inputs as blocks. Only count the child's own work.
+    workspace.options.maxBlocks =
+      maxBlocks + 1 + workspace.getAllBlocks(false).filter((block) => block.isShadow()).length;
     return {
       ...(example ? { commands: null, issue: undefined } : compile(start)),
+      steps: typeof learning === 'object' ? saveSteps(root) : undefined,
       draft: example ? inspectExample(root) : undefined,
       fields,
       count: maxBlocks - workspace.remainingCapacity(),
@@ -262,7 +293,7 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: bo
       return undefined;
     }
     if (typeof action === 'object' && 'field' in action) {
-      workspace.getBlockById(action.blockId)?.setFieldValue(action.value, action.field);
+      editField(workspace, action);
       return action.blockId;
     }
     if (typeof action === 'object' && 'remove' in action) {
@@ -274,7 +305,9 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: bo
       if (action === 'hint') {
         return insertHint(root);
       }
-      return insert(workspace, root, action);
+      return typeof learning === 'object' && learning.mission !== 0
+        ? insertCourse(root, action.piece.type, learning.mission)
+        : insert(workspace, root, action);
     } finally {
       Blockly.Events.setGroup(false);
     }
@@ -286,78 +319,6 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: bo
       return start.id;
     },
   };
-}
-
-function showBlocks(
-  drawer: Blockly.IFlyout,
-  category: Category,
-  addPiece: (piece: Piece) => void,
-  signal: AbortSignal,
-  available: Piece[],
-) {
-  const pieces = available.filter((piece) => piece.category === category);
-  drawer.show(pieces.map((piece) => ({ kind: 'block', gap: 12, ...blockState(piece) })));
-  drawer.scrollToStart();
-  const canvas = drawer.getWorkspace().getCanvas();
-  canvas.setAttribute('aria-label', categories[category].label);
-  // Blockly also draws connection markers in the list. Only workspace sockets are interactive.
-  canvas.querySelectorAll('.blocklyHighlightedConnectionPath').forEach((path) => {
-    path.setAttribute('aria-hidden', 'true');
-  });
-  const blocks = drawer
-    .getContents()
-    .map((item) => item.getElement())
-    .filter((item) => item instanceof Blockly.BlockSvg);
-  for (const [index, block] of blocks.entries()) {
-    const root = block.getSvgRoot();
-    const option = root.querySelector<SVGElement>('[role="option"]');
-    if (!option) {
-      continue;
-    }
-    const label = () => {
-      option.removeAttribute('aria-owns');
-      option.setAttribute(
-        'aria-label',
-        available === examplePalette ? pieces[index].label : block.toString(),
-      );
-    };
-    label();
-    option.tabIndex = 0;
-    option.addEventListener(
-      'focus',
-      () => {
-        queueMicrotask(label);
-        drawer.getWorkspace().scrollBoundsIntoView(block.getBoundingRectangle(), 8);
-      },
-      { signal },
-    );
-    option.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        addPiece(pieces[index]);
-      },
-      { signal },
-    );
-    root.addEventListener(
-      'pointerup',
-      (event) => {
-        const workspace = drawer.targetWorkspace!;
-        const gesture = workspace.getGesture();
-        if (!gesture || gesture.isDragging() || event.button !== 0) {
-          return;
-        }
-        workspace.cancelCurrentGesture();
-        label();
-        addPiece(pieces[index]);
-      },
-      { signal },
-    );
-  }
 }
 
 function watchChanges(
@@ -406,7 +367,7 @@ export function mountEditor(
   changed: () => void,
   close: () => void,
   example = false,
-  learning = false,
+  learning: Seed = false,
 ) {
   const removeStyles = installStyles();
   let workspace: Blockly.WorkspaceSvg | undefined;
@@ -431,11 +392,15 @@ export function mountEditor(
     drawer.hide();
     editor.scroll(0, 0);
     const blocks = program(editor, example, learning);
+
     let target = 'root';
-    function reveal(id: string) {
+    function reveal(id: string, focusField?: string) {
       const block = editor.getBlockById(id);
       if (block) {
         editor.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren(), 12);
+        if (focusField) {
+          editableField(block, focusField)?.showEditor();
+        }
       }
     }
     const { snapshot } = blocks;
@@ -459,13 +424,14 @@ export function mountEditor(
           return drawer.hide();
         }
         const listeners = new AbortController();
-        const choices = basic ? movementPalette : palette;
+        const available = basic ? movementPalette : palette;
+        const choices = example ? examplePalette : available;
         showBlocks(
           drawer,
           category,
-          (piece) => this.edit({ piece, target }),
+          (piece, field) => this.edit({ piece, target }, field),
           listeners.signal,
-          example ? examplePalette : choices,
+          typeof learning === 'object' ? choicePalette : choices,
         );
         options = listeners;
       },
@@ -473,13 +439,13 @@ export function mountEditor(
         editor.hideChaff();
         editor.setIsReadOnly(locked);
       },
-      edit(action: Edit) {
+      edit(action: Edit, focusField?: string) {
         const id = blocks.edit(action);
         sync();
         if (id) {
           void Blockly.renderManagement.finishQueuedRenders().then(() => {
             if (host.isConnected && workspace) {
-              reveal(id);
+              reveal(id, focusField);
             }
           });
         }

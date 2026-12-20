@@ -220,7 +220,7 @@ function TrainingSummary({ state, next }: Pick<Props, 'state' | 'next'>) {
       ) : null}
       {next && (
         <Button className="min-h-11 justify-self-start" onClick={next}>
-          Nächste Mission
+          Nächste Übung
         </Button>
       )}
     </>

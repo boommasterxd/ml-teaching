@@ -2,7 +2,7 @@
 
 import './editor.css';
 import { ProgramCanvas, type Run, RunControls, useEditor } from './ProgramPanel';
-import { TaskProgress, useLessonProgress } from './TaskProgress';
+import { type Progress, TaskProgress, useLessonProgress } from './TaskProgress';
 import { createRun, initialState, locked } from './program-run';
 import { createTraining, initialTraining } from './training-run';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,6 +23,34 @@ import { exampleStart } from '@/lib/q-learning-example';
 import { useInView } from 'motion/react';
 
 type TrainingDraft = Draft & { expression: NonNullable<Draft['expression']> };
+const lessons = ['loop', 'predict', 'rule'];
+
+function useMissionProgress(
+  program: typeof initialState,
+  lessonProgress: Progress,
+  strategy: Progress,
+) {
+  const returning = !!program.round.returning;
+  const [changedMap, finishMap] = useState(false);
+  const [ownMap, finishGame] = useState(false);
+  const completeMap = useCallback(() => finishMap(true), []);
+  const completeGame = useCallback(() => finishGame(true), []);
+  return {
+    completed: [
+      returning ? program.otherCompleted : program.progress.completed,
+      returning ? program.progress.completed : program.otherCompleted,
+      lessonProgress.completed.has(1),
+      lessonProgress.completed.has(2),
+      lessonProgress.completed.has(3),
+      strategy.completed.has(3),
+      changedMap,
+      ownMap,
+    ],
+    completeMap,
+    completeGame,
+  };
+}
+
 function useTask(program: typeof initialState & { run: Run }, request: () => void) {
   const [draft, setDraft] = useState<TrainingDraft>();
   const [training, setTraining] = useState(initialTraining);
@@ -48,10 +76,10 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
   }, [openTask, pause]);
   const experiment = useCallback(() => openTask('experiment'), [openTask]);
   const free = useCallback(() => openTask('free'), [openTask]);
-  const next = useCallback(() => openTask('loop'), [openTask]);
+  const focusLesson = useCallback(() => openTask('loop'), [openTask]);
   const [example, setExample] = useState(exampleStart);
-  const lessonProgress = useLessonProgress(pause, next);
-  const strategy = useLessonProgress(pause, compare);
+  const lessonProgress = useLessonProgress(pause, focusLesson);
+  const strategy = useLessonProgress(pause, compare, true);
   const discover = learn && lessonProgress.step < 3;
   const restart = useCallback(() => {
     trainer.reset();
@@ -59,6 +87,12 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
     setExample(exampleStart);
   }, [trainer]);
   const { run, phase } = program;
+  const returning = !!program.round.returning;
+  const { select: selectStep } = lessonProgress;
+  const next = useCallback(() => {
+    selectStep(1);
+    focusLesson();
+  }, [selectStep, focusLesson]);
   const toggle = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
       if (locked(phase) || phase === 'stepped') {
@@ -66,12 +100,28 @@ function useTask(program: typeof initialState & { run: Run }, request: () => voi
       }
       pause();
       request();
-      select(event.target.value);
+      const key = event.target.value;
+      if (key === 'wall' || key === 'return') {
+        if (returning !== (key === 'return')) {
+          run.switchMap(false);
+        }
+        select('wall');
+        return;
+      }
+      const step = lessons.indexOf(key) + 1;
+      if (step) {
+        selectStep(step);
+      }
+      select(step ? 'loop' : key);
     },
-    [run, phase, request, pause],
+    [run, phase, request, pause, returning, selectStep],
   );
+  const currentMap = selected === 'wall' && returning ? 'return' : selected;
+  const progress = useMissionProgress(program, lessonProgress, strategy);
   const lesson = draft ? training : example;
   return {
+    mission: learn ? lessons[lessonProgress.step - 1] : currentMap,
+    ...progress,
     learn,
     comparing,
     experiment,
@@ -160,7 +210,7 @@ function LessonControls({
           state={task.training}
           run={task.trainer}
           restart={returnToExample}
-          next={task.lessonProgress.completed === 3 ? task.compare : undefined}
+          next={task.lessonProgress.completed.has(3) ? task.compare : undefined}
         />
       )}
     </>
@@ -175,19 +225,13 @@ export default function RobotWorkspace() {
       <div className="col-span-full grid min-w-0 grid-cols-1 items-center gap-2.5 border-y py-3 lg:gap-y-3 lg:py-4 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-x-8">
         <MissionPicker
           picker={task.picker}
-          selected={task.selected}
+          selected={task.mission}
           toggle={task.toggle}
-          discover={task.discover}
-          completed={state.progress.completed && state.otherCompleted}
+          completed={task.completed}
           prepare={prepare}
-          learned={task.lessonProgress.completed === 3}
           strategy={task.strategy}
         >
-          <TaskProgress
-            wall={task.selected === 'wall' ? state : undefined}
-            lesson={task.comparing ? task.strategy : task.lessonProgress}
-            switchMap={run.switchMap}
-          />
+          <TaskProgress lesson={task.strategy} />
         </MissionPicker>
         <div
           id="mission"
@@ -198,8 +242,10 @@ export default function RobotWorkspace() {
           <WallTask state={state} switchMap={run.switchMap} next={task.next} />
         </div>
       </div>
-      {task.selected === 'experiment' && <MapExperiment free={task.free} />}
-      <FreePlay active={task.selected === 'free'} />
+      {task.selected === 'experiment' && (
+        <MapExperiment complete={task.completeMap} free={task.free} />
+      )}
+      <FreePlay complete={task.completeGame} active={task.selected === 'free'} />
       <ComparisonTask active={task.comparing} progress={task.strategy} next={task.experiment} />
       <Discovery
         active={task.discover}

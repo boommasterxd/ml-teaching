@@ -2,6 +2,21 @@ import { arithmetic, comparisons, logical, sources } from '@/lib/q-learning-expr
 import { directions, operations } from '@/lib/q-learning-command';
 import { hasOwnKey } from '@/lib/has-own-key';
 
+export const operatorNames = {
+  ADD: 'plus',
+  MINUS: 'minus',
+  MULTIPLY: 'multiply',
+  DIVIDE: 'divide',
+  LT: 'less',
+  GT: 'greater',
+  EQ: 'equal',
+  NEQ: 'unequal',
+  LTE: 'atMost',
+  GTE: 'atLeast',
+  AND: 'and',
+  OR: 'or',
+} as const;
+
 export const categories = {
   movement: { label: 'Bewegung', colour: '#007257' },
   sensing: { label: 'Wahrnehmung', colour: '#2359a1' },
@@ -32,11 +47,14 @@ function options(
   labels: Record<string, string>,
   output: Piece['output'],
 ): Piece[] {
-  return Object.entries(labels).map(([value, label]) => ({
+  return Object.entries(labels).map(([key, label]) => ({
     type,
     category,
     field,
-    value,
+    value:
+      field === 'OP' && type !== 'combine'
+        ? (Object.entries(operatorNames).find(([, name]) => name === key)?.[0] ?? key)
+        : key,
     label,
     output,
   }));
@@ -46,12 +64,12 @@ export const palette: Piece[] = [
   ...options('movement', 'move', 'DIRECTION', directions, undefined),
   ...group('movement', {
     choose: 'Wähle Richtung 20 % Zufall',
-    random: 'Wähle zufällig',
+    random: 'Wähle eine zufällige Richtung',
     greedy: 'Wähle beste Richtung',
     act: operations.act,
   }),
   ...options('sensing', 'sense', 'KEY', sources, 'Number').filter(
-    (item) => !['old', 'future', 'result', 'random'].includes(item.value!),
+    (item) => !['old', 'future', 'result'].includes(item.value!),
   ),
   { type: 'goal', label: 'Ziel erreicht?', category: 'sensing', output: 'Boolean' },
   ...group('control', {
@@ -61,9 +79,10 @@ export const palette: Piece[] = [
     repeat: operations.repeat,
   }),
   { type: 'chance', label: 'Zufall mit 20 %', category: 'logic', output: 'Boolean' },
-  { type: 'dice', label: sources.random, category: 'logic', output: 'Number' },
   ...options('logic', 'compare', 'OP', comparisons, 'Boolean'),
   ...options('logic', 'logic', 'OP', logical, 'Boolean'),
+  { type: 'roll', label: 'Zufallszahl zwischen … und …', category: 'math', output: 'Number' },
+  { type: 'dice', label: 'Zufallszahl von 0 bis 99', category: 'math', output: 'Number' },
   { type: 'number', label: 'Zahl', category: 'math', output: 'Number' },
   ...options('math', 'math', 'OP', arithmetic, 'Number'),
   { type: 'result', label: sources.result, category: 'math', output: 'Number' },
@@ -89,6 +108,15 @@ export function isCategory(key: unknown): key is Category {
   return hasOwnKey(categories, key);
 }
 
+export const choiceCategories: Category[] = ['movement', 'variables', 'control', 'logic', 'math'];
+const choicePieces = palette.filter((piece) =>
+  ['random', 'act', 'set', 'variable', 'roll', 'if', 'compare'].includes(piece.type),
+);
+export const choicePalette: Piece[] = [
+  ...choicePieces,
+  ...options('math', 'number', 'NUM', { '1': '1', '2': '2', '3': '3', '4': '4' }, 'Number'),
+  ...palette.filter((piece) => piece.category === 'movement' && !choicePieces.includes(piece)),
+];
 export const movementPalette = palette.filter((piece) => piece.type === 'move');
 export const categoryKeys = Object.keys(categories).filter(isCategory);
 

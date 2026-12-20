@@ -17,11 +17,13 @@ function Playground({
   layout,
   mode,
   back,
+  complete,
 }: {
   active: boolean;
   layout: Layout;
   mode: Mode;
   back: () => void;
+  complete: () => void;
 }) {
   const [state, setState] = useState(initialState);
   const [run] = useState(() => createRun(setState));
@@ -36,6 +38,11 @@ function Playground({
       run.stop();
     }
   }, [active, layout, state.round.layout, run, busy]);
+  useEffect(() => {
+    if (active && phase === 'goal' && state.round.layout) {
+      complete();
+    }
+  }, [active, phase, state.round.layout, complete]);
   if (!active && program.status === 'loading') {
     return null;
   }
@@ -99,7 +106,7 @@ function Playground({
   );
 }
 
-export default function FreePlay({ active }: { active: boolean }) {
+export default function FreePlay({ active, complete }: { active: boolean; complete: () => void }) {
   const [layout, save] = useState<Layout>(starter);
   const [draft, change] = useState<Layout>(starter);
   const [mode, choose] = useState<Mode>();
@@ -162,8 +169,20 @@ export default function FreePlay({ active }: { active: boolean }) {
           </Card>
         </div>
       )}
-      <Playground active={active && mode === 'moves'} layout={layout} mode="moves" back={back} />
-      <Playground active={active && mode === 'learn'} layout={layout} mode="learn" back={back} />
+      <Playground
+        complete={complete}
+        active={active && mode === 'moves'}
+        layout={layout}
+        mode="moves"
+        back={back}
+      />
+      <Playground
+        complete={complete}
+        active={active && mode === 'learn'}
+        layout={layout}
+        mode="learn"
+        back={back}
+      />
     </>
   );
 }

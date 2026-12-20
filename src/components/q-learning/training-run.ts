@@ -8,9 +8,10 @@ import {
   movesPerRound,
   validRounds,
 } from '@/lib/q-learning-training';
+import { type Command, maxRunMs } from '@/lib/q-learning-command';
 import { comparisonStart } from '@/lib/q-learning-grid';
+import { courseRounds } from '@/lib/q-learning-course';
 import { customStart } from '@/lib/q-learning-layout';
-import { maxRunMs } from '@/lib/q-learning-command';
 import { openWorker } from './run-worker';
 
 export const speeds = [
@@ -136,6 +137,15 @@ export function createTraining(update: (state: TrainingState) => void) {
     }
   }
   return {
+    course: (
+      layout: readonly string[],
+      program: Command[],
+      table: Training['learning']['table'],
+    ) => {
+      dispose();
+      state = { ...initialTraining, round: customStart(layout), learning: { table } };
+      start({ program }, courseRounds);
+    },
     practice: (layout: readonly string[], table: Training['learning']['table']) => {
       dispose();
       state = { ...initialTraining, round: customStart(layout), learning: { table } };

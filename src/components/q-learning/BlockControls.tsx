@@ -18,6 +18,7 @@ import {
   type Category,
   categories,
   categoryKeys,
+  choiceCategories,
   exampleCategories,
   isCategory,
   movementPalette,
@@ -34,6 +35,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '@/components/ui/button';
+import CourseBlocks from './CourseBlocks';
 import type { Edit } from './editor';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -119,7 +121,7 @@ function Parameters({ snapshot, edit, phase }: Props) {
   return (
     <div className="order-last grid w-full gap-3 rounded-xl bg-muted p-3 sm:grid-cols-2">
       {snapshot?.fields.map((parameter) => (
-        <div key={parameter.blockId} className="grid gap-1">
+        <div key={parameter.blockId + parameter.field} className="grid gap-1">
           <Parameter
             invalid={snapshot.draft?.problem === parameter.blockId}
             parameter={parameter}
@@ -158,6 +160,13 @@ function Settings(props: Props) {
       )}
     </>
   );
+}
+
+function categoryList(mission: number | undefined, snapshot: Snapshot | undefined) {
+  if (mission === 0) {
+    return choiceCategories;
+  }
+  return snapshot?.draft ? exampleCategories : categoryKeys;
 }
 
 function Categories({
@@ -283,7 +292,16 @@ function useBlockActions(edit: Props['edit'], target?: Snapshot['targets'][numbe
   return { insert, remove };
 }
 
+type ControlProps = Props & {
+  learningProgram: boolean;
+  mission?: number;
+  children: ReactNode;
+  category?: Category;
+  selectCategory: (key?: Category, basic?: boolean) => void;
+  selectTarget: (target: string) => void;
+};
 export default function BlockControls({
+  mission,
   learningProgram,
   snapshot,
   edit,
@@ -292,13 +310,7 @@ export default function BlockControls({
   category: active,
   selectCategory,
   selectTarget,
-}: Props & {
-  learningProgram: boolean;
-  children: ReactNode;
-  category?: Category;
-  selectCategory: (key?: Category, basic?: boolean) => void;
-  selectTarget: (target: string) => void;
-}) {
+}: ControlProps) {
   const [destination, setDestination] = useState('root');
   const disabled = locked(phase);
   const target = snapshot?.targets.find((t) => t.key === destination) ?? snapshot?.targets[0];
@@ -346,14 +358,18 @@ export default function BlockControls({
         </Button>
       </div>
       <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
-        <Categories
-          learningProgram={learningProgram}
-          keys={snapshot?.draft ? exampleCategories : categoryKeys}
-          active={active}
-          change={selectCategory}
-          insert={insert}
-          disabled={disabled || !snapshot}
-        />
+        {mission ? (
+          <CourseBlocks mission={mission} edit={edit} disabled={disabled || !snapshot} />
+        ) : (
+          <Categories
+            learningProgram={learningProgram}
+            keys={categoryList(mission, snapshot)}
+            active={active}
+            change={selectCategory}
+            insert={insert}
+            disabled={disabled || !snapshot}
+          />
+        )}
         <div className="flex min-w-0 flex-col">
           {snapshot && target && !disabled && snapshot.targets.length > 1 && (
             <div className="flex flex-wrap items-center gap-1 border-b p-2 text-xs">

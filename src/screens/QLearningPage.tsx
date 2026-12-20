@@ -236,8 +236,8 @@ function QLearningPractice() {
             Q-Learning selbst ausprobieren
           </Heading>
           <Text>
-            Programmiere den Roboter, baue seine Lernregel mit Blöcken und schicke zwei Roboter ins
-            Rennen. Zum Schluss gestaltest du deine eigene Karte.
+            Baue den Q-Learning-Algorithmus mit Blöcken. Trainiere den Roboter zum Schluss auf
+            deiner eigenen Karte.
           </Text>
           <AnimatedLink
             href={learningPaths.qLearningPractice}

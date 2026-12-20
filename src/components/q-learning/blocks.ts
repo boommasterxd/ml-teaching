@@ -1,22 +1,15 @@
 import * as Blockly from 'blockly/core';
 import { type Category, categories, palette } from './catalog';
-import { arithmetic, comparisons, logical } from '@/lib/q-learning-expression';
-import { directions, maxMoves, operations, percentages } from '@/lib/q-learning-command';
+import { directions, operations, percentages } from '@/lib/q-learning-command';
+import { arithmetic } from '@/lib/q-learning-expression';
 import { hasOwnKey } from '@/lib/has-own-key';
+import { standardBlocks } from './standard-blocks';
 
 export const startType = 'robot_start';
 const statement = 'robot_move';
 const link = { previousStatement: statement, nextStatement: statement };
-const nameField = { type: 'field_input', name: 'NAME', text: 'Merker' };
-const numberField = (value: number) => ({
-  type: 'field_number',
-  name: 'NUM',
-  value,
-  min: -10000,
-  max: 10000,
-});
 const input = (name: string, check?: string) => ({ type: 'input_value', name, check });
-const branch = (name: string) => ({ type: 'input_statement', name, check: statement });
+
 function dropdown(name: string, values: Record<string, string>) {
   return {
     type: 'field_dropdown',
@@ -80,36 +73,8 @@ function define(piece: (typeof palette)[number]) {
       return block(type, category, 'Gehe nach %1', [dropdown('DIRECTION', directions)]);
     case 'read':
       return block(type, category, 'Berechne %1', [input('VALUE')]);
-    case 'if':
-      return block(type, category, 'Falls %1 dann %2 sonst %3', [
-        input('TEST', 'Boolean'),
-        branch('DO'),
-        branch('ELSE'),
-      ]);
-    case 'until':
-      return block(type, category, 'Wiederhole bis %1 %2', [
-        input('TEST', 'Boolean'),
-        branch('DO'),
-      ]);
-    case 'times':
-      return block(type, category, 'Wiederhole %1 mal %2', [
-        { ...numberField(3), min: 1, max: maxMoves, precision: 1 },
-        branch('DO'),
-      ]);
-    case 'set':
-      return block(type, category, 'Setze %1 auf %2', [nameField, input('VALUE', 'Number')]);
-    case 'variable':
-      return block(type, category, '%1', [nameField], output);
     case 'chance':
       return block(type, category, 'Zufall mit %1', [percent(20)], output);
-    case 'number':
-      return block(type, category, '%1', [numberField(1)], output);
-    case 'math':
-      return binary(type, category, arithmetic, 'Number', 'Number');
-    case 'compare':
-      return binary(type, category, comparisons, 'Number', 'Boolean');
-    case 'logic':
-      return binary(type, category, logical, 'Boolean', 'Boolean');
     case 'sense':
       return block(
         type,
@@ -130,6 +95,7 @@ function define(piece: (typeof palette)[number]) {
   }
 }
 
+Blockly.common.defineBlocks(standardBlocks);
 Blockly.common.defineBlocksWithJsonArray([
   {
     ...block('adjust', 'learning', 'Q-Wert anpassen auf %1 %2', [
@@ -138,9 +104,12 @@ Blockly.common.defineBlocksWithJsonArray([
     ]),
     nextStatement: undefined,
   },
+  ...['MIN', 'MAX'].map((name) =>
+    block('bound_' + name, 'math', '%1', [{ type: 'robot_inline', name }], 'Bound'),
+  ),
   block('points', 'sensing', 'Erhaltene Punkte', [], 'Number'),
   block('next', 'learning', 'Bester Q-Wert am neuen Feld', [], 'Number'),
-  block('decimal', 'math', '%1', [{ type: 'field_input', name: 'NUM', text: '0,5' }], 'Number'),
+
   binary(
     'combine',
     'math',
@@ -149,7 +118,10 @@ Blockly.common.defineBlocksWithJsonArray([
     'Number',
   ),
   { type: startType, message0: 'Wenn du startest', nextStatement: statement, colour: '#354569' },
+  block('take', 'learning', operations.take),
+  block('rounds', 'control', operations.rounds),
   ...palette
     .filter((piece, index) => palette.findIndex((p) => p.type === piece.type) === index)
+    .filter((piece) => !hasOwnKey(standardBlocks, 'robot_' + piece.type))
     .map(define),
 ]);
