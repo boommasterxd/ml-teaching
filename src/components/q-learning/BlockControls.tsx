@@ -14,15 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import {
-  type Category,
-  categories,
-  categoryKeys,
-  choiceCategories,
-  exampleCategories,
-  isCategory,
-  movementPalette,
-} from './catalog';
+import { type Category, categories, categoryKeys, isCategory } from './catalog';
 import { type Editor, type State, locked } from './program-run';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import {
@@ -35,7 +27,6 @@ import {
   useState,
 } from 'react';
 import { Button } from '@/components/ui/button';
-import CourseBlocks from './CourseBlocks';
 import type { Edit } from './editor';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -162,72 +153,36 @@ function Settings(props: Props) {
   );
 }
 
-function categoryList(mission: number | undefined, snapshot: Snapshot | undefined) {
-  if (mission === 0) {
-    return choiceCategories;
-  }
-  return snapshot?.draft ? exampleCategories : categoryKeys;
-}
-
 function Categories({
-  learningProgram,
   active,
-  keys,
   change,
-  insert,
   disabled,
 }: {
   active?: Category;
-  learningProgram: boolean;
-  keys: Category[];
-  insert: (event: MouseEvent<HTMLButtonElement>) => void;
-  change: (value?: Category, basic?: boolean) => void;
+  change: (value?: Category) => void;
   disabled: boolean;
 }) {
-  const [expanded, expand] = useState(learningProgram);
-  const basic = keys === categoryKeys && !expanded;
-  const toggle = useCallback(() => {
-    change();
-    expand((value) => !value);
-  }, [change]);
   const select = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { category } = event.currentTarget.dataset;
       if (isCategory(category)) {
-        change(active === category ? undefined : category, basic);
+        change(active === category ? undefined : category);
       }
     },
-    [active, basic, change],
+    [active, change],
   );
   return (
     <FieldSet
       aria-label="Blockkategorien"
       className="grid min-w-0 grid-cols-2 content-start gap-1 border-b bg-background/80 p-2 sm:grid-cols-4 lg:grid-cols-1 lg:border-e lg:border-b-0"
     >
-      {basic &&
-        movementPalette.map((piece) => (
-          <Button
-            key={piece.value}
-            value={piece.value}
-            className="min-h-11 px-1 text-xs lg:hidden"
-            variant="outline"
-            disabled={disabled}
-            onClick={insert}
-          >
-            Gehe nach {piece.label}
-          </Button>
-        ))}
-      {keys.map((key) => {
-        if (basic && key !== 'movement') {
-          return null;
-        }
+      {categoryKeys.map((key) => {
         const Icon = icons[key];
         return (
           <Button
             key={key}
             variant="ghost"
-            data-basic={basic}
-            className="robot-category max-lg:data-[basic=true]:hidden min-h-11 justify-start rounded-lg px-2 text-[0.8125rem] max-sm:gap-1 max-sm:px-1 max-sm:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
+            className="robot-category min-h-11 justify-start rounded-lg px-2 text-[0.8125rem] max-sm:gap-1 max-sm:px-1 max-sm:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
             data-category={key}
             aria-expanded={active === key}
             aria-pressed={active === key}
@@ -239,17 +194,6 @@ function Categories({
           </Button>
         );
       })}
-      {keys === categoryKeys && (
-        <Button
-          className="min-h-11 px-2 text-xs max-lg:col-span-full"
-          variant="outline"
-          aria-expanded={expanded}
-          disabled={disabled}
-          onClick={toggle}
-        >
-          {expanded ? 'Nur Bewegung' : 'Alle Blöcke'}
-        </Button>
-      )}
     </FieldSet>
   );
 }
@@ -274,35 +218,21 @@ function useActions(edit: Props['edit']) {
     [edit],
   );
 }
-function useBlockActions(edit: Props['edit'], target?: Snapshot['targets'][number]) {
-  const insert = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
-      const piece = movementPalette.find((item) => item.value === event.currentTarget.value);
-      if (piece && target) {
-        edit({ piece, target: target.key });
-      }
-    },
-    [edit, target],
-  );
-  const remove = useCallback(() => {
+function useRemoveBlock(edit: Props['edit'], target?: Snapshot['targets'][number]) {
+  return useCallback(() => {
     if (target && !target.empty) {
       edit({ remove: target.key });
     }
   }, [edit, target]);
-  return { insert, remove };
 }
 
 type ControlProps = Props & {
-  learningProgram: boolean;
-  mission?: number;
   children: ReactNode;
   category?: Category;
-  selectCategory: (key?: Category, basic?: boolean) => void;
+  selectCategory: (key?: Category) => void;
   selectTarget: (target: string) => void;
 };
 export default function BlockControls({
-  mission,
-  learningProgram,
   snapshot,
   edit,
   phase,
@@ -315,7 +245,7 @@ export default function BlockControls({
   const disabled = locked(phase);
   const target = snapshot?.targets.find((t) => t.key === destination) ?? snapshot?.targets[0];
   const actions = useActions(edit);
-  const { insert, remove } = useBlockActions(edit, target);
+  const remove = useRemoveBlock(edit, target);
   const chooseTarget = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { value } = event.currentTarget;
@@ -358,18 +288,7 @@ export default function BlockControls({
         </Button>
       </div>
       <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
-        {mission ? (
-          <CourseBlocks mission={mission} edit={edit} disabled={disabled || !snapshot} />
-        ) : (
-          <Categories
-            learningProgram={learningProgram}
-            keys={categoryList(mission, snapshot)}
-            active={active}
-            change={selectCategory}
-            insert={insert}
-            disabled={disabled || !snapshot}
-          />
-        )}
+        <Categories active={active} change={selectCategory} disabled={disabled || !snapshot} />
         <div className="flex min-w-0 flex-col">
           {snapshot && target && !disabled && snapshot.targets.length > 1 && (
             <div className="flex flex-wrap items-center gap-1 border-b p-2 text-xs">

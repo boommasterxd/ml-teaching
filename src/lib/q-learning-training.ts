@@ -1,13 +1,13 @@
 import {
-  type Command,
   type Machine,
+  type Step,
   cellIndex,
   executeStep,
   maxMoves,
   percentages,
 } from './q-learning-command';
 import { type Strategy, trainingDirection } from './q-learning-strategy';
-import { accepts, courseMove, courseRounds } from './q-learning-course';
+import { accepts, courseBody, courseMove, courseRounds } from './q-learning-course';
 import { comparisonStart, initialRound } from './q-learning-grid';
 import type { Expression } from './q-learning-expression';
 import { customStart } from './q-learning-layout';
@@ -19,7 +19,7 @@ const commandsPerMove = 3;
 function commandBudget(expression: Batch['expression']) {
   if (expression && typeof expression === 'object' && 'program' in expression) {
     // The worker handles the outer training loop and the end-of-move check.
-    const perMove = expression.program.length - 2;
+    const perMove = courseBody(7, expression.program)?.length ?? 0;
     return { perMove, limit: courseRounds * maxMoves * perMove };
   }
   return { perMove: commandsPerMove, limit: maxRounds * movesPerRound * commandsPerMove };
@@ -35,7 +35,7 @@ export type Training = Machine & {
 export const maxBatchMoves = 97;
 export type Batch = Training & {
   type: 'train';
-  expression: Expression | Strategy | { program: Command[] };
+  expression: Expression | Strategy | { program: Step[] };
   rounds: number;
   batchMoves: number;
 };

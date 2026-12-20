@@ -1,13 +1,6 @@
 import * as Blockly from 'blockly/core';
 import * as german from 'blockly/msg/de';
-import {
-  type Category,
-  type Piece,
-  choicePalette,
-  examplePalette,
-  movementPalette,
-  palette,
-} from './catalog';
+import { type Category, type Piece, examplePalette, movementPalette, palette } from './catalog';
 import {
   arrangeExample,
   insertHint,
@@ -18,7 +11,7 @@ import {
 } from './example-blocks';
 import { blockState, editableField, showBlocks } from './block-drawer';
 import { compile, firstSlot } from './compile';
-import { firstBlock, insertCourse, saveSteps } from './course-blocks';
+import { firstBlock, saveSteps } from './course-blocks';
 import { installStyles, media, renderer } from './blockly-styles';
 import { renameVariable, variableName } from './variables';
 import type { Seed } from './course-draft';
@@ -95,13 +88,12 @@ export type Edit =
   | { remove: string };
 
 function createStart(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Seed) {
-  const inlineTools = typeof learning === 'object' && learning.mission !== 0;
   const first = example ? preparedMove : firstBlock(learning);
   return Blockly.serialization.blocks.append(
     {
       type: startType,
-      x: workspace.horizontalLayout || example || inlineTools ? 18 : 330,
-      y: workspace.horizontalLayout && !inlineTools ? 130 : 20,
+      x: workspace.horizontalLayout || example ? 18 : 330,
+      y: workspace.horizontalLayout ? 130 : 20,
       movable: false,
       deletable: false,
       ...(first && { next: { block: first } }),
@@ -323,9 +315,7 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Se
       if (action === 'hint') {
         return insertHint(root);
       }
-      return typeof learning === 'object' && learning.mission !== 0
-        ? insertCourse(root, action.piece.type, learning.mission)
-        : insert(workspace, root, action);
+      return insert(workspace, root, action);
     } finally {
       Blockly.Events.setGroup(false);
     }
@@ -449,7 +439,7 @@ export function mountEditor(
           category,
           (piece, field) => this.edit({ piece, target }, field),
           listeners.signal,
-          typeof learning === 'object' ? choicePalette : choices,
+          choices,
         );
         options = listeners;
       },

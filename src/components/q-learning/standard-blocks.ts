@@ -122,7 +122,7 @@ export const standardBlocks = {
   robot_until: standard('controls_whileUntil', 'control', (block) => {
     const mode = block.getField('MODE');
     if (mode instanceof Blockly.FieldDropdown) {
-      replaceField(block, 'MODE', new Blockly.FieldLabel('Wiederhole bis'));
+      replaceField(block, 'MODE', new Blockly.FieldLabel('bis'));
       block.setTooltip(Blockly.Msg['CONTROLS_WHILEUNTIL_TOOLTIP_UNTIL']);
     }
   }),

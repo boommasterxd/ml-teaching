@@ -143,23 +143,19 @@ export function previewTraining(
 }
 
 export function learningProgram() {
-  const steps = [
-    'choose',
-    'act',
-    'best',
-    'discount',
-    'reward',
-    'subtract',
-    'rate',
-    'add',
-    'save',
-    'repeat',
-  ];
-  return steps.reduceRight<Blockly.serialization.blocks.State | undefined>(
+  const steps = ['choose', 'act', 'best', 'discount', 'reward', 'subtract', 'rate', 'add', 'save'];
+  const body = steps.reduceRight<Blockly.serialization.blocks.State | undefined>(
     (next, operation) => ({
       type: 'robot_' + operation,
       ...(next && { next: { block: next } }),
     }),
     undefined,
   )!;
+  return {
+    type: 'robot_until',
+    inputs: {
+      BOOL: { block: { type: 'robot_goal' } },
+      DO: { block: body },
+    },
+  };
 }

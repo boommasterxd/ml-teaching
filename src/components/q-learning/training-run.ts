@@ -8,13 +8,13 @@ import {
   movesPerRound,
   validRounds,
 } from '@/lib/q-learning-training';
-import { type Command, maxRunMs } from '@/lib/q-learning-command';
+import { type Step, maxRunMs } from '@/lib/q-learning-command';
 import { comparisonStart } from '@/lib/q-learning-grid';
 import { courseRounds } from '@/lib/q-learning-course';
 import { customStart } from '@/lib/q-learning-layout';
 import { openWorker } from './run-worker';
 
-export const speeds = [
+const speeds = [
   { label: 'Langsam', delay: 700, moves: 1 },
   { label: 'Normal', delay: 250, moves: 1 },
   { label: 'Schnell', delay: 125, moves: 10 },
@@ -50,7 +50,7 @@ export const initialTraining: TrainingState = {
   previousGoals: 0,
 };
 
-export function canStartTraining(phase: Phase, rounds: number) {
+function canStartTraining(phase: Phase, rounds: number) {
   return validRounds(rounds) && (phase === 'ready' || phase === 'paused' || phase === 'complete');
 }
 
@@ -137,11 +137,7 @@ export function createTraining(update: (state: TrainingState) => void) {
     }
   }
   return {
-    course: (
-      layout: readonly string[],
-      program: Command[],
-      table: Training['learning']['table'],
-    ) => {
+    course: (layout: readonly string[], program: Step[], table: Training['learning']['table']) => {
       dispose();
       state = { ...initialTraining, round: customStart(layout), learning: { table } };
       start({ program }, courseRounds);

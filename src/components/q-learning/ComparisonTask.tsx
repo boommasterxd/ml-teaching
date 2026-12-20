@@ -257,8 +257,10 @@ function Race({
   b,
   progress,
   next,
+  onComplete,
 }: {
   next: () => void;
+  onComplete: () => void;
   a: Contestant;
   b: Contestant;
   progress: Lesson;
@@ -269,7 +271,10 @@ function Race({
     [],
   );
   const { complete, select } = progress;
-  const finish = useCallback(() => complete(3), [complete]);
+  const finish = useCallback(() => {
+    complete(3);
+    onComplete();
+  }, [complete, onComplete]);
   const change = useCallback(() => select(2), [select]);
   const drive = useDrive(Math.max(a.path.length, b.path.length) - 1, finish);
   return (
@@ -299,7 +304,7 @@ function Race({
         </Button>
         {drive.finished && (
           <Button className="min-h-11" onClick={next}>
-            Nächste Übung
+            Nächste Mission
           </Button>
         )}
         <p className="text-sm">
@@ -308,7 +313,7 @@ function Race({
       </div>
       <output className="text-sm font-semibold sm:text-base">
         {drive.finished && guess && 'Dein Tipp war ' + guess + '. '}
-        {drive.finished && 'Übung geschafft! ' + winner(a, b)}
+        {drive.finished && 'Mission geschafft! ' + winner(a, b)}
         {drive.moving && 'Rennen läuft'}
       </output>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4">
@@ -322,9 +327,11 @@ function Race({
 export default function ComparisonTask({
   active,
   next,
+  onComplete,
   progress,
 }: {
   next: () => void;
+  onComplete: () => void;
   active: boolean;
   progress: Lesson;
 }) {
@@ -353,7 +360,7 @@ export default function ComparisonTask({
         Spalte 7 und unten das Ziel mit +40 Punkten in Zeile 7, Spalte 6.
       </p>
       {step === 3 && a && b ? (
-        <Race next={next} a={a} b={b} progress={progress} />
+        <Race next={next} onComplete={onComplete} a={a} b={b} progress={progress} />
       ) : (
         <Experiment key={step} saved={step === 1 ? a : b} save={save} progress={progress} />
       )}

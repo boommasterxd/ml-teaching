@@ -118,8 +118,6 @@ Blockly.common.defineBlocksWithJsonArray([
     'Number',
   ),
   { type: startType, message0: 'Wenn du startest', nextStatement: statement, colour: '#354569' },
-  block('take', 'learning', operations.take),
-  block('rounds', 'control', operations.rounds),
   ...palette
     .filter((piece, index) => palette.findIndex((p) => p.type === piece.type) === index)
     .filter((piece) => !hasOwnKey(standardBlocks, 'robot_' + piece.type))

@@ -9,7 +9,6 @@ test('Blockly runs one local worker step under the production policy', async ({ 
     }
   });
   await page.goto(learningPaths.qLearningPractice);
-  await page.getByRole('button', { name: 'Weitere Übungen' }).click();
   await expect(page.getByRole('button', { name: 'Spielfeld vergrößern' })).toBeVisible();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   const start = editor.locator('.robot_start');
@@ -54,7 +53,6 @@ test('Blockly runs one local worker step under the production policy', async ({ 
 
 test('connected moves resume at the next block and stop at the goal', async ({ page }) => {
   await page.goto(learningPaths.qLearningPractice);
-  await page.getByRole('button', { name: 'Weitere Übungen' }).click();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -74,6 +72,8 @@ test('connected moves resume at the next block and stop at the goal', async ({ p
   await button('Einzelschritt').press('Enter');
   await expect(board).toContainText('2 Schritte · Gesamt: −2 Punkte');
   await button('Fortsetzen').click();
+  await expect(page.getByRole('dialog', { name: 'Mission geschafft!' })).toBeVisible();
+  await button('Hier bleiben').click();
   await expect(page.getByText('Ziel erreicht', { exact: true })).toBeVisible();
   await expect(board).toContainText('5 Schritte · Gesamt: 6 Punkte');
   await expect(board).toContainText('Nach unten · +10 Punkte');
@@ -86,7 +86,7 @@ test('a learner can assemble the update, keep it across attempts and change the 
   page,
 }) => {
   await page.goto(learningPaths.qLearningPractice);
-  await page.getByRole('button', { name: 'Weitere Übungen' }).click();
+  await page.getByLabel('Mission auswählen').selectOption('points');
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -96,7 +96,9 @@ test('a learner can assemble the update, keep it across attempts and change the 
     await option.focus();
     await option.click({ position: { x: 18, y: 12 } });
   };
-  await click('Alle Blöcke');
+  await click('Letzten Block entfernen');
+  await click('Bewegung');
+  await addBlock('Gehe nach oben');
   await click('Lernen');
   await addBlock('Nimm den besten Folgewert');
   await addBlock('Zukunft: Behalte 90 %');
@@ -118,7 +120,7 @@ test('a learner can assemble the update, keep it across attempts and change the 
   await click('Werte');
   await editor.getByRole('slider', { name: /Lernrate/ }).press('End');
   await click('Start');
-  await expect(page.getByText('Q-Wert: -0,5 → -1')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText('Q-Wert: 0 → -1')).toBeVisible({ timeout: 10000 });
   await table.getByRole('button', { name: 'Versuch und Q-Werte zurücksetzen' }).click();
   await expect(table.getByRole('cell')).toHaveText(['0', '0', '0', '0']);
 });
