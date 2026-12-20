@@ -11,6 +11,22 @@ import { number } from '@/lib/q-learning-example';
 
 const start: Machine = { round: initialRound, learning: { table: {} } };
 
+function predictionExample(): Machine {
+  const round = { ...initialRound, row: 0, column: 4, outcome: 'free' as const };
+  const result = executeStep({
+    ...start,
+    round,
+    type: 'move',
+    direction: 'down',
+    autoLearn: true,
+    runId: 0,
+    blockId: 'prediction',
+  })!;
+  return { round, learning: { table: result.learning.table } };
+}
+
+const example = predictionExample();
+
 function predictionResult(machine: Machine, guess: Direction) {
   const last = machine.learning.last!;
   const correct = guess === last.direction;
@@ -65,8 +81,11 @@ function useManualSteps(complete: (step: number) => void) {
 }
 
 function instruction(predict: boolean, machine: Machine) {
+  if (machine === example) {
+    return 'Hier siehst du ein Beispiel mit vorbereiteten Q-Werten. Welche Richtung hat den höchsten Wert?';
+  }
   if (predict) {
-    return 'Zurück vor dem Schatz! Der Roboter wählt den höchsten Q-Wert. Tippe auf die Richtung, die er nehmen wird.';
+    return 'Der Roboter wählt die Richtung mit dem höchsten Q-Wert. Tippe auf die Richtung, die er nehmen wird.';
   }
   if (!machine.round.steps) {
     return 'Fahre zuerst nach rechts gegen die Mauer. Was lernt der Roboter dabei?';
@@ -77,22 +96,19 @@ function instruction(predict: boolean, machine: Machine) {
   return 'Finde den Weg zum Schatz. Beobachte, wie sich die Q-Werte ändern.';
 }
 
-export default function Discovery({
-  active,
-  step,
-  complete,
-  advance,
-}: {
+type DiscoveryProps = {
   active: boolean;
   step: number;
   complete: (task: number) => void;
   advance: () => void;
-}) {
+};
+
+export default function Discovery({ active, step, complete, advance }: DiscoveryProps) {
   const { visible, beforeGoal, correct, reset: restart, move, answer } = useManualSteps(complete);
   const [prediction, setPrediction] = useState<Machine>();
   const [guess, setGuess] = useState<Direction>();
   const predict = step === 2;
-  const machine = predict ? (prediction ?? beforeGoal ?? start) : visible;
+  const machine = predict ? (prediction ?? beforeGoal ?? example) : visible;
   const asking = !predict && !!answer;
   const goal = !asking && machine.round.outcome === 'goal';
   const reset = useCallback(() => {
@@ -141,9 +157,15 @@ export default function Discovery({
       tabIndex={-1}
       className="control-focus col-span-full mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-3 p-3 sm:p-5 md:grid-cols-[2fr_3fr] md:gap-8"
     >
-      <QLearningGrid machine={machine} locked={false} automatic={false} predict={predict && !guess}>
+      <QLearningGrid
+        machine={machine}
+        locked={false}
+        automatic={false}
+        thoughts
+        predict={predict && !guess}
+      >
         <Heading className="control-focus scroll-mt-24 border-0 pb-0 text-xl" aria-live="polite">
-          {predict ? 'Aufgabe 2 · Was wählt der Roboter?' : 'Aufgabe 1 · Punkte sammeln'}
+          {predict ? 'Was wählt der Roboter?' : 'Was merkt sich der Roboter?'}
         </Heading>
         <p className="text-sm">{instruction(predict, machine)}</p>
         {!predict && <StepFeedback machine={machine} answer={answer} correct={correct} />}
@@ -164,7 +186,7 @@ export default function Discovery({
         <div className="flex flex-wrap gap-2">
           {goal && (
             <Button className="min-h-11 h-auto whitespace-normal" onClick={advance}>
-              Nächste Aufgabe
+              Nächste Übung
             </Button>
           )}
           <Button className="min-h-11" variant="ghost" onClick={reset}>

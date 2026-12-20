@@ -42,17 +42,6 @@
   stroke-width: 4px;
 }
 
-.robot-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  border: 0;
-  padding-bottom: 0;
-}
-.robot-heading svg {
-  color: var(--primary);
-  width: 1.3rem;
-}
 .robot-canvas {
   background:
     radial-gradient(
@@ -100,4 +89,16 @@
 .robot-editor .blocklyFlyout [role='option']:focus-visible {
   outline: 3px solid var(--foreground);
   outline-offset: 2px;
+}
+
+/* Variable names open the same inline text editor as the range bounds. */
+.robot-editor .blocklyVariableField .blocklyFieldRect {
+  fill: white;
+}
+.robot-editor .blocklyVariableField .blocklyFieldText.blocklyDropdownText {
+  fill: #354569 !important;
+}
+/* Blockly overlays a transparent input while the field is being edited. */
+.robot-editor .blocklyEditing .blocklyFieldText {
+  visibility: hidden;
 }

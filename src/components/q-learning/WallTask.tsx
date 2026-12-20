@@ -46,11 +46,14 @@ function Hints({ returning }: { returning: boolean }) {
 }
 
 function instruction({ round, progress, phase, otherCompleted }: State) {
-  if (progress.completed && otherCompleted && round.returning && phase === 'goal') {
-    return 'Beide Wege geschafft! Du hast jeden Schritt vorgegeben. In Mission 2 lernt der Roboter, selbst zu entscheiden.';
+  if (progress.completed && round.returning && phase === 'goal') {
+    if (!otherCompleted) {
+      return 'Rückweg geschafft! In Übung 3 lernt der Roboter aus Punkten.';
+    }
+    return 'Beide Wege geschafft! Du hast jeden Schritt vorgegeben. In Übung 3 lernt der Roboter, selbst zu entscheiden.';
   }
   if (progress.completed && phase === 'goal') {
-    return 'Schatz gefunden! Was passiert, wenn Start und Schatz die Plätze tauschen? Wähle „Nächste Aufgabe“ und beobachte deinen Roboter.';
+    return 'Schatz gefunden! Was passiert, wenn Start und Schatz die Plätze tauschen? Wähle „Nächste Übung“ und beobachte deinen Roboter.';
   }
   if (round.outcome === 'goal') {
     return 'Du hast den Roboter selbst zum Schatz gesteuert. Baue den Weg jetzt mit Bewegungsblöcken nach und drücke „Start“.';
@@ -76,18 +79,19 @@ export default function WallTask({
   switchMap: () => void;
   next: () => void;
 }) {
-  const { progress, round, phase, otherCompleted } = state;
-  const done = progress.completed && otherCompleted;
+  const { progress, round, phase } = state;
   const returning = !!round.returning;
   const advance = useCallback(() => {
     document.getElementById('mission')?.focus();
     switchMap();
   }, [switchMap]);
   return (
-    <section aria-label="Mission 1" className="grid min-w-0 gap-2 wrap-anywhere">
+    <section
+      aria-label={returning ? 'Übung 2' : 'Übung 1'}
+      className="grid min-w-0 gap-2 wrap-anywhere"
+    >
       <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 sm:gap-x-6">
         <Text className="text-pretty text-sm" aria-live="polite">
-          <strong>{returning ? 'Aufgabe 2' : 'Aufgabe 1'} · </strong>
           {instruction(state)}
         </Text>
         <Hints key={String(returning)} returning={returning} />
@@ -97,9 +101,9 @@ export default function WallTask({
           className="min-h-11 justify-self-start"
           disabled={locked(phase)}
           focusableWhenDisabled
-          onClick={returning && done ? next : advance}
+          onClick={returning ? next : advance}
         >
-          {returning && done ? 'Nächste Mission' : 'Nächste Aufgabe'}
+          Nächste Übung
         </Button>
       )}
       {progress.completed && (

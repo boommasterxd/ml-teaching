@@ -1,24 +1,28 @@
 import { Check, LockKeyhole } from 'lucide-react';
 import { type MouseEvent, useCallback, useState } from 'react';
-import { type State, locked } from './program-run';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export function useLessonProgress(pause: () => void, focus: () => void) {
+export function useLessonProgress(pause: () => void, focus: () => void, sequential = false) {
   const [step, setStep] = useState(1);
-  const [completed, setCompleted] = useState(0);
+  const [completed, setCompleted] = useState(() => new Set<number>());
   const complete = useCallback((task: number) => {
-    setCompleted((previous) => Math.max(previous, task));
+    setCompleted((previous) => new Set(previous).add(task));
   }, []);
   const select = useCallback(
     (target: number) => {
-      if (target < 1 || target > 3 || target > completed + 1 || target === step) {
+      if (
+        target < 1 ||
+        target > 3 ||
+        (sequential && target > 1 && !completed.has(target - 1)) ||
+        target === step
+      ) {
         return;
       }
       pause();
       setStep(target);
     },
-    [completed, pause, step],
+    [completed, pause, sequential, step],
   );
   const advance = useCallback(() => {
     select(step + 1);
@@ -29,52 +33,21 @@ export function useLessonProgress(pause: () => void, focus: () => void) {
 
 export type Progress = ReturnType<typeof useLessonProgress>;
 
-export function TaskProgress({
-  wall,
-  lesson,
-  switchMap,
-}: {
-  wall?: State;
-  lesson: Progress;
-  switchMap: () => void;
-}) {
-  const current = wall ? Number(!!wall.round.returning) + 1 : lesson.step;
-  const completed = wall
-    ? Number(wall.progress.completed) + Number(wall.otherCompleted)
-    : lesson.completed;
-  const count = wall ? 2 : 3;
-  const { select } = lesson;
+export function TaskProgress({ lesson }: { lesson: Progress }) {
+  const { step: current, completed, select } = lesson;
   const choose = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
-      const target = Number(event.currentTarget.value);
-      if (target !== current) {
-        if (wall) {
-          switchMap();
-        } else {
-          select(target);
-        }
-      }
-    },
-    [current, select, wall, switchMap],
+    (event: MouseEvent<HTMLButtonElement>) => select(Number(event.currentTarget.value)),
+    [select],
   );
   return (
-    <nav
-      aria-label="Aufgaben"
-      className={cn(
-        'w-full items-center gap-1',
-        wall ? 'grid grid-cols-[1fr_14%_1fr]' : 'flex max-w-[21rem]',
-      )}
-    >
-      {Array.from({ length: count }, (_, index) => {
+    <nav aria-label="Aufgaben" className="flex w-full max-w-[21rem] items-center gap-1">
+      {Array.from({ length: 3 }, (_, index) => {
         const step = index + 1;
         const active = step === current;
-        const done = step <= completed;
-        const unavailable = step > completed + 1;
+        const done = completed.has(step);
+        const unavailable = step > 1 && !completed.has(step - 1);
         return (
-          <div
-            className={wall ? 'contents' : 'flex min-w-0 items-center gap-1 not-first:flex-1'}
-            key={step}
-          >
+          <div className="flex min-w-0 items-center gap-1 not-first:flex-1" key={step}>
             {index > 0 && (
               <span
                 aria-hidden="true"
@@ -86,16 +59,16 @@ export function TaskProgress({
               variant={active ? 'default' : 'outline'}
               className={cn(
                 'min-h-11 gap-1 px-2 transition-none disabled:opacity-100 has-[>svg]:px-2',
-                !wall && 'text-xs max-[360px]:flex-col max-[360px]:gap-0 max-[360px]:px-1',
+                'text-xs max-[360px]:flex-col max-[360px]:gap-0 max-[360px]:px-1',
               )}
               onClick={choose}
               aria-current={active ? 'step' : undefined}
               focusableWhenDisabled={!unavailable}
-              disabled={unavailable || (wall && locked(wall.phase))}
+              disabled={unavailable}
             >
               {done && <Check aria-hidden="true" />}
               {unavailable && <LockKeyhole aria-hidden="true" />}
-              Aufgabe {step}
+              {['Roboter A', 'Roboter B', 'Rennen'][index]}
               {done && <span className="sr-only"> erledigt</span>}
             </Button>
           </div>

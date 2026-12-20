@@ -177,7 +177,11 @@ export function Board({
   const peak = visits ? Math.max(0, ...Object.values(visits)) : 0;
   return (
     <div
-      className={comparison ? 'grid grid-cols-7 gap-1' : 'grid grid-cols-5 gap-1.5'}
+      className={cn(
+        'grid grid-cols-5 gap-1.5',
+        layout?.[0].length === 3 && 'grid-cols-3',
+        comparison && 'grid-cols-7 gap-1',
+      )}
       aria-hidden={inspection || paint ? undefined : true}
     >
       {(comparison ? comparisonCells : routeCells).map((cell) => (
@@ -268,6 +272,7 @@ type GridProps = {
   automatic: boolean;
   hideLink?: boolean;
   predict?: boolean;
+  thoughts?: boolean;
   children?: ReactNode;
 };
 
@@ -363,11 +368,12 @@ export default function QLearningGrid({
   automatic,
   hideLink,
   predict = false,
+  thoughts = false,
   children,
 }: GridProps) {
   const { round, learning } = machine;
   const flash = useValueFlash(learning, automatic);
-  const [shown, show] = useState(false);
+  const [shown, show] = useState(thoughts);
   const [selection, select] = useState<{ learning: Learning; index: number }>();
   const current = learning.last?.from ?? cellIndex(round);
   const index = selection?.learning === learning ? selection.index : current;
@@ -392,7 +398,7 @@ export default function QLearningGrid({
         <WorkspaceHeading hideLink={hideLink || !!children}>
           <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
             <Switch id="board-values" checked={shown} onCheckedChange={show} />
-            Werte<span className="sr-only"> im Feld</span>
+            Q-Werte im Feld
           </Label>
         </WorkspaceHeading>
         <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
@@ -414,8 +420,8 @@ export default function QLearningGrid({
           </div>
           <Legend />
           <p className="text-center text-xs text-muted-foreground">
-            Tippe auf ein Feld, um seine Q-Werte zu sehen.
-            {!predict && ' Gibt es eine beste Richtung, zeigt ein Pfeil dorthin.'}
+            Wähle ein Feld für seine Q-Werte.
+            {!predict && ' Der einzelne Pfeil zeigt die beste Richtung.'}
           </p>
         </figure>
       </div>

@@ -9,6 +9,7 @@ import type { Category } from './catalog';
 import type { Edit } from './editor';
 import { FieldSet } from '@/components/ui/field';
 import { RoundResult } from '@/components/QLearningGrid';
+import type { Seed } from './course-draft';
 import { Spinner } from '@/components/ui/spinner';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { programIssue } from './program';
@@ -16,7 +17,7 @@ import { programIssue } from './program';
 const prepareEditor = createRetryableLoader(() => import('./editor'));
 
 export type Run = ReturnType<typeof createRun>;
-export function useEditor(shouldLoad: boolean, run?: Run, learning = false) {
+export function useEditor(shouldLoad: boolean, run?: Run, learning: Seed = false) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -43,6 +44,10 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning = false) {
         !run,
         learning,
       );
+      if (typeof learning === 'object' && learning.mission === 0) {
+        editor.current.showCategory('movement');
+        setCategory('movement');
+      }
       run?.attach(editor.current);
       setSnapshot(editor.current.snapshot());
       setStatus('ready');
@@ -75,7 +80,8 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning = false) {
   }, []);
   return {
     host,
-    learningProgram: learning,
+    learningProgram: !!learning,
+    mission: typeof learning === 'object' ? learning.mission : undefined,
     editor,
     status,
     snapshot,
@@ -90,8 +96,19 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning = false) {
 type Controls = ReturnType<typeof useEditor>;
 type Program = Controls & typeof initialState & { run: Run };
 
-function editorIssue(snapshot: Program['snapshot']) {
+function editorIssue(snapshot: Program['snapshot'], mission: Program['mission']) {
+  if (
+    mission === 0 &&
+    snapshot?.fields.some((field) => field.field === 'VAR' && !field.value.trim())
+  ) {
+    return 'Der Variablenname darf nicht leer sein. Tippe im Programm auf das leere Feld.';
+  }
   if (snapshot?.pending) {
+    if (mission === 0) {
+      return snapshot.pending === 'Boolean'
+        ? 'Setze einen Vergleich aus „Logik“ in den Falls-Block.'
+        : 'Setze eine Variable oder eine Zahl in die freie Stelle.';
+    }
     return snapshot.pending === 'Boolean'
       ? 'Füge eine Bedingung aus „Logik“ oder „Wahrnehmung“ ein.'
       : 'Füge einen Zahlenwert oder eine Rechnung in die freie Stelle ein.';
@@ -102,7 +119,7 @@ function editorIssue(snapshot: Program['snapshot']) {
   return snapshot.issue ?? programIssue(snapshot.commands);
 }
 
-function RunStatus({ snapshot, phase }: Pick<Program, 'snapshot' | 'phase'>) {
+function RunStatus({ snapshot, phase, mission }: Pick<Program, 'snapshot' | 'phase' | 'mission'>) {
   if (snapshot?.commands?.length === 0) {
     return (
       <output className="block text-sm font-medium">
@@ -110,7 +127,18 @@ function RunStatus({ snapshot, phase }: Pick<Program, 'snapshot' | 'phase'>) {
       </output>
     );
   }
-  const issue = editorIssue(snapshot);
+  if (
+    snapshot?.fields.some(
+      ({ field, value }) => (field === 'MIN' || field === 'MAX') && !value.trim(),
+    )
+  ) {
+    return (
+      <output className="block text-sm font-medium">
+        Tippe in beide Felder der Zufallszahl und gib die Grenzen ein.
+      </output>
+    );
+  }
+  const issue = editorIssue(snapshot, mission);
   if (issue || phase === 'error') {
     return (
       <Alert variant="destructive">
@@ -124,17 +152,22 @@ function RunStatus({ snapshot, phase }: Pick<Program, 'snapshot' | 'phase'>) {
   return (
     <output className="flex items-center gap-2 text-sm font-medium">
       <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
-      {phases[phase]}
+      {mission !== undefined && phase === 'end' ? 'Programm beendet' : phases[phase]}
       {phase === 'limit' &&
         ` · Maximal ${maxMoves} Schritte, ${maxCommands} Blöcke oder ${maxRunMs / 1000} Sekunden`}
     </output>
   );
 }
 
-export function RunControls({ run, phase, round, snapshot, learning, progress }: Program) {
+function emptyMission(mission: Program['mission'], snapshot: Program['snapshot']) {
+  return mission !== undefined && !snapshot?.commands?.length;
+}
+
+export function RunControls({ run, phase, round, snapshot, learning, progress, mission }: Program) {
   const running = phase === 'running';
   const resume = phase === 'paused' || phase === 'stepped';
   const busy = phase === 'stepping';
+  const empty = emptyMission(mission, snapshot);
   const canStep = phase === 'ready' || resume;
   const startLabel = resume ? 'Fortsetzen' : 'Start';
   const toggle = useCallback(() => {
@@ -153,11 +186,16 @@ export function RunControls({ run, phase, round, snapshot, learning, progress }:
         disabled={!snapshot}
         className="grid min-w-0 grid-cols-2 disabled:invisible gap-2 max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-11 [&_button]:px-2 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
       >
-        <Button className="sm:min-w-28" disabled={busy} focusableWhenDisabled onClick={toggle}>
+        <Button
+          className="sm:min-w-28"
+          disabled={busy || empty}
+          focusableWhenDisabled
+          onClick={toggle}
+        >
           {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
           {running ? 'Pause' : startLabel}
         </Button>
-        <Button variant="outline" disabled={!canStep} focusableWhenDisabled onClick={step}>
+        <Button variant="outline" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
           <StepForward aria-hidden="true" />
           Einzelschritt
         </Button>
@@ -176,18 +214,18 @@ export function RunControls({ run, phase, round, snapshot, learning, progress }:
         </Button>
       </FieldSet>
       {snapshot ? (
-        <RunStatus snapshot={snapshot} phase={phase} />
+        <RunStatus mission={mission} snapshot={snapshot} phase={phase} />
       ) : (
         <div aria-hidden="true" className="h-5" />
       )}
       <div className="grid justify-items-center lg:hidden">
         <RoundResult round={round} compact />
-        {!round.layout && phase === 'goal' && progress.completed && (
+        {mission === undefined && !round.layout && phase === 'goal' && progress.completed && (
           <a
             className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
             href="#mission"
           >
-            {round.returning ? 'Mission geschafft' : 'Weiter zur zweiten Aufgabe'}
+            Übung geschafft
           </a>
         )}
       </div>
@@ -227,7 +265,9 @@ export function ProgramCanvas({
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
       <p className="mb-2 text-sm text-muted-foreground">
-        Tippe auf einen Block oder ziehe ihn ins Programm.
+        {!program.mission
+          ? 'Tippe auf einen Block oder ziehe ihn ins Programm.'
+          : 'Tippe auf einen Baustein. Im Programm kannst du die Blöcke verschieben.'}
       </p>
       <BlockControls {...program} phase={phase}>
         <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden lg:min-h-[34rem]">

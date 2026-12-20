@@ -6,6 +6,7 @@ import { maxRounds, movesPerRound } from '@/lib/q-learning-training';
 import { useCallback, useMemo, useState } from 'react';
 import { Board } from '@/components/QLearningGrid';
 import { Button } from '@/components/ui/button';
+import { FieldSet } from '@/components/ui/field';
 import type { Progress as Lesson } from './TaskProgress';
 import { Progress } from '@/components/ui/progress';
 import { Slider } from '@/components/ui/slider';
@@ -262,12 +263,33 @@ function Race({
   b: Contestant;
   progress: Lesson;
 }) {
+  const [guess, setGuess] = useState('');
+  const predict = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => setGuess(event.currentTarget.value),
+    [],
+  );
   const { complete, select } = progress;
   const finish = useCallback(() => complete(3), [complete]);
   const change = useCallback(() => select(2), [select]);
   const drive = useDrive(Math.max(a.path.length, b.path.length) - 1, finish);
   return (
     <section className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-3" aria-label="Rennen">
+      <FieldSet aria-label="Dein Tipp" className="flex flex-row flex-wrap items-center gap-2">
+        <strong>Wer sammelt mehr Punkte?</strong>
+        {['A', 'B', 'Gleichstand'].map((option) => (
+          <Button
+            key={option}
+            variant={guess === option ? 'default' : 'outline'}
+            aria-pressed={guess === option}
+            className="min-h-11"
+            value={option}
+            onClick={predict}
+            disabled={drive.moving || drive.finished}
+          >
+            {option}
+          </Button>
+        ))}
+      </FieldSet>
       <div className="flex flex-wrap items-center gap-3">
         <Button className="min-h-11" onClick={drive.moving ? drive.reset : drive.start}>
           {drive.moving ? 'Stopp' : 'Rennen starten'}
@@ -277,7 +299,7 @@ function Race({
         </Button>
         {drive.finished && (
           <Button className="min-h-11" onClick={next}>
-            Nächste Mission
+            Nächste Übung
           </Button>
         )}
         <p className="text-sm">
@@ -285,7 +307,8 @@ function Race({
         </p>
       </div>
       <output className="text-sm font-semibold sm:text-base">
-        {drive.finished && 'Mission geschafft! ' + winner(a, b)}
+        {drive.finished && guess && 'Dein Tipp war ' + guess + '. '}
+        {drive.finished && 'Übung geschafft! ' + winner(a, b)}
         {drive.moving && 'Rennen läuft'}
       </output>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4">

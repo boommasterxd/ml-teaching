@@ -19,6 +19,8 @@ export function isDirection(value: unknown): value is Direction {
 export const directionKeys = Object.keys(directions).filter(isDirection);
 
 export const operations = {
+  rounds: 'Trainiere 100 Runden',
+  take: 'Nimm die Punkte des Zugs',
   choose: 'Wähle Richtung',
   act: 'Gehe in diese Richtung',
   best: 'Nimm den besten Folgewert',
@@ -145,17 +147,28 @@ function save(learning: Learning, last: Transition, value: number, target?: numb
   };
 }
 
-export function adjustValue({ round, learning }: Machine, target: number): Machine | null {
+export function updatedEstimate(old: number, target: number, rate = alpha) {
+  return old + rate * (target - old);
+}
+
+export function adjustValue(
+  { round, learning }: Machine,
+  target: number,
+  rate = alpha,
+): Machine | null {
   const { last } = learning;
   if (!last || !Number.isFinite(target)) {
     return null;
   }
-  const value = last.old + alpha * (target - last.old);
+  const value = updatedEstimate(last.old, target, rate);
   return Number.isFinite(value) ? { round, learning: save(learning, last, value, target) } : null;
 }
 
 function calculate(request: StepRequest, last: Transition): Learning | null {
   const { learning, round, type } = request;
+  if (type === 'take') {
+    return { ...learning, calculation: round.reward, message: 'Punkte des Zugs: ' + round.reward };
+  }
   if (type === 'best') {
     return {
       ...learning,
@@ -234,6 +247,9 @@ function apply(request: StepRequest): Machine | null {
   }
   if ('expression' in request) {
     return evaluateBlock(request);
+  }
+  if (type === 'rounds') {
+    return { round, learning: { ...learning, message: 'Vorschau einer Trainingsrunde' } };
   }
   if (type === 'times') {
     return { round, learning: { ...learning, message: `Wiederhole ${request.count}-mal` } };

@@ -10,16 +10,23 @@ export const sources = {
   old: 'Alter Q-Wert',
   future: 'Bester Folgewert',
   result: 'Rechenergebnis',
-  random: 'Zufallszahl von 0 bis 99',
 };
 export const arithmetic = { plus: '+', minus: '−', multiply: '×', divide: '÷', maximum: 'Maximum' };
-export const comparisons = { less: '<', greater: '>', equal: '=' };
+export const comparisons = {
+  less: '<',
+  greater: '>',
+  equal: '=',
+  unequal: '≠',
+  atMost: '≤',
+  atLeast: '≥',
+};
 export const logical = { and: 'und', or: 'oder' };
 export type Expression =
   | { kind: 'number'; value: number }
   | { kind: 'source'; key: keyof typeof sources }
   | { kind: 'variable'; name: string }
   | { kind: 'goal' }
+  | { kind: 'roll'; min: number; max: number }
   | { kind: 'chance'; percent: number }
   | {
       kind: 'binary';
@@ -41,6 +48,12 @@ export function validName(name: string) {
   return typeof name === 'string' && /^[\p{L}][\p{L}\d _-]{0,19}$/u.test(name);
 }
 
+export function validBounds(min: number, max: number) {
+  return (
+    Number.isInteger(min) && Number.isInteger(max) && min >= -10000 && max <= 10000 && min <= max
+  );
+}
+
 function read(key: keyof typeof sources, { round, learning }: Context) {
   const values = {
     reward: round.reward,
@@ -53,9 +66,6 @@ function read(key: keyof typeof sources, { round, learning }: Context) {
     future: learning.last?.best,
     result: learning.calculation,
   };
-  if (key === 'random') {
-    return Math.floor(Math.random() * 100);
-  }
   if (!Object.hasOwn(values, key)) {
     return undefined;
   }
@@ -85,10 +95,23 @@ function combine(op: string, a: unknown, b: unknown) {
       return b === 0 ? undefined : a / b;
     case 'maximum':
       return Math.max(a, b);
+    default:
+      return compareNumbers(op, a, b);
+  }
+}
+
+function compareNumbers(op: string, a: number, b: number) {
+  switch (op) {
     case 'less':
       return a < b;
     case 'greater':
       return a > b;
+    case 'unequal':
+      return a !== b;
+    case 'atMost':
+      return a <= b;
+    case 'atLeast':
+      return a >= b;
     case 'equal':
       return a === b;
     default:
@@ -103,6 +126,10 @@ export function evaluate(expression: Expression, context: Context): number | boo
       return undefined;
     }
     switch (node.kind) {
+      case 'roll':
+        return validBounds(node.min, node.max)
+          ? node.min + Math.floor(Math.random() * (node.max - node.min + 1))
+          : undefined;
       case 'source':
         return read(node.key, context);
       case 'number':

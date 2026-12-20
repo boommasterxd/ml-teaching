@@ -154,7 +154,7 @@ export function ExampleControls({
       <Results results={results} />
       {results.length === 2 && (
         <Button className="min-h-11 justify-self-start" onClick={compare}>
-          Nächste Mission
+          Nächste Übung
         </Button>
       )}
       <Button

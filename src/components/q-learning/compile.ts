@@ -5,15 +5,19 @@ import {
   comparisons,
   logical,
   sources,
+  validBounds,
   validName,
 } from '@/lib/q-learning-expression';
 import { isDirection, maxBlocks, operations, validCommand } from '@/lib/q-learning-command';
 import type { Block } from 'blockly/core';
 import type { Instruction } from './program';
 import { hasOwnKey } from '@/lib/has-own-key';
+import { operatorNames } from './catalog';
+import { variableName } from './variables';
 
 function readOperator(item: Block, type: 'logic' | 'compare' | 'math') {
-  const op = field(item, 'OP');
+  const value = field(item, 'OP');
+  const op = hasOwnKey(operatorNames, value) ? operatorNames[value] : value;
   if (
     (type === 'logic' && hasOwnKey(logical, op)) ||
     (type === 'compare' && hasOwnKey(comparisons, op)) ||
@@ -33,7 +37,7 @@ function field(block: Block, name: string): string {
 }
 
 function variable(block: Block) {
-  const name = field(block, 'NAME').trim();
+  const name = variableName(block);
   if (!validName(name)) {
     throw Error('Beginne den Namen mit einem Buchstaben und nutze höchstens 20 Zeichen.');
   }
@@ -48,6 +52,41 @@ export function decimalValue(text: string) {
   return Number(raw);
 }
 
+function boundValue(item: Block, input: string, name: string) {
+  const child = item.getInputTargetBlock(input);
+  if (!child?.isEnabled()) {
+    return '';
+  }
+  return field(child, child.isShadow() ? name : 'NUM').trim();
+}
+
+function readRange(item: Block): Expression {
+  const lower = boundValue(item, 'FROM', 'MIN');
+  const upper = boundValue(item, 'TO', 'MAX');
+  if (!lower || !upper) {
+    throw Error('Tippe auf die leeren Felder und gib die kleinste und die größte Zahl ein.');
+  }
+  const min = Number(lower);
+  const max = Number(upper);
+  if (![lower, upper].every((text) => /^[+-]?\d+$/.test(text)) || !validBounds(min, max)) {
+    throw Error(
+      min > max
+        ? 'Die erste Zahl darf nicht größer als die zweite sein.'
+        : 'Gib ganze Zahlen zwischen −10.000 und 10.000 ein.',
+    );
+  }
+  return { kind: 'roll', min, max };
+}
+
+function readBinary(item: Block, type: 'logic' | 'math' | 'combine' | 'compare'): Expression {
+  return {
+    kind: 'binary',
+    op: readOperator(item, type === 'combine' ? 'math' : type),
+    left: readValue(item, type === 'combine' ? 'LEFT' : 'A'),
+    right: readValue(item, type === 'combine' ? 'RIGHT' : 'B'),
+  };
+}
+
 export function readValue(block: Block, name: string): Expression {
   const item = block.getInputTargetBlock(name);
   if (!item) {
@@ -58,6 +97,9 @@ export function readValue(block: Block, name: string): Expression {
   }
   const type = item.type.slice(6);
   switch (type) {
+    case 'dice':
+    case 'roll':
+      return readRange(item);
     case 'decimal':
       return { kind: 'number', value: decimalValue(field(item, 'NUM')) };
     case 'points':
@@ -75,15 +117,9 @@ export function readValue(block: Block, name: string): Expression {
     case 'logic':
     case 'compare':
     case 'math':
-      return {
-        kind: 'binary',
-        op: readOperator(item, type === 'combine' ? 'math' : type),
-        left: readValue(item, 'LEFT'),
-        right: readValue(item, 'RIGHT'),
-      };
+      return readBinary(item, type);
     default: {
-      const source = type === 'dice' ? 'random' : type;
-      const key = type === 'sense' ? field(item, 'KEY') : source;
+      const key = type === 'sense' ? field(item, 'KEY') : type;
       if (!hasOwnKey(sources, key)) {
         throw Error('Prüfe den eingesetzten Wert.');
       }
@@ -107,7 +143,7 @@ function instruction(block: Block): Instruction {
       return {
         type,
         blockId,
-        count: Number(field(block, 'NUM')),
+        count: Number(field(block, 'TIMES')),
         body: sequence(block.getInputTargetBlock('DO')),
       };
     case 'if':
@@ -115,8 +151,8 @@ function instruction(block: Block): Instruction {
       return {
         type,
         blockId,
-        expression: readValue(block, 'TEST'),
-        body: sequence(block.getInputTargetBlock('DO')),
+        expression: readValue(block, type === 'if' ? 'IF0' : 'BOOL'),
+        body: sequence(block.getInputTargetBlock(type === 'if' ? 'DO0' : 'DO')),
         otherwise: sequence(block.getInputTargetBlock('ELSE')),
       };
     case 'set':
@@ -152,7 +188,7 @@ function sequence(block: Block | null) {
 }
 
 export function compile(start: Block) {
-  if (start.getDescendants(false).length > maxBlocks + 1) {
+  if (start.getDescendants(false).filter((block) => !block.isShadow()).length > maxBlocks + 1) {
     return { commands: null, issue: 'Zu viele Blöcke.' };
   }
   try {

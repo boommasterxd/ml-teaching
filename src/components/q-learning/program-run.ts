@@ -85,7 +85,7 @@ function createTrips() {
       progress = recordSuccess(progress, round);
     },
     swap({ round, learning }: Machine, phase: Phase) {
-      if (locked(phase) || (!progress.completed && !round.returning)) {
+      if (locked(phase)) {
         return undefined;
       }
       const saved = other;
@@ -100,7 +100,7 @@ function beginning(round: Round) {
   return round.layout ? customStart(round.layout) : wallStart(round.returning);
 }
 
-export function createRun(update: (state: State) => void) {
+export function createRun(update: (state: State) => void, guided = false) {
   let editor: RunEditor | null = null;
   let machine: Machine = { round: initialRound, learning: initialState.learning };
   const trips = createTrips();
@@ -137,11 +137,11 @@ export function createRun(update: (state: State) => void) {
     show(value.outcome === 'goal' ? 'goal' : 'ready');
   }
 
-  function switchMap() {
+  function switchMap(replay = true) {
     const trip = trips.swap(machine, phase);
     if (trip) {
       reset(trip.start, trip.table);
-      if (trip.start.returning) {
+      if (replay && trip.start.returning) {
         execute('start');
       }
     }
@@ -162,10 +162,11 @@ export function createRun(update: (state: State) => void) {
     if (phase === 'stepping') {
       return finish('stepped');
     }
-    if (program.delay) {
+    const delay = guided ? Math.min(program.delay, 180) : program.delay;
+    if (delay) {
       show(phase);
     }
-    worker?.schedule(() => ({ ...program.command, ...machine }), program.delay);
+    worker?.schedule(() => ({ ...program.command, ...machine }), delay);
   }
 
   function execute(mode: 'start' | 'resume' | 'step') {
@@ -179,10 +180,8 @@ export function createRun(update: (state: State) => void) {
     if (mode === 'start') {
       reset(beginning(machine.round));
     }
-    if (!active) {
-      fromStart = machine.round.steps === 0;
-    }
-    const program = active ?? new Program(commands);
+    fromStart = active ? fromStart : machine.round.steps === 0;
+    const program = active ?? new Program(commands, guided);
     active = program;
     show(mode === 'step' ? 'stepping' : 'running');
     try {
@@ -200,7 +199,7 @@ export function createRun(update: (state: State) => void) {
       editor = value;
     },
     reset,
-    edited: () => reset(machine.round),
+    edited: () => (guided ? reset(beginning(machine.round), {}) : reset(machine.round)),
     switchMap,
     restart: () => reset(beginning(machine.round)),
     clear: () => reset(beginning(machine.round), {}),

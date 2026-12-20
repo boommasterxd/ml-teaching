@@ -1,5 +1,13 @@
-import { type Machine, cellIndex, executeStep, percentages } from './q-learning-command';
+import {
+  type Command,
+  type Machine,
+  cellIndex,
+  executeStep,
+  maxMoves,
+  percentages,
+} from './q-learning-command';
 import { type Strategy, trainingDirection } from './q-learning-strategy';
+import { accepts, courseMove, courseRounds } from './q-learning-course';
 import { comparisonStart, initialRound } from './q-learning-grid';
 import type { Expression } from './q-learning-expression';
 import { customStart } from './q-learning-layout';
@@ -8,7 +16,14 @@ import { writeExample } from './q-learning-example';
 export const maxRounds = 200;
 export const movesPerRound = 50;
 const commandsPerMove = 3;
-const commandLimit = maxRounds * movesPerRound * commandsPerMove;
+function commandBudget(expression: Batch['expression']) {
+  if (expression && typeof expression === 'object' && 'program' in expression) {
+    // The worker handles the outer training loop and the end-of-move check.
+    const perMove = expression.program.length - 2;
+    return { perMove, limit: courseRounds * maxMoves * perMove };
+  }
+  return { perMove: commandsPerMove, limit: maxRounds * movesPerRound * commandsPerMove };
+}
 
 export type Training = Machine & {
   completed: number;
@@ -20,7 +35,7 @@ export type Training = Machine & {
 export const maxBatchMoves = 97;
 export type Batch = Training & {
   type: 'train';
-  expression: Expression | Strategy;
+  expression: Expression | Strategy | { program: Command[] };
   rounds: number;
   batchMoves: number;
 };
@@ -39,6 +54,9 @@ function learnMove(state: Training, request: TrainingRequest) {
   const { runId, expression } = request;
   if (!expression || typeof expression !== 'object') {
     return null;
+  }
+  if ('program' in expression) {
+    return courseMove(state, expression.program, runId);
   }
   if ('exploration' in expression) {
     const direction = trainingDirection(state, expression, state.commands / commandsPerMove);
@@ -106,9 +124,10 @@ function trainMove(state: Training, request: TrainingRequest): Training | null {
   if (state.visits) {
     recordVisit(state.visits, state.round, updated.round);
   }
-  const commands = state.commands + commandsPerMove;
+  const commands = state.commands + commandBudget(request.expression).perMove;
   const goal = updated.round.outcome === 'goal';
-  if (!goal && updated.round.steps < movesPerRound) {
+  const limit = 'program' in request.expression ? maxMoves : movesPerRound;
+  if (!goal && updated.round.steps < limit) {
     return { ...state, round: updated.round, learning: updated.learning, commands };
   }
   return {
@@ -144,7 +163,6 @@ function validRequest(request: TrainingRequest) {
     round.steps < movesPerRound &&
     round.outcome !== 'goal' &&
     commands >= 0 &&
-    commands % commandsPerMove === 0 &&
     Boolean(learning?.table)
   );
 }
@@ -160,8 +178,24 @@ export function trainBatch(request: TrainingRequest): TrainingResult | null {
   if (!validRequest(request)) {
     return null;
   }
+  const { expression } = request;
+  if (
+    expression &&
+    typeof expression === 'object' &&
+    'program' in expression &&
+    (!Array.isArray(expression.program) ||
+      !accepts(7, expression.program) ||
+      request.rounds !== courseRounds ||
+      request.round.steps >= maxMoves)
+  ) {
+    return null;
+  }
   const { runId, round, learning, completed, goals, commands, lastRound, rounds, batchMoves } =
     request;
+  const { perMove, limit } = commandBudget(expression);
+  if (commands % perMove !== 0) {
+    return null;
+  }
   let state: Training = {
     round,
     learning,
@@ -172,7 +206,7 @@ export function trainBatch(request: TrainingRequest): TrainingResult | null {
     visits: initialVisits(request),
   };
   for (let i = 0; i < batchMoves && state.completed < rounds; i++) {
-    if (state.commands + commandsPerMove > commandLimit) {
+    if (state.commands + perMove > limit) {
       return null;
     }
     const next = trainMove(state, request);

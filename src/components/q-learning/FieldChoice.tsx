@@ -63,7 +63,7 @@ export default function FieldChoice({
 }) {
   const { learning, index, shown, predict, choose } = inspection;
   const selected = index === field;
-  const best = !predict && tile !== 'G' && preference(learning.table[field]);
+  const best = shown && !predict && tile !== 'G' && preference(learning.table[field]);
   const select = useCallback(() => choose(field), [choose, field]);
   const navigate = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -116,7 +116,7 @@ export default function FieldChoice({
           {arrows[best]}
         </span>
       )}
-      {selected && shown && (
+      {selected && shown && tile !== 'G' && (
         <DirectionValues flash={inspection.flash} learning={learning} index={field} />
       )}
     </>

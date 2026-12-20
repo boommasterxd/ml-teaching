@@ -47,9 +47,12 @@ export class Program {
   private moves = 0;
   private looping: boolean;
   private readonly autoLearn: boolean;
+  private readonly branchingChoice: boolean;
 
-  constructor(commands: Instruction[]) {
-    this.autoLearn = !savesValues(commands);
+  constructor(commands: Instruction[], guided = false) {
+    // Finish testing the other numbers before saving the reward for the last move.
+    this.branchingChoice = guided && commands[0]?.type === 'set';
+    this.autoLearn = !guided && !savesValues(commands);
     this.stack = [frame(commands)];
     this.looping = commands.some(
       (item) => item.type === 'repeat' || item.type === 'until' || item.type === 'times',
@@ -108,7 +111,8 @@ export class Program {
     }
     const boundary =
       isMove(this.current) ||
-      ['repeat', 'choose', 'random', 'greedy', 'until', 'times', 'if'].includes(this.current.type);
+      (!this.branchingChoice && this.current.type === 'if') ||
+      ['repeat', 'choose', 'random', 'greedy', 'until', 'times'].includes(this.current.type);
     if (round.outcome === 'goal' && boundary) {
       return 'goal';
     }
