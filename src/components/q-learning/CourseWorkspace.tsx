@@ -46,13 +46,13 @@ const tasks = [
   'Verändere die Karte. Setze das Training vor die Richtungswahl und starte es. Schafft der Roboter danach die Testfahrt ohne Zufall?',
 ];
 const hints = [
-  'Erst „Wähle eine zufällige Richtung“, dann „Gehe in diese Richtung“. Mit „Einzelschritt“ siehst du jede Entscheidung.',
-  'Setze die Wiederholung ans Ende. Nach spätestens 40 Schritten endet der Versuch.',
-  'Speichere die Punkte nach dem Gehen und vor der Wiederholung. Eine Mauer bringt −2, ein freies Feld −1, der Schatz +10.',
+  'Der Roboter muss sich erst entscheiden und dann losgehen.',
+  'Überlege, an welcher Stelle der Ablauf neu starten soll. Nach spätestens 40 Schritten endet der Versuch.',
+  'Wann stehen die Punkte eines Zugs fest? Eine Mauer bringt −2, ein freies Feld −1, der Schatz +10.',
   'Folgewert bedeutet der beste Q-Wert am nächsten Feld. Am Schatz ist er 0, denn dort endet die Runde.',
-  'Ziehe den alten Q-Wert ab, nimm mit der Lernrate 50 % und addiere den alten Q-Wert wieder. Aus 2 wird bei einem Zielwert von 6 also 4.',
-  'Wähle die beste Richtung vor dem Gehen. Starte mehrere Versuche. Die Q-Werte bleiben erhalten.',
-  'Nimm den Block mit einstellbarem Zufall. 20 % bedeutet im Schnitt einmal bei fünf Entscheidungen.',
+  'Bestimme zuerst den Unterschied zum alten Q-Wert und nutze dann einen Teil davon. Aus 2 wird bei einem Zielwert von 6 also 4.',
+  'Welcher Block ersetzt die zufällige Auswahl? Starte mehrere Versuche. Die Q-Werte bleiben erhalten.',
+  'Ersetze die Richtungswahl durch eine Mischung aus Wissen und Zufall. 20 % bedeutet im Schnitt einmal bei fünf Entscheidungen.',
   'In jeder der 100 Runden hat der Roboter höchstens 40 Schritte. Die Q-Werte bleiben von Runde zu Runde erhalten.',
 ];
 
@@ -301,13 +301,8 @@ export default function CourseWorkspace() {
                 <p className="pb-1">{hints[mission]}</p>
                 {mission === 0 && (
                   <p className="mt-2 pb-1">
-                    Oder baue die Auswahl selbst. Wähle unter „Variablen“ den Block „Setze Variable
-                    auf“. Füge aus „Rechnen“ den Block „Zufallszahl zwischen … und …“ ein. Wähle
-                    vier ganze Zahlen, zum Beispiel 1 bis 4. Tippe im Programm auf den Namen, um ihn
-                    zu ändern. Füge für jede Zahl unter „Kontrolle“ einen Falls-Block ein.
-                    Vergleiche unter „Logik“ die Variable mit einer Zahl aus „Rechnen“. Zum Beispiel
-                    geht der Roboter bei 1 nach rechts und bei 2 nach oben. Welche Richtungen fehlen
-                    noch?
+                    Oder baue die Auswahl selbst: Speichere eine Zufallszahl mit vier möglichen
+                    Werten und ordne jeder Zahl mit Bedingungen eine andere Richtung zu.
                   </p>
                 )}
               </details>

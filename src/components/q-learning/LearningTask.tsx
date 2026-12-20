@@ -182,5 +182,5 @@ function guidance(count: number, written: boolean) {
   if (written) {
     return 'Wähle „Beispiel neu starten“. Baue dann eine Regel, die auch spätere Punkte berücksichtigt.';
   }
-  return 'Öffne den Tipp und setze das Gerüst ein. Wähle unter „Lernen“ den Block „Bester Q-Wert am neuen Feld“ für die Lücke. Teste wieder mit zwei Einzelschritten.';
+  return 'Baue eine Regel, die die erhaltenen Punkte mit einem Teil des nächsten Felds verbindet. Wenn du nicht weiterkommst, hilft dir der Tipp. Teste wieder mit zwei Einzelschritten.';
 }

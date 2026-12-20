@@ -11,8 +11,8 @@ function Hints({ returning }: { returning: boolean }) {
       ? 'Der Schatz liegt jetzt links. Welche Blöcke schicken dich nach rechts?'
       : 'Rechts steht eine Mauer. Welche Richtung ist frei?',
     returning
-      ? 'Gehe oben um die Mauer. Tausche rechts gegen links.'
-      : 'Gehe oben oder unten um die Mauer. Jeder Umweg kostet Punkte.',
+      ? 'Der Weg führt wieder um die Mauer herum, nur spiegelverkehrt.'
+      : 'Umgehe die Mauer auf dem kürzesten Weg. Jeder zusätzliche Schritt kostet Punkte.',
   ];
   const [shown, setShown] = useState(0);
   const advance = useCallback(
