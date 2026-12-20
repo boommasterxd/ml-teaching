@@ -1,6 +1,6 @@
 import {
-  type Command,
   type Machine,
+  type Step,
   executeStep,
   percentages,
   validCommand,
@@ -10,22 +10,40 @@ import { choiceIssue } from './q-learning-choice';
 
 const updates = ['best', 'discount', 'reward'] as const;
 const blend = ['subtract', 'rate', 'add'] as const;
-const loop = ['save', 'repeat'] as const;
-const body = ['act', ...updates, ...blend, ...loop] as const;
+const body = ['act', ...updates, ...blend, 'save'] as const;
 export const recipes = [
   ['random', 'act'],
-  ['random', 'act', 'repeat'],
-  ['random', 'act', 'take', ...loop],
-  ['random', 'act', ...updates, ...loop],
+  ['random', 'act'],
+  ['random', 'act', 'take', 'save'],
+  ['random', 'act', ...updates, 'save'],
   ['random', ...body],
   ['greedy', ...body],
   ['choose', ...body],
-  ['rounds', 'choose', ...body],
+  ['choose', ...body],
 ] as const;
-export type CourseBlock = (typeof recipes)[number][number];
+type CourseBlock = (typeof recipes)[number][number];
 export const courseRounds = 100;
 
-export function choiceLength(commands: readonly Command[]) {
+function isGoalLoop(step: Step | undefined) {
+  return step?.type === 'until' && step.expression.kind === 'goal';
+}
+
+export function courseBody(
+  mission: number,
+  commands: readonly Step[],
+): readonly Step[] | undefined {
+  if (mission === 0) {
+    return commands;
+  }
+  if (mission === 7) {
+    return commands.length === 2 && commands[0]?.type === 'rounds' && isGoalLoop(commands[1])
+      ? commands[1].body
+      : undefined;
+  }
+  return commands.length === 1 && isGoalLoop(commands[0]) ? commands[0].body : undefined;
+}
+
+export function choiceLength(commands: readonly Step[]) {
   let index = 1;
   while (commands[index]?.type === 'if') {
     index++;
@@ -33,20 +51,24 @@ export function choiceLength(commands: readonly Command[]) {
   return index;
 }
 
-export function accepts(mission: number, commands: readonly Command[]) {
-  if (mission < 5 && commands[0]?.type === 'set') {
-    const length = choiceLength(commands);
-    if (choiceIssue(commands.slice(0, length))) {
+export function accepts(mission: number, commands: readonly Step[]) {
+  const steps = courseBody(mission, commands);
+  if (!steps) {
+    return false;
+  }
+  if (mission < 5 && steps[0]?.type === 'set') {
+    const length = choiceLength(steps);
+    if (choiceIssue(steps.slice(0, length))) {
       return false;
     }
-    return matchesRecipe(mission, commands.slice(length), recipes[mission].slice(2));
+    return matchesRecipe(mission, steps.slice(length), recipes[mission].slice(2));
   }
-  return matchesRecipe(mission, commands, recipes[mission]);
+  return matchesRecipe(mission, steps, recipes[mission]);
 }
 
 function matchesRecipe(
   mission: number,
-  commands: readonly Command[],
+  commands: readonly Step[],
   pattern: readonly CourseBlock[],
 ) {
   return (
@@ -72,9 +94,13 @@ function matchesRecipe(
   );
 }
 
-export function courseMove(machine: Machine, commands: Command[], runId: number) {
+export function courseMove(machine: Machine, commands: Step[], runId: number) {
+  const steps = courseBody(7, commands);
+  if (!steps) {
+    return null;
+  }
   let state = machine;
-  for (const command of commands.slice(1, -1)) {
+  for (const command of steps) {
     const next = executeStep({ ...state, ...command, runId, autoLearn: false });
     if (!next) {
       return null;

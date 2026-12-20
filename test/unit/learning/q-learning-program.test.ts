@@ -4,6 +4,7 @@ import { type Expression, evaluate } from '@/lib/q-learning-expression';
 import { type Instruction, Program, programIssue } from '@/components/q-learning/program';
 import { type Machine, executeStep, maxCommands } from '@/lib/q-learning-command';
 import { expect, it } from 'vitest';
+import { accepts } from '@/lib/q-learning-course';
 import { choiceIssue } from '@/lib/q-learning-choice';
 import { compile } from '@/components/q-learning/compile';
 import { initialRound } from '@/lib/q-learning-grid';
@@ -178,4 +179,24 @@ it('skips an if-only block without else when its condition is false', () => {
   const result = run(compiled.commands!);
   expect(result.end).toBe('end');
   expect(result.round.steps).toBe(0);
+});
+
+it('compiles and runs robot_until with robot_goal and a mache body', () => {
+  const untilGoal = compileBlocks({
+    type: 'robot_until',
+    inputs: {
+      BOOL: { block: { type: 'robot_goal' } },
+      DO: {
+        block: {
+          type: 'robot_random',
+          next: { block: { type: 'robot_act' } },
+        },
+      },
+    },
+  });
+  expect(untilGoal.issue).toBeUndefined();
+  expect(accepts(1, untilGoal.commands!)).toBe(true);
+  const result = run(untilGoal.commands!);
+  expect(['goal', 'limit']).toContain(result.end);
+  expect(result.round.steps).toBeGreaterThan(0);
 });

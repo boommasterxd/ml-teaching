@@ -1,0 +1,68 @@
+'use client';
+
+import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { CheckCircle2 } from '@/components/icons/check-circle2';
+import Dialog from '@/components/Dialog';
+import ModalContent from '@/components/ModalContent';
+import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
+
+export default function MissionSuccessDialog({
+  open,
+  insight,
+  final,
+  onClose,
+  onNext,
+}: {
+  open: boolean;
+  insight: string;
+  final: boolean;
+  onClose: () => void;
+  onNext: () => void;
+}) {
+  const reduceMotion = useShouldReduceMotion();
+  return (
+    <Dialog
+      isOpen={open}
+      labelledBy="mission-success-title"
+      describedBy="mission-success-message"
+      onClose={onClose}
+    >
+      <ModalContent
+        maxWidth="lg"
+        className="text-center [--dialog-gap:1.25rem] [--dialog-padding:1rem] sm:[--dialog-padding:1.5rem]"
+      >
+        <CheckCircle2
+          className="mx-auto size-[min(4rem,16dvh)] shrink-0 text-success"
+          animate={open && !reduceMotion}
+          persistOnAnimateEnd
+          aria-hidden="true"
+        />
+        <div className="flex min-h-0 flex-col gap-2">
+          <DialogTitle id="mission-success-title" className="text-xl">
+            Mission geschafft!
+          </DialogTitle>
+          <DialogBody tabIndex={0} aria-labelledby="mission-success-title">
+            <DialogDescription id="mission-success-message">{insight}</DialogDescription>
+          </DialogBody>
+        </div>
+        <DialogFooter layout="auto-fit">
+          {final ? (
+            <Button className="min-h-11" onClick={onClose}>
+              Schließen
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline" className="min-h-11" onClick={onClose}>
+                Hier bleiben
+              </Button>
+              <Button className="min-h-11" onClick={onNext}>
+                Nächste Mission
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </ModalContent>
+    </Dialog>
+  );
+}

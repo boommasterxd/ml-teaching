@@ -30,7 +30,6 @@ export const operations = {
   rate: 'Lernrate: Nimm',
   add: 'Addiere den alten Q-Wert',
   save: 'Speichere den Q-Wert',
-  repeat: 'Wiederhole bis zum Ziel',
 };
 
 type Operation = keyof typeof operations;
@@ -43,6 +42,7 @@ export type Command = { blockId: string } & (
   | { type: 'set'; expression: Expression; name: string }
   | { type: 'times'; count: number }
 );
+export type Step = Command & { body?: Step[]; otherwise?: Step[] };
 
 type Values = Record<Direction, number>;
 type Transition = { from: number; direction: Direction; old: number; best: number };
@@ -270,16 +270,6 @@ function apply(request: StepRequest): Machine | null {
   }
   if (type === 'act') {
     return learning.chosen ? walk(request, learning.chosen) : null;
-  }
-  if (type === 'repeat') {
-    return {
-      round,
-      learning: {
-        table: learning.table,
-        variables: learning.variables,
-        message: 'Weiter beim ersten Block',
-      },
-    };
   }
   const next = learning.last && calculate(request, learning.last);
   return next ? { round, learning: next } : null;

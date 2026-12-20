@@ -13,16 +13,16 @@ import WorkspaceStage, {
 import { createTraining, initialTraining } from './training-run';
 import { testPath, useDrive } from './strategy-run';
 import { Button } from '@/components/ui/button';
-import type { Command } from '@/lib/q-learning-command';
 import MapBuilder from './MapBuilder';
 import { Progress } from '@/components/ui/progress';
 import { QTableCard } from './LearningTable';
+import type { Step } from '@/lib/q-learning-command';
 import WorkspaceHeading from './WorkspaceHeading';
 import { customStart } from '@/lib/q-learning-layout';
 import { grid } from '@/lib/q-learning-grid';
 
 type TrainingProps = {
-  commands?: Command[];
+  commands?: Step[];
   blockCount?: number;
   complete: () => void;
   busy: (locked: boolean) => void;
@@ -117,7 +117,7 @@ function TrainingActions({
 }
 
 function useCourseTraining(
-  commands: Command[] | undefined,
+  commands: Step[] | undefined,
   complete: () => void,
   busy: (locked: boolean) => void,
   onStart: () => void,

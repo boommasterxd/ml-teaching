@@ -1,110 +1,50 @@
-import { type State, locked } from './program-run';
-import { useCallback, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { AnimatedFeedback } from '@/components/ui/animated-feedback';
+import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
+import QLearningGrid, { useSelectedField } from '@/components/QLearningGrid';
+import { type State, createRun, initialState, locked } from './program-run';
+import WorkspaceStage, {
+  BoardMiniPreview,
+  ProgramMiniPreview,
+  WorkspaceBar,
+  WorkspaceBoard,
+  WorkspaceGrid,
+  WorkspaceProgram,
+  useWorkspaceView,
+} from './WorkspaceStage';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { FieldSet } from '@/components/ui/field';
 import { Text } from '@/components/ui/typography';
 
-function Hints({ returning }: { returning: boolean }) {
-  const hints = [
-    returning
-      ? 'Der Schatz liegt jetzt links. Welche Blöcke schicken dich nach rechts?'
-      : 'Rechts steht eine Mauer. Welche Richtung ist frei?',
-    returning
-      ? 'Gehe oben um die Mauer. Tausche rechts gegen links.'
-      : 'Gehe oben oder unten um die Mauer. Jeder Umweg kostet Punkte.',
-  ];
-  const [shown, setShown] = useState(0);
-  const advance = useCallback(
-    () => setShown((current) => (current + 1) % (hints.length + 1)),
-    [hints.length],
-  );
-  return (
-    <>
-      <Button
-        className="min-h-11 w-fit self-center"
-        variant="outline"
-        aria-controls="wall-hint"
-        aria-expanded={shown > 0}
-        onClick={advance}
-      >
-        {['Tipp', 'Tipp 2', 'Schließen'][shown]}
-      </Button>
-      <div id="wall-hint" aria-live="polite" aria-atomic="true" className="col-span-full">
-        <AnimatePresence initial={false}>
-          {hints.slice(0, shown).map((hint, index) => (
-            <AnimatedFeedback key={hint} contentClassName="pt-3">
-              <Text className="font-medium">
-                Tipp {index + 1} · {hint}
-              </Text>
-            </AnimatedFeedback>
-          ))}
-        </AnimatePresence>
-      </div>
-    </>
-  );
-}
-
-function instruction({ round, progress, phase, otherCompleted }: State) {
-  if (progress.completed && round.returning && phase === 'goal') {
-    if (!otherCompleted) {
-      return 'Rückweg geschafft! In Übung 3 lernt der Roboter aus Punkten.';
-    }
-    return 'Beide Wege geschafft! Du hast jeden Schritt vorgegeben. In Übung 3 lernt der Roboter, selbst zu entscheiden.';
-  }
-  if (progress.completed && phase === 'goal') {
-    return 'Schatz gefunden! Was passiert, wenn Start und Schatz die Plätze tauschen? Wähle „Nächste Übung“ und beobachte deinen Roboter.';
-  }
-  if (round.outcome === 'goal') {
-    return 'Du hast den Roboter selbst zum Schatz gesteuert. Baue den Weg jetzt mit Bewegungsblöcken nach und drücke „Start“.';
-  }
-  if (round.returning) {
-    if (phase === 'end') {
-      return 'Dein Programm hat den Schatz verfehlt. Ändere die Richtungen in deinen Blöcken, damit der Roboter den Schatz links erreicht. Drücke erneut „Start“.';
-    }
-    return 'Start und Schatz haben die Plätze getauscht. Prüfe, welche Blöcke du ändern musst, damit der Roboter den Schatz links erreicht.';
+function statusMessage({ round, progress, phase }: State) {
+  if (!progress.completed && round.outcome === 'goal') {
+    return 'Du hast den Roboter selbst zum Schatz gesteuert. Baue den Weg jetzt im Programm nach und drücke „Start“.';
   }
   if (phase === 'end') {
-    return 'Der Roboter ist stehen geblieben. Welche Schritte fehlen noch bis zum Schatz? Ergänze oder ändere die Bewegungsblöcke und drücke erneut „Start“.';
+    return 'Der Roboter ist stehen geblieben. Welche Schritte fehlen noch bis zum Schatz?';
   }
-  return 'Programmiere den Roboter so, dass er allein um die Mauer zum Schatz fährt. Verbinde dazu Bewegungsblöcke unter „Wenn du startest“ und drücke „Start“.';
+  return undefined;
 }
 
-export default function WallTask({
-  state,
-  switchMap,
-  next,
-}: {
-  state: State;
-  switchMap: () => void;
-  next: () => void;
-}) {
-  const { progress, round, phase } = state;
-  const returning = !!round.returning;
-  const advance = useCallback(() => {
-    document.getElementById('mission')?.focus();
-    switchMap();
-  }, [switchMap]);
+function WallTask({ state, next }: { state: State; next: () => void }) {
+  const { progress, phase } = state;
+  const message = statusMessage(state);
+  if (!message && !progress.completed) {
+    return null;
+  }
   return (
-    <section
-      aria-label={returning ? 'Übung 2' : 'Übung 1'}
-      className="grid min-w-0 gap-2 wrap-anywhere"
-    >
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 sm:gap-x-6">
+    <section aria-label="Status Mission 1" className="grid min-w-0 gap-2 wrap-anywhere">
+      {message && (
         <Text className="text-pretty text-sm" aria-live="polite">
-          {instruction(state)}
+          {message}
         </Text>
-        <Hints key={String(returning)} returning={returning} />
-      </div>
+      )}
       {progress.completed && (
-        <Button
-          className="min-h-11 justify-self-start"
-          disabled={locked(phase)}
-          focusableWhenDisabled
-          onClick={returning ? next : advance}
-        >
-          Nächste Übung
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+          <output className="font-medium">Mission geschafft!</output>
+          <Button disabled={locked(phase)} focusableWhenDisabled onClick={next}>
+            Nächste Mission
+          </Button>
+        </div>
       )}
       {progress.completed && (
         <div className="grid gap-2" aria-live="polite" aria-atomic="true">
@@ -126,5 +66,80 @@ export default function WallTask({
         </div>
       )}
     </section>
+  );
+}
+
+export default function WallLesson({
+  complete,
+  next,
+  done,
+}: {
+  complete: () => void;
+  next: () => void;
+  done: boolean;
+}) {
+  const [state, update] = useState(initialState);
+  const [run] = useState(() => createRun(update));
+  const program = useEditor(true, run, false);
+  const view = useWorkspaceView({ qTableAvailable: false });
+  const { index, choose } = useSelectedField(state);
+  const finished = state.progress.completed;
+  useEffect(() => {
+    if (finished && !done) {
+      complete();
+    }
+  }, [finished, done, complete]);
+  const showBoard = view.mode === 'board' || view.mode === 'split';
+
+  return (
+    <>
+      <div id="mission" tabIndex={-1} className="control-focus scroll-mt-24">
+        <WallTask state={state} next={next} />
+      </div>
+      <WorkspaceStage>
+        <WorkspaceBar view={view} qTableAvailable={false}>
+          <RunButtons
+            {...program}
+            {...state}
+            run={run}
+            onStart={view.onStart}
+            onStep={view.onStep}
+          />
+        </WorkspaceBar>
+        <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
+        <WorkspaceGrid mode={view.mode} showTable={false}>
+          <WorkspaceProgram hidden={view.mode === 'board'}>
+            <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
+              <ProgramCanvas
+                program={program}
+                phase={state.phase}
+                hidden={false}
+                retryLoad={program.retry}
+              />
+            </FieldSet>
+            {view.mode === 'program' && (
+              <BoardMiniPreview round={state.round} onExpand={view.openBoard} />
+            )}
+          </WorkspaceProgram>
+          <WorkspaceBoard show={showBoard}>
+            <QLearningGrid
+              machine={state}
+              onChange={run.reset}
+              clear={run.clear}
+              locked={locked(state.phase)}
+              automatic={state.phase === 'running'}
+              hideLink
+              hideTable
+              showQValuesToggle={false}
+              selectedField={index}
+              onSelectField={choose}
+            />
+          </WorkspaceBoard>
+        </WorkspaceGrid>
+        {view.mode === 'board' && (
+          <ProgramMiniPreview onExpand={view.openProgram} blockCount={program.snapshot?.count} />
+        )}
+      </WorkspaceStage>
+    </>
   );
 }

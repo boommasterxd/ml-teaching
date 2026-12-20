@@ -299,9 +299,7 @@ export function ProgramCanvas({
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
       <p className="mb-2 text-sm text-muted-foreground">
-        {!program.mission
-          ? 'Tippe auf einen Block oder ziehe ihn ins Programm.'
-          : 'Tippe auf einen Baustein. Im Programm kannst du die Blöcke verschieben.'}
+        Tippe auf einen Block oder ziehe ihn ins Programm.
       </p>
       <BlockControls {...program} phase={phase}>
         <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden lg:min-h-[34rem]">

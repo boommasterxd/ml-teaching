@@ -26,20 +26,3 @@ export function saveSteps(start: Blockly.Block) {
   }
   return steps;
 }
-
-// Insert at the current lesson's gap, preserving the child's order within it.
-const anchors = ['', '', 'repeat', 'save', 'save', 'act', 'act', 'choose'];
-export function insertCourse(root: Blockly.Block, type: string, mission: number) {
-  if (!root.workspace.remainingCapacity()) {
-    return undefined;
-  }
-  let previous = root;
-  while (previous.getNextBlock() && previous.getNextBlock()?.type !== 'robot_' + anchors[mission]) {
-    previous = previous.getNextBlock()!;
-  }
-  const block = Blockly.serialization.blocks.append({ type: 'robot_' + type }, root.workspace, {
-    recordUndo: true,
-  });
-  previous.nextConnection!.connect(block.previousConnection!);
-  return block.id;
-}

@@ -280,7 +280,7 @@ type GridProps = {
   children?: ReactNode;
 };
 
-export function DirectionButtons({
+function DirectionButtons({
   disabled,
   onClick,
   labeled = false,

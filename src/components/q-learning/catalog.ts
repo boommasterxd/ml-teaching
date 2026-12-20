@@ -77,7 +77,7 @@ export const palette: Piece[] = [
   ...group('control', {
     times: 'Wiederhole … mal',
     until: 'Wiederhole bis …',
-    repeat: operations.repeat,
+    rounds: operations.rounds,
   }),
   { type: 'chance', label: 'Zufall mit 20 %', category: 'logic', output: 'Boolean' },
   ...options('logic', 'compare', 'OP', comparisons, 'Boolean'),
@@ -96,6 +96,7 @@ export const palette: Piece[] = [
   { type: 'old', label: sources.old, category: 'learning', output: 'Number' },
   { type: 'future', label: sources.future, category: 'learning', output: 'Number' },
   ...group('learning', {
+    take: operations.take,
     best: operations.best,
     discount: 'Zukunft: Behalte 90 %',
     rate: 'Lernrate: Nimm 50 %',
@@ -109,15 +110,6 @@ export function isCategory(key: unknown): key is Category {
   return hasOwnKey(categories, key);
 }
 
-export const choiceCategories: Category[] = ['movement', 'variables', 'control', 'logic', 'math'];
-const choicePieces = palette.filter((piece) =>
-  ['random', 'act', 'set', 'variable', 'roll', 'if', 'compare'].includes(piece.type),
-);
-export const choicePalette: Piece[] = [
-  ...choicePieces,
-  ...options('math', 'number', 'NUM', { '1': '1', '2': '2', '3': '3', '4': '4' }, 'Number'),
-  ...palette.filter((piece) => piece.category === 'movement' && !choicePieces.includes(piece)),
-];
 export const movementPalette = palette.filter((piece) => piece.type === 'move');
 export const categoryKeys = Object.keys(categories).filter(isCategory);
 
@@ -134,6 +126,3 @@ export const examplePalette: Piece[] = [
   { type: 'next', label: 'Bester Q-Wert am neuen Feld', category: 'learning', output: 'Number' },
   { type: 'adjust', label: 'Q-Wert anpassen', category: 'learning' },
 ];
-export const exampleCategories = categoryKeys.filter((key) =>
-  examplePalette.some((piece) => piece.category === key),
-);

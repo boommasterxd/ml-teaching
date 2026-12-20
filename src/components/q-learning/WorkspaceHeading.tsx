@@ -2,7 +2,6 @@ import { Blocks, Map as MapIcon } from 'lucide-react';
 import type { ChangeEventHandler, ReactNode, Ref } from 'react';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { CardTitle } from '@/components/ui/card';
-import type { Progress } from './TaskProgress';
 import { cn } from '@/lib/utils';
 
 export default function WorkspaceHeading({
@@ -35,70 +34,11 @@ export default function WorkspaceHeading({
   );
 }
 
-const exercises = [
-  ['wall', 'Der erste Schatz'],
-  ['return', 'Der Rückweg'],
-  ['loop', 'Aus Punkten lernen'],
-  ['predict', 'Die nächste Richtung'],
-  ['rule', 'Die Lernregel bauen'],
-  ['compare', 'Das Rennen'],
-  ['experiment', 'Ein neuer Weg'],
-  ['free', 'Deine eigene Karte'],
-] as const;
-
-export function MissionPicker({
-  picker,
-  selected,
-  toggle,
-  completed,
-  children,
-  strategy,
-  prepare,
-}: {
-  picker: Ref<HTMLSelectElement>;
-  selected: string;
-  toggle: ChangeEventHandler<HTMLSelectElement>;
-  completed: readonly boolean[];
-  children: ReactNode;
-  strategy: Progress;
-  prepare?: () => void;
-}) {
-  return (
-    <>
-      <CoursePicker
-        missions={exercises}
-        label="Übung"
-        picker={picker}
-        selected={selected}
-        toggle={toggle}
-        completed={completed}
-        prepare={prepare}
-      />
-      {selected === 'compare' && (
-        <div className="grid gap-2">
-          {children}
-          <p className="text-sm text-pretty">{instructions[strategy.step - 1]}</p>
-        </div>
-      )}
-      {descriptions[selected] && <p className="text-sm text-pretty">{descriptions[selected]}</p>}
-    </>
-  );
-}
-
-const instructions = [
+export const comparisonInstructions = [
   'Trainiere Roboter A und starte dann die Testfahrt. Welchen Schatz findet er, wenn er bei jedem Schritt die Richtung mit dem höchsten Q-Wert wählt?',
   'Stelle mit dem Regler ein, wie oft Roboter B eine zufällige Richtung wählt. Trainiere ihn und teste, ob er den größeren Schatz findet.',
   'Starte das Rennen. Beide Roboter wählen jetzt bei jedem Schritt die Richtung mit dem höchsten Q-Wert. Wer sammelt mehr Punkte?',
 ];
-
-const descriptions: Record<string, string> = {
-  loop: 'Bis jetzt hast du jeden Schritt vorgegeben. Jetzt merkt sich der Roboter für jedes Feld, wie sehr sich jede Richtung lohnt.',
-  predict:
-    'Der Roboter hat den Schatz schon einmal gefunden. Kannst du an seinen Q-Werten erkennen, wohin er als Nächstes fährt?',
-  rule: 'Teste zuerst die Punkte allein. Ergänze dann mit Blöcken, was der Roboter am nächsten Feld erreichen kann.',
-  experiment: 'Der Roboter kennt den Weg zum Schatz. Was passiert, wenn du ihm den Weg versperrst?',
-  free: 'Baue deine eigene Karte. Erreiche den Schatz mit deinem Programm oder lass den Roboter selbst lernen.',
-};
 
 export function CoursePicker({
   missions,
