@@ -1,4 +1,5 @@
 import AnimatedLink from '@/components/AnimatedLink';
+import { Collapsible } from '@/components/ui/collapsible';
 import CourseWorkspace from '@/components/q-learning/CourseWorkspace';
 import { Heading } from '@/components/ui/typography';
 import { Lightbulb } from 'lucide-react';
@@ -6,6 +7,12 @@ import RoundReplay from '@/components/q-learning/RoundReplay';
 import { learningPaths } from '@/lib/learning-paths';
 
 export const simulationTitle = 'Q-Learning-Simulation';
+const ideasLabel = (
+  <span>
+    <Lightbulb className="mx-1 inline size-5 text-primary" aria-hidden="true" /> Ideen zum
+    Ausprobieren
+  </span>
+);
 const back = ['nav-back'];
 
 export default function QLearningSimulationPage() {
@@ -26,17 +33,13 @@ export default function QLearningSimulationPage() {
         </AnimatedLink>
       </header>
       <CourseWorkspace />
-      <details className="border-t text-sm">
-        <summary className="control-focus cursor-pointer py-3 font-medium">
-          Experiment · Wie lernt der Roboter über mehrere Runden?
-        </summary>
+      <Collapsible
+        className="border-t text-sm"
+        label="Experiment · Wie lernt der Roboter über mehrere Runden?"
+      >
         <RoundReplay />
-      </details>
-      <details className="border-t text-sm">
-        <summary className="control-focus cursor-pointer py-3 font-medium">
-          <Lightbulb className="mx-1 inline size-5 text-primary" aria-hidden="true" /> Ideen zum
-          Ausprobieren
-        </summary>
+      </Collapsible>
+      <Collapsible className="border-t text-sm" label={ideasLabel}>
         <ul className="grid list-disc gap-2 ps-5 pb-4">
           <li>Findest du zwei Wege zum Ziel? Vergleiche die Punkte.</li>
           <li>Welche Schritte kannst du mit einer Schleife wiederholen?</li>
@@ -45,7 +48,7 @@ export default function QLearningSimulationPage() {
             Baue deine eigene Rechnung. Wie ändert sich der Q-Wert bei einer anderen Lernrate?
           </li>
         </ul>
-      </details>
+      </Collapsible>
     </div>
   );
 }

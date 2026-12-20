@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
+import { Collapsible } from '@/components/ui/collapsible';
 import type { Direction } from '@/lib/q-learning-grid';
 import { TableProperties } from 'lucide-react';
 import { grid } from '@/lib/q-learning-grid';
@@ -118,10 +119,7 @@ function Calculation({ learning, round }: Machine) {
         {position(last.from)} · {label(last.direction)} · Q-Wert {old} → {value}
       </p>
       {update.target !== undefined && (
-        <details>
-          <summary className="control-focus cursor-pointer py-3 font-medium">
-            Wie hat der Roboter gerechnet?
-          </summary>
+        <Collapsible label="Wie hat der Roboter gerechnet?">
           <ol className="grid list-decimal gap-2 ps-5">
             <li>
               Für diesen Schritt gab es {number(round.reward)}{' '}
@@ -152,7 +150,7 @@ function Calculation({ learning, round }: Machine) {
               <strong>{number(update.value)}</strong>
             </li>
           </ol>
-        </details>
+        </Collapsible>
       )}
     </div>
   );
@@ -270,11 +268,6 @@ export default function LearningTable({
     (event: ChangeEvent<HTMLSelectElement>) => select(Number(event.currentTarget.value)),
     [select],
   );
-  const [expanded, expand] = useState(false);
-  const toggle = useCallback(
-    (event: React.ToggleEvent<HTMLDetailsElement>) => expand(event.currentTarget.open),
-    [],
-  );
   return (
     <section
       id="q-werte"
@@ -308,12 +301,13 @@ export default function LearningTable({
         <CardDescription>
           Der Q-Wert schätzt, wie sehr sich eine Richtung auf diesem Feld lohnt.
         </CardDescription>
-        <details className="border-t [&_[data-slot=table-container]]:max-h-64" onToggle={toggle}>
-          <summary className="control-focus cursor-pointer py-3 font-medium">
-            Ganze Q-Tabelle anzeigen
-          </summary>
-          {expanded && <Values fields={fields} flash={flash} learning={learning} />}
-        </details>
+        <Collapsible
+          className="border-t [&_[data-slot=table-container]]:max-h-64"
+          lazy
+          label="Ganze Q-Tabelle anzeigen"
+        >
+          <Values fields={fields} flash={flash} learning={learning} />
+        </Collapsible>
         {clear && (
           <Button
             variant="outline"

@@ -31,6 +31,7 @@ import {
   wallStart,
 } from '@/lib/q-learning-grid';
 import { Button } from './ui/button';
+import { Collapsible } from '@/components/ui/collapsible';
 import { FieldSet } from './ui/field';
 import { Label } from './ui/label';
 import LearningTable from './q-learning/LearningTable';
@@ -329,10 +330,7 @@ function ManualControls({
     [onChange, round.returning],
   );
   return (
-    <details className="border-t text-sm">
-      <summary className="control-focus cursor-pointer py-3 font-medium">
-        Roboter selbst steuern
-      </summary>
+    <Collapsible className="border-t text-sm" label="Roboter selbst steuern">
       <FieldSet
         aria-label="Roboter bewegen"
         className="min-w-0 flex-row flex-wrap justify-center gap-2 [&_button]:max-w-full"
@@ -346,7 +344,7 @@ function ManualControls({
           Neuer Versuch
         </Button>
       </FieldSet>
-    </details>
+    </Collapsible>
   );
 }
 

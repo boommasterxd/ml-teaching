@@ -1,12 +1,9 @@
 'use client';
 
 import { type ComponentProps, type RefObject, useCallback, useMemo, useRef } from 'react';
-import {
-  NavigationMenuTriggerLabel,
-  navigationMenuListStyle,
-  navigationMenuTriggerStyle,
-} from './navigation-menu-trigger';
+import { navigationMenuListStyle, navigationMenuTriggerStyle } from './navigation-menu-trigger';
 import { NavigationMenu as BaseNavigationMenu } from '@base-ui/react/navigation-menu';
+import { DisclosureTriggerLabel } from './disclosure-trigger';
 import { MenuHighlight } from './menu-highlight';
 import { NavigationMenu as Primitive } from '@animate-ui/react/primitives/base-ui/navigation-menu';
 import { ScrollFadeViewport } from './scroll-fade-viewport';
@@ -134,7 +131,7 @@ export function NavigationMenuTrigger({ children, onKeyDown, ...props }: Primiti
       render={useCallback(
         (triggerProps, { open }) => (
           <button {...triggerProps}>
-            <NavigationMenuTriggerLabel open={open}>{children}</NavigationMenuTriggerLabel>
+            <DisclosureTriggerLabel open={open}>{children}</DisclosureTriggerLabel>
           </button>
         ),
         [children],

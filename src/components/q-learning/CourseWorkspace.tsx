@@ -20,6 +20,7 @@ import WorkspaceStage, {
 import { accepts, choiceLength, courseBody, recipes } from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
 import { Button } from '@/components/ui/button';
+import { Collapsible } from '@/components/ui/collapsible';
 import ComparisonTask from './ComparisonTask';
 import CourseTraining from './CourseTraining';
 import { FieldSet } from '@/components/ui/field';
@@ -296,15 +297,12 @@ function MissionPrompt({
     return (
       <div className="text-sm">
         <p>Programmiere den Roboter so, dass er allein um die Mauer zum Schatz fährt.</p>
-        <details>
-          <summary className="control-focus w-fit cursor-pointer py-1.5 font-medium text-primary">
-            Tipp
-          </summary>
+        <Collapsible variant="hint" label="Tipp">
           <p className="pb-1">
             Rechts steht eine Mauer. Welche Richtung ist frei? Verbinde die passenden Schritte unter
             „Wenn du startest“.
           </p>
-        </details>
+        </Collapsible>
       </div>
     );
   }
@@ -312,10 +310,7 @@ function MissionPrompt({
     return (
       <div className="text-sm">
         <p>{tasks[course]}</p>
-        <details key={course}>
-          <summary className="control-focus w-fit cursor-pointer py-1.5 font-medium text-primary">
-            Tipp
-          </summary>
+        <Collapsible key={course} variant="hint" label="Tipp">
           <p className="pb-1">{hints[course]}</p>
           {course === 0 && (
             <p className="mt-2 pb-1">
@@ -323,7 +318,7 @@ function MissionPrompt({
               ordne jeder Zahl mit Bedingungen eine andere Richtung zu.
             </p>
           )}
-        </details>
+        </Collapsible>
       </div>
     );
   }

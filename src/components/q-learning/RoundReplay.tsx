@@ -11,6 +11,7 @@ import {
   valuesAt,
 } from '@/lib/q-learning-command';
 import { useMemo, useState } from 'react';
+import { Collapsible } from '@/components/ui/collapsible';
 import { Slider } from '@/components/ui/slider';
 import { initialRound } from '@/lib/q-learning-grid';
 import { number } from '@/lib/q-learning-example';
@@ -144,10 +145,7 @@ export default function RoundReplay() {
             <span>{explain(round, rate, future)}</span>
           </output>
           {hydrated && (
-            <details className="border-t">
-              <summary className="control-focus cursor-pointer py-3 font-semibold">
-                Experiment · Wie lernt der Roboter?
-              </summary>
+            <Collapsible className="border-t" label="Experiment · Wie lernt der Roboter?">
               <Setting
                 label="Wie stark zählt die neue Erfahrung? (Lernrate)"
                 value={rate}
@@ -158,7 +156,7 @@ export default function RoundReplay() {
                 Alle Runden werden mit deinen Einstellungen neu berechnet. Probiere 0 % und 100 %
                 aus.
               </p>
-            </details>
+            </Collapsible>
           )}
         </CardContent>
       </Card>
