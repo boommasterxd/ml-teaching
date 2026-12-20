@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heading, Text } from '@/components/ui/typography';
 import AnimatedLink from '@/components/AnimatedLink';
 import { ArrowRight } from '@/components/icons/arrow-right';
+import { Collapsible } from '@/components/ui/collapsible';
 import LearningHubLink from '@/components/LearningHubLink';
 import { RobotHeroScene } from '@/components/hero/HeroScene';
 import ScrollReveal from '@/components/hero/ScrollReveal';
@@ -121,10 +122,11 @@ const terms = [
 
 function RobotTerms() {
   return (
-    <details className="landing-container border-y">
-      <summary className="control-focus cursor-pointer py-5 text-lg font-semibold">
-        Wörterbuch zum Spiel
-      </summary>
+    <Collapsible
+      className="landing-container border-y"
+      variant="heading"
+      label="Wörterbuch zum Spiel"
+    >
       <dl className="grid gap-4 pb-6 sm:grid-cols-2">
         {terms.map(([term, definition]) => (
           <div key={term}>
@@ -133,7 +135,7 @@ function RobotTerms() {
           </div>
         ))}
       </dl>
-    </details>
+    </Collapsible>
   );
 }
 
@@ -262,12 +264,13 @@ export default function QLearningPage() {
       <QLearningMethod />
       <RobotTerms />
       <QLearningPractice />
-      <details className="landing-container">
-        <summary className="control-focus cursor-pointer py-5 text-lg font-semibold">
-          Extra · Wie lernen Sprachmodelle?
-        </summary>
+      <Collapsible
+        className="landing-container"
+        variant="heading"
+        label="Extra · Wie lernen Sprachmodelle?"
+      >
         <LanguageModelExample />
-      </details>
+      </Collapsible>
       <div className="landing-container">
         <LearningHubLink className="my-4 h-auto min-h-11 px-0" />
       </div>
