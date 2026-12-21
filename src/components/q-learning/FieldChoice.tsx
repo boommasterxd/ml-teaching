@@ -41,6 +41,7 @@ function neighbor(index: number, key: string, layout: readonly string[]) {
 }
 
 export type Inspection = {
+  tableVisible: boolean;
   layout: readonly string[];
   learning: Learning;
   index: number;
@@ -97,7 +98,7 @@ export default function FieldChoice({
         value={field}
         aria-label={label}
         aria-pressed={selected}
-        aria-controls="q-werte"
+        aria-controls={inspection.tableVisible ? 'q-werte' : undefined}
         tabIndex={selected ? 0 : -1}
         onClick={select}
         onKeyDown={navigate}

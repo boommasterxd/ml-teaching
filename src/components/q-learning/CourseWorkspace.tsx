@@ -18,7 +18,7 @@ import WorkspaceStage, {
 } from './WorkspaceStage';
 import { accepts, choiceLength, courseBody, recipes } from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Collapsible } from '@/components/ui/collapsible';
 import ComparisonTask from './ComparisonTask';
@@ -212,6 +212,10 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
   const view = useWorkspaceView({ qTableAvailable });
   const { index, choose } = useSelectedField(state);
   const flash = useValueFlash(state.learning, phase === 'running');
+  const banner = useMemo(
+    () => <MissionBanner feedback={feedback} final={final} valid={valid} done={done} next={next} />,
+    [feedback, final, valid, done, next],
+  );
 
   if (final) {
     return (
@@ -220,8 +224,8 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
         blockCount={program.snapshot?.count}
         complete={complete}
         busy={setBusy}
+        banner={banner}
       >
-        <MissionBanner feedback={feedback} final valid={valid} done={done} next={next} />
         <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
           <ProgramCanvas program={program} phase={phase} hidden={false} retryLoad={program.retry} />
         </FieldSet>
@@ -238,7 +242,7 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
         <RunButtons {...program} {...state} run={run} onStart={view.onStart} onStep={view.onStep} />
       </WorkspaceBar>
       <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
-      <MissionBanner feedback={feedback} final={false} valid={valid} done={done} next={next} />
+      {banner}
       <WorkspaceGrid view={view} blockCount={program.snapshot?.count} showTable={showTable}>
         <WorkspaceProgram hidden={view.mode === 'board'}>
           <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
@@ -259,8 +263,8 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
             locked={locked(phase)}
             automatic={phase === 'running'}
             clear={run.clear}
-            hideLink
-            hideTable
+            onExpand={view.expandBoard}
+            tableMode={showTable ? 'external' : 'hidden'}
             showQValuesToggle={qTableAvailable}
             selectedField={index}
             onSelectField={choose}

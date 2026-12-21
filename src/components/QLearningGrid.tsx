@@ -11,13 +11,7 @@ import {
   Gem,
 } from 'lucide-react';
 import FieldChoice, { type Inspection } from './q-learning/FieldChoice';
-import {
-  type Learning,
-  type Machine,
-  cellIndex,
-  directions,
-  isDirection,
-} from '@/lib/q-learning-command';
+import { type Learning, type Machine, cellIndex, isDirection } from '@/lib/q-learning-command';
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   comparisonGrid,
@@ -35,8 +29,8 @@ import { Collapsible } from '@/components/ui/collapsible';
 import { FieldSet } from './ui/field';
 import { Label } from './ui/label';
 import LearningTable from './q-learning/LearningTable';
+import { RoundResult } from './q-learning/RoundResult';
 import { Switch } from './ui/switch';
-import { Text } from './ui/typography';
 import WorkspaceHeading from './q-learning/WorkspaceHeading';
 import { cn } from '@/lib/utils';
 
@@ -46,14 +40,6 @@ const controls = [
   ['down', 'Unten', ArrowDown],
   ['left', 'Links', ArrowLeft],
 ] as const;
-
-const feedback = {
-  start: 'Start',
-  free: 'Freies Feld',
-  wall: 'Mauer',
-  edge: 'Rand',
-  goal: 'Ziel erreicht!',
-};
 
 const landmarks = { S: 'Start', '#': 'Mauer', G: 'Schatz' };
 const trailShades = ['bg-primary/10', 'bg-primary/20', 'bg-primary/30', 'bg-primary/40'] as const;
@@ -111,6 +97,7 @@ function Cell({
   tile,
   occupied,
   compact,
+  outline,
   trail,
   highlighted,
   children,
@@ -119,6 +106,7 @@ function Cell({
   tile: string;
   occupied: boolean;
   compact?: boolean;
+  outline?: 'border-foreground/50' | 'border-foreground/35';
   trail?: string;
   highlighted?: boolean;
 }) {
@@ -127,8 +115,9 @@ function Cell({
   return (
     <div
       className={cn(
-        'relative grid aspect-square place-items-center border border-foreground/60 bg-background',
+        'relative grid aspect-square place-items-center border bg-background',
         compact ? 'rounded-md' : 'rounded-lg',
+        outline ?? 'border-foreground/60',
         tile !== '#' && trail,
         highlighted && 'border-primary ring-2 ring-primary/70',
         tile === '#' && 'bg-foreground text-background',
@@ -166,8 +155,10 @@ export function Board({
   inspection,
   layout,
   paint,
+  outline,
 }: Pick<typeof initialRound, 'row' | 'column' | 'comparison' | 'returning'> & {
   inspection?: Inspection;
+  outline?: 'border-foreground/50' | 'border-foreground/35';
   layout?: readonly string[];
   paint?: (event: MouseEvent<HTMLButtonElement>) => void;
   visits?: Record<number, number>;
@@ -191,6 +182,7 @@ export function Board({
           tile={cell.tile}
           occupied={row === cell.row && column === cell.column}
           compact={comparison}
+          outline={outline}
           trail={visits ? trailShade(visits[cell.index] ?? 0, peak) : undefined}
           highlighted={highlighted?.includes(cell.index)}
         >
@@ -229,7 +221,7 @@ export function Board({
 
 function Legend() {
   return (
-    <figcaption className="flex flex-wrap justify-center gap-x-3 text-xs text-muted-foreground [&_svg]:inline [&_svg]:size-4 [&_svg]:align-text-bottom">
+    <figcaption className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground [&_svg]:inline [&_svg]:size-4 [&_svg]:align-text-bottom">
       <span>Schritt −{-rewards.free}</span>
       <span>
         <BrickWall aria-hidden="true" /> Mauer oder Rand −{-rewards.blocked}
@@ -241,38 +233,14 @@ function Legend() {
   );
 }
 
-export function RoundResult({ round, compact }: { round: typeof initialRound; compact?: boolean }) {
-  const { row, column, steps, points, outcome, direction, reward } = round;
-  const lastMove = direction ? `Nach ${directions[direction]}` : 'Keine Richtung';
-  const score = `${reward > 0 ? '+' : ''}${String(reward).replace('-', '−')} ${Math.abs(reward) === 1 ? 'Punkt' : 'Punkte'}`;
-  return (
-    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-center tabular-nums">
-      <Text variant="small">
-        {compact
-          ? `Z${row + 1} · S${column + 1} · ${lastMove} · ${score}`
-          : `${feedback[outcome]} · Zeile ${row + 1}, Spalte ${column + 1}`}
-      </Text>
-      {!compact && (
-        <Text variant="muted">
-          {lastMove} · {score}
-        </Text>
-      )}
-      <Text variant="small">
-        {steps} {steps === 1 ? 'Schritt' : 'Schritte'} · Gesamt: {String(points).replace('-', '−')}{' '}
-        {Math.abs(points) === 1 ? 'Punkt' : 'Punkte'}
-      </Text>
-    </div>
-  );
-}
-
 type GridProps = {
   machine: Machine;
   onChange?: (round: typeof initialRound) => void;
   clear?: () => void;
   locked: boolean;
   automatic: boolean;
-  hideLink?: boolean;
-  hideTable?: boolean;
+  onExpand?: () => void;
+  tableMode?: 'inline' | 'external' | 'hidden';
   showQValuesToggle?: boolean;
   selectedField?: number;
   onSelectField?: (index: number) => void;
@@ -330,7 +298,10 @@ function ManualControls({
     [onChange, round.returning],
   );
   return (
-    <Collapsible className="border-t text-sm" label="Roboter selbst steuern">
+    <Collapsible
+      className="border-t border-border/60 px-4 text-sm [&_[data-slot=field-set]]:pb-3"
+      label="Roboter selbst steuern"
+    >
       <FieldSet
         aria-label="Roboter bewegen"
         className="min-w-0 flex-row flex-wrap justify-center gap-2 [&_button]:max-w-full"
@@ -383,14 +354,50 @@ function useGridField(
   };
 }
 
+function BoardFigure({ round, inspection }: { round: Machine['round']; inspection?: Inspection }) {
+  const impact = wallIndex(round);
+  const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
+  const layout = round.layout ?? grid;
+  return (
+    <figure
+      className="flex flex-1 flex-col justify-center gap-2 px-3 pb-4"
+      aria-label={`${layout.length} Zeilen und ${layout[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
+    >
+      <div
+        className={cn(
+          'mx-auto my-auto w-full max-w-[20rem] py-4',
+          inspection && 'max-w-[24rem] px-8',
+        )}
+      >
+        <Board
+          layout={round.layout}
+          returning={round.returning}
+          row={round.row}
+          column={round.column}
+          outline={inspection ? 'border-foreground/50' : 'border-foreground/35'}
+          inspection={inspection}
+          highlighted={highlighted}
+        />
+      </div>
+      <Legend />
+      {inspection && (
+        <p className="text-center text-xs text-muted-foreground">
+          Wähle ein Feld für seine Q-Werte.
+          {!inspection.predict && ' Der einzelne Pfeil zeigt die beste Richtung.'}
+        </p>
+      )}
+    </figure>
+  );
+}
+
 export default function QLearningGrid({
   machine,
   onChange,
   clear,
   locked,
   automatic,
-  hideLink,
-  hideTable = false,
+  onExpand,
+  tableMode = 'inline',
   showQValuesToggle = true,
   selectedField,
   onSelectField,
@@ -409,23 +416,30 @@ export default function QLearningGrid({
     },
     [choose],
   );
-  const impact = wallIndex(round);
-  const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
   const layout = round.layout ?? grid;
   const inspection = useMemo(
     () =>
       showQValuesToggle
-        ? { learning, index, shown, predict, flash, layout, choose: inspect }
+        ? {
+            learning,
+            index,
+            shown,
+            predict,
+            flash,
+            layout,
+            tableVisible: tableMode !== 'hidden',
+            choose: inspect,
+          }
         : undefined,
-    [showQValuesToggle, learning, index, shown, predict, flash, layout, inspect],
+    [showQValuesToggle, learning, index, shown, predict, flash, layout, tableMode, inspect],
   );
-  const hasSecondary = !hideTable || Boolean(children) || Boolean(onChange);
+  const hasSecondary = tableMode === 'inline' || Boolean(children) || Boolean(onChange);
   return (
     <>
-      <div className="grid min-w-0 content-start gap-2">
-        <WorkspaceHeading hideLink={hideLink || Boolean(children)}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <WorkspaceHeading onExpand={onExpand}>
           {showQValuesToggle && (
-            <Label htmlFor="board-values" className="min-h-11 cursor-pointer">
+            <Label htmlFor="board-values" className="me-2 min-h-10 cursor-pointer text-xs">
               <Switch id="board-values" checked={shown} onCheckedChange={show} />
               Q-Werte im Feld
             </Label>
@@ -434,33 +448,12 @@ export default function QLearningGrid({
         <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
           <RoundResult round={round} />
         </div>
-        <figure
-          className="grid gap-2"
-          aria-label={`${grid.length} Zeilen und ${grid[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
-        >
-          <div className="mx-auto w-full max-w-[19rem] px-10 py-3 sm:max-w-[clamp(16rem,calc(100svh-29rem),20rem)]">
-            <Board
-              layout={round.layout}
-              returning={round.returning}
-              row={round.row}
-              column={round.column}
-              inspection={inspection}
-              highlighted={highlighted}
-            />
-          </div>
-          <Legend />
-          {showQValuesToggle && (
-            <p className="text-center text-xs text-muted-foreground">
-              Wähle ein Feld für seine Q-Werte.
-              {!predict && ' Der einzelne Pfeil zeigt die beste Richtung.'}
-            </p>
-          )}
-        </figure>
+        <BoardFigure round={round} inspection={inspection} />
       </div>
       {hasSecondary && (
         <div className="grid min-w-0 content-start gap-2">
           {children}
-          {!hideTable && (
+          {tableMode === 'inline' && (
             <LearningTable
               machine={machine}
               index={index}

@@ -127,8 +127,8 @@ export default function WallLesson({
               clear={run.clear}
               locked={locked(state.phase)}
               automatic={state.phase === 'running'}
-              hideLink
-              hideTable
+              onExpand={view.expandBoard}
+              tableMode="hidden"
               showQValuesToggle={false}
               selectedField={index}
               onSelectField={choose}

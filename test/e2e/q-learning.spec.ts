@@ -1,5 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { type Locator, expect, test } from '@playwright/test';
 import { learningPaths } from '../../src/lib/learning-paths';
+
+async function expectRound(board: Locator, steps: number, points: number) {
+  const values = board.locator('dl dd');
+  await expect(values.nth(1)).toHaveText(String(steps));
+  await expect(values.nth(2)).toHaveText(String(points).replace('-', '−'));
+}
 
 test('Blockly runs one local worker step under the production policy', async ({ page }) => {
   const violations: string[] = [];
@@ -34,20 +40,23 @@ test('Blockly runs one local worker step under the production policy', async ({ 
   const worker = page.waitForEvent('worker');
   await step.click();
   expect(new URL((await worker).url()).origin).toBe(new URL(page.url()).origin);
-  await expect(page.getByText('Freies Feld · Zeile 1, Spalte 2')).toBeVisible();
-  await expect(page.locator('#spielfeld').getByText('1 Schritt · Gesamt: −1 Punkt')).toBeVisible();
+  const board = page.locator('#spielfeld');
+  await expect(board.getByText(/Freies Feld/)).toBeVisible();
+  await expect(board.getByText('Z1 · S2')).toBeVisible();
+  await expectRound(board, 1, -1);
   await expect(page.locator('.robot_move.blocklyHighlighted')).toBeVisible();
 
   await page.getByRole('button', { name: 'Letzten Block entfernen' }).press('Enter');
   await expect(page.getByText('Verbinde mindestens einen Block mit dem Startblock')).toBeVisible();
   await step.press('Enter');
   await expect(page.locator('.robot_start.blocklyHighlighted')).toBeVisible();
-  await expect(page.locator('#spielfeld').getByText('1 Schritt · Gesamt: −1 Punkt')).toBeVisible();
+  await expectRound(board, 1, -1);
 
   await editor.getByRole('button', { name: 'Bewegung' }).press('Enter');
   await editor.getByRole('option', { name: 'Gehe nach rechts' }).press('Enter');
   await step.press('Enter');
-  await expect(page.getByText('Freies Feld · Zeile 1, Spalte 3')).toBeVisible();
+  await expect(board.getByText(/Freies Feld/)).toBeVisible();
+  await expect(board.getByText('Z1 · S3')).toBeVisible();
   expect(violations).toEqual([]);
 });
 
@@ -68,17 +77,17 @@ test('connected moves resume at the next block and stop at the goal', async ({ p
   await addMove('unten');
   await addMove('links');
   await button('Einzelschritt').press('Enter');
-  await expect(board).toContainText('1 Schritt · Gesamt: −1 Punkt');
+  await expectRound(board, 1, -1);
   await button('Einzelschritt').press('Enter');
-  await expect(board).toContainText('2 Schritte · Gesamt: −2 Punkte');
+  await expectRound(board, 2, -2);
   await button('Fortsetzen').click();
   await expect(page.getByRole('dialog', { name: 'Mission geschafft!' })).toBeVisible();
   await button('Hier bleiben').click();
   await expect(page.getByText('Ziel erreicht', { exact: true })).toBeVisible();
-  await expect(board).toContainText('5 Schritte · Gesamt: 6 Punkte');
+  await expectRound(board, 5, 6);
   await expect(board).toContainText('Nach unten · +10 Punkte');
   await button('Neuer Versuch').click();
-  await expect(board).toContainText('0 Schritte · Gesamt: 0 Punkte');
+  await expectRound(board, 0, 0);
   await expect(editor.locator('.robot_start .robot_move')).toHaveCount(6);
 });
 

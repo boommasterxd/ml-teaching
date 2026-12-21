@@ -1,4 +1,4 @@
-import { Blocks, Check, Map as MapIcon } from 'lucide-react';
+import { Check, Map as MapIcon, Maximize2 } from 'lucide-react';
 import { DisclosureTriggerLabel, disclosureTriggerStyle } from '@/components/ui/disclosure-trigger';
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu-trigger';
 import {
@@ -8,36 +8,45 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { ReactNode, Ref } from 'react';
 import { useCallback, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-export default function WorkspaceHeading({
-  program,
-  children,
-  hideLink,
-}: {
-  program?: string;
-  children?: ReactNode;
-  hideLink?: boolean;
-}) {
-  const Icon = program ? Blocks : MapIcon;
+export function WorkspaceToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2">
-      <CardTitle className="flex items-center gap-2 border-0 pb-0 [&_svg]:w-5 [&_svg]:text-primary text-xl">
-        <Icon aria-hidden="true" />
-        {program ?? 'Spielfeld'}
+    <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-border/60 bg-background/60 px-2 max-sm:gap-0 max-sm:px-1">
+      {children}
+    </div>
+  );
+}
+
+export default function WorkspaceHeading({
+  children,
+  onExpand,
+}: {
+  children?: ReactNode;
+  onExpand?: () => void;
+}) {
+  return (
+    <WorkspaceToolbar>
+      <CardTitle className="ms-2 me-auto flex items-center gap-2 text-sm">
+        <MapIcon className="size-4 text-primary" aria-hidden="true" />
+        Spielfeld
       </CardTitle>
       {children}
-      {!hideLink && (
-        <a
-          href={program ? '#spielfeld' : '#programm'}
-          className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline lg:hidden"
+      {onExpand && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          className="size-10 max-sm:size-8"
+          aria-label="Spielfeld vergrößern"
+          title="Spielfeld vergrößern"
+          onClick={onExpand}
         >
-          <span className="sr-only">Zum </span>
-          {program ? 'Spielfeld' : 'Programm'}
-        </a>
+          <Maximize2 aria-hidden="true" />
+        </Button>
       )}
-    </div>
+    </WorkspaceToolbar>
   );
 }
 

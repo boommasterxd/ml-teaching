@@ -26,6 +26,7 @@ type TrainingProps = {
   blockCount?: number;
   complete: () => void;
   busy: (locked: boolean) => void;
+  banner: ReactNode;
   children: ReactNode;
 };
 
@@ -45,7 +46,7 @@ function TrainingProgressBar({
   success: boolean;
 }) {
   return (
-    <>
+    <div className="grid gap-2 px-4 pb-4">
       <output className="text-sm">
         {completed} von 100 Runden · {goals} Mal am Schatz
       </output>
@@ -62,7 +63,7 @@ function TrainingProgressBar({
             : 'Der Roboter steckt fest. Trainiere weitere 100 Runden.'}
         </output>
       )}
-    </>
+    </div>
   );
 }
 
@@ -185,6 +186,7 @@ export default function CourseTraining({
   blockCount,
   complete,
   busy,
+  banner,
   children,
 }: TrainingProps) {
   const view = useWorkspaceView({ qTableAvailable: true, initialMode: 'program' });
@@ -225,6 +227,7 @@ export default function CourseTraining({
           onEdit={edit}
         />
       </WorkspaceBar>
+      {view.mode !== 'board' && banner}
       <WorkspaceGrid view={view} blockCount={blockCount} showTable={showTable}>
         <WorkspaceProgram hidden={view.mode === 'board'}>
           {children}
@@ -243,8 +246,8 @@ export default function CourseTraining({
                 locked={locked}
                 automatic={locked}
                 machine={machine}
-                hideLink
-                hideTable
+                onExpand={view.expandBoard}
+                tableMode={showTable ? 'external' : 'hidden'}
                 selectedField={index}
                 onSelectField={choose}
               />
@@ -259,8 +262,10 @@ export default function CourseTraining({
             </>
           ) : (
             <>
-              <WorkspaceHeading hideLink />
-              <MapBuilder layout={layout} change={setLayout} />
+              <WorkspaceHeading onExpand={view.expandBoard} />
+              <div className="p-4">
+                <MapBuilder layout={layout} change={setLayout} />
+              </div>
             </>
           )}
         </WorkspaceBoard>

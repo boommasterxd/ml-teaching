@@ -86,6 +86,7 @@ export function useWorkspaceView(options: {
     onStart,
     onStep,
     openBoard,
+    expandBoard: mode === 'split' ? openBoard : undefined,
     openProgram,
   };
 }
@@ -308,11 +309,17 @@ export function WorkspaceGrid({
   const { mode } = view;
   return (
     <FlowPanel scope="workspace" step={mode + (showTable ? '-table' : '')}>
-      <div className="grid min-w-0 gap-3">
+      <div className="grid min-w-0 gap-2">
+        {mode !== 'board' && (
+          <p className="text-sm text-muted-foreground">
+            Tippe auf einen Block oder ziehe ihn ins Programm.
+          </p>
+        )}
         <div
           className={cn(
             'grid min-w-0 grid-cols-1 items-start gap-4',
-            mode === 'split' && 'lg:grid-cols-[minmax(0,1fr)_clamp(20rem,34vw,26rem)]',
+            mode === 'split' &&
+              'lg:items-stretch lg:grid-cols-[minmax(0,1fr)_clamp(20rem,34vw,26rem)]',
             mode === 'board' && showTable && 'lg:grid-cols-2',
             mode === 'board' && !showTable && 'mx-auto w-full max-w-xl',
           )}
@@ -346,9 +353,10 @@ export function WorkspaceBoard({ show, children }: { show: boolean; children: Re
   }
   return (
     <Card
+      surface="workspace"
       id="spielfeld"
       tabIndex={-1}
-      className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-5"
+      className="control-focus min-w-0 scroll-mt-24 [&>:first-child]:rounded-t-xl"
     >
       {children}
     </Card>
