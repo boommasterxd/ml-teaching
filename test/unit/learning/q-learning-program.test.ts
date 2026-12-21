@@ -73,7 +73,7 @@ it('bounds nested loops even without movement and preserves named values', () =>
   };
   const loop: Instruction = { type: 'times', count: 40, blockId: 'loop', body: [read] };
   const result = run([set, { type: 'times', count: 40, blockId: 'outer', body: [loop] }]);
-  expect(result.end).toBe('limit');
+  expect(result.end).toBe('commandLimit');
   expect(result.learning.calculation).toBe(3);
   expect(result.round).toEqual(initialRound);
 });
@@ -197,6 +197,6 @@ it('compiles and runs robot_until with robot_goal and a mache body', () => {
   expect(untilGoal.issue).toBeUndefined();
   expect(accepts(1, untilGoal.commands!)).toBe(true);
   const result = run(untilGoal.commands!);
-  expect(['goal', 'limit']).toContain(result.end);
+  expect(['goal', 'moveLimit']).toContain(result.end);
   expect(result.round.steps).toBeGreaterThan(0);
 });

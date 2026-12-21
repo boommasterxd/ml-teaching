@@ -116,8 +116,11 @@ export class Program {
     if (round.outcome === 'goal' && boundary) {
       return 'goal';
     }
-    if (this.count >= maxCommands || (this.moves >= maxMoves && boundary)) {
-      return 'limit';
+    if (this.moves >= maxMoves && boundary) {
+      return 'moveLimit';
+    }
+    if (this.count >= maxCommands) {
+      return 'commandLimit';
     }
     return undefined;
   }
