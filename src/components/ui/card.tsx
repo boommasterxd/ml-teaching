@@ -3,18 +3,29 @@ import { AnimateIcon } from '@animate-ui/react/icons';
 import { cn } from '@/lib/utils';
 
 type CardProps = React.HTMLAttributes<HTMLElement> & {
+  surface?: 'glass' | 'workspace';
   rim?: 'neutral' | 'ruby';
   as?: 'div' | 'nav' | 'fieldset';
 };
 
-function Card({ className, rim = 'neutral', as: Surface = 'div', ...props }: CardProps) {
+function Card({
+  surface = 'glass',
+  className,
+  rim = 'neutral',
+  as: Surface = 'div',
+  ...props
+}: CardProps) {
   return (
     <AnimateIcon animateOnHover animateOnTap className="contents">
       <Surface
         data-slot="card"
         data-rim={rim}
         className={cn(
-          'relative flex flex-col gap-6 rounded-(--glass-radius) border [background:var(--card-surface)] py-6 text-card-foreground shadow-(--glass-highlight)',
+          'relative flex flex-col gap-6 border text-card-foreground',
+          surface === 'glass' &&
+            'rounded-(--glass-radius) [background:var(--card-surface)] py-6 shadow-(--glass-highlight)',
+          surface === 'workspace' &&
+            'gap-0 rounded-xl border-border/60 bg-transparent py-0 shadow-none before:hidden',
           className,
         )}
         {...props}

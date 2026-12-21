@@ -258,6 +258,10 @@ function insert(
 
 function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Seed) {
   const start = createStart(workspace, example, learning);
+  if (!example && start instanceof Blockly.BlockSvg) {
+    // The single course editor owns the SVG referenced by the program preview.
+    start.getSvgRoot().id = 'robot-program-stack';
+  }
   const root = example ? start.getNextBlock()! : start;
   if (example) {
     root.setEditable(false);

@@ -2,7 +2,6 @@ import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLe
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import WorkspaceStage, {
   BoardMiniPreview,
-  ProgramMiniPreview,
   WorkspaceBar,
   WorkspaceBoard,
   WorkspaceGrid,
@@ -20,12 +19,14 @@ import type { Step } from '@/lib/q-learning-command';
 import WorkspaceHeading from './WorkspaceHeading';
 import { customStart } from '@/lib/q-learning-layout';
 import { grid } from '@/lib/q-learning-grid';
+import { usePanelChange } from '@/components/ui/flow-panel';
 
 type TrainingProps = {
   commands?: Step[];
   blockCount?: number;
   complete: () => void;
   busy: (locked: boolean) => void;
+  banner: ReactNode;
   children: ReactNode;
 };
 
@@ -45,7 +46,7 @@ function TrainingProgressBar({
   success: boolean;
 }) {
   return (
-    <>
+    <div className="grid gap-2 px-4 pb-4">
       <output className="text-sm">
         {completed} von 100 Runden · {goals} Mal am Schatz
       </output>
@@ -62,7 +63,7 @@ function TrainingProgressBar({
             : 'Der Roboter steckt fest. Trainiere weitere 100 Runden.'}
         </output>
       )}
-    </>
+    </div>
   );
 }
 
@@ -122,6 +123,7 @@ function useCourseTraining(
   busy: (locked: boolean) => void,
   onStart: () => void,
 ) {
+  const change = usePanelChange('workspace');
   const [layout, setLayout] = useState<readonly string[]>(grid);
   const [training, setTraining] = useState(initialTraining);
   const [trainer] = useState(() => createTraining(setTraining));
@@ -161,8 +163,8 @@ function useCourseTraining(
   }, [commands, layout, trainer, training.learning.table, reset, onStart]);
   const edit = useCallback(() => {
     reset();
-    trainer.reset();
-  }, [reset, trainer]);
+    change(true, trainer.reset);
+  }, [change, reset, trainer]);
   return {
     layout,
     setLayout,
@@ -184,6 +186,7 @@ export default function CourseTraining({
   blockCount,
   complete,
   busy,
+  banner,
   children,
 }: TrainingProps) {
   const view = useWorkspaceView({ qTableAvailable: true, initialMode: 'program' });
@@ -224,7 +227,8 @@ export default function CourseTraining({
           onEdit={edit}
         />
       </WorkspaceBar>
-      <WorkspaceGrid mode={view.mode} showTable={showTable}>
+      {view.mode !== 'board' && banner}
+      <WorkspaceGrid view={view} blockCount={blockCount} showTable={showTable}>
         <WorkspaceProgram hidden={view.mode === 'board'}>
           {children}
           {view.mode === 'program' && (
@@ -242,8 +246,8 @@ export default function CourseTraining({
                 locked={locked}
                 automatic={locked}
                 machine={machine}
-                hideLink
-                hideTable
+                onExpand={view.expandBoard}
+                tableMode={showTable ? 'external' : 'hidden'}
                 selectedField={index}
                 onSelectField={choose}
               />
@@ -258,8 +262,10 @@ export default function CourseTraining({
             </>
           ) : (
             <>
-              <WorkspaceHeading hideLink />
-              <MapBuilder layout={layout} change={setLayout} />
+              <WorkspaceHeading onExpand={view.expandBoard} />
+              <div className="p-4">
+                <MapBuilder layout={layout} change={setLayout} />
+              </div>
             </>
           )}
         </WorkspaceBoard>
@@ -273,9 +279,6 @@ export default function CourseTraining({
           />
         </WorkspaceQTable>
       </WorkspaceGrid>
-      {view.mode === 'board' && (
-        <ProgramMiniPreview onExpand={view.openProgram} blockCount={blockCount} />
-      )}
     </WorkspaceStage>
   );
 }

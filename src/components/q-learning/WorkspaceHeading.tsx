@@ -1,36 +1,52 @@
-import { Blocks, Map as MapIcon } from 'lucide-react';
-import type { ChangeEventHandler, ReactNode, Ref } from 'react';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Check, Map as MapIcon, Maximize2 } from 'lucide-react';
+import { DisclosureTriggerLabel, disclosureTriggerStyle } from '@/components/ui/disclosure-trigger';
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu-trigger';
+import {
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@/components/ui/dropdown-menu';
+import type { ReactNode, Ref } from 'react';
+import { useCallback, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-export default function WorkspaceHeading({
-  program,
-  children,
-  hideLink,
-}: {
-  program?: string;
-  children?: ReactNode;
-  hideLink?: boolean;
-}) {
-  const Icon = program ? Blocks : MapIcon;
+export function WorkspaceToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2">
-      <CardTitle className="flex items-center gap-2 border-0 pb-0 [&_svg]:w-5 [&_svg]:text-primary text-xl">
-        <Icon aria-hidden="true" />
-        {program ?? 'Spielfeld'}
+    <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-border/60 bg-background/60 px-2 max-sm:gap-0 max-sm:px-1">
+      {children}
+    </div>
+  );
+}
+
+export default function WorkspaceHeading({
+  children,
+  onExpand,
+}: {
+  children?: ReactNode;
+  onExpand?: () => void;
+}) {
+  return (
+    <WorkspaceToolbar>
+      <CardTitle className="ms-2 me-auto flex items-center gap-2 text-sm">
+        <MapIcon className="size-4 text-primary" aria-hidden="true" />
+        Spielfeld
       </CardTitle>
       {children}
-      {!hideLink && (
-        <a
-          href={program ? '#spielfeld' : '#programm'}
-          className="control-focus inline-flex min-h-11 items-center text-sm font-medium text-primary underline lg:hidden"
+      {onExpand && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          className="size-10 max-sm:size-8"
+          aria-label="Spielfeld vergrößern"
+          title="Spielfeld vergrößern"
+          onClick={onExpand}
         >
-          <span className="sr-only">Zum </span>
-          {program ? 'Spielfeld' : 'Programm'}
-        </a>
+          <Maximize2 aria-hidden="true" />
+        </Button>
       )}
-    </div>
+    </WorkspaceToolbar>
   );
 }
 
@@ -42,41 +58,71 @@ export const comparisonInstructions = [
 
 export function CoursePicker({
   missions,
-  label,
   picker,
   selected,
   toggle,
   completed,
-  prepare,
 }: {
   missions: readonly (readonly [string, string])[];
-  label: string;
-  picker: Ref<HTMLSelectElement>;
-  selected: string;
-  toggle: ChangeEventHandler<HTMLSelectElement>;
+  picker: Ref<HTMLButtonElement>;
+  selected: number;
+  toggle: (index: number) => void;
   completed: readonly boolean[];
-  prepare?: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const count = completed.filter(Boolean).length;
+  const [value, title] = missions[selected];
+  const choose = useCallback(
+    (key: string) => {
+      const index = missions.findIndex(([id]) => id === key);
+      if (index >= 0) {
+        toggle(index);
+      }
+    },
+    [missions, toggle],
+  );
   return (
-    <div className="grid gap-2">
-      <NativeSelect
-        aria-label={label + ' auswählen'}
-        onFocus={prepare}
-        onPointerDown={prepare}
-        onPointerEnter={prepare}
-        className="w-full"
-        ref={picker}
-        value={selected}
-        onChange={toggle}
-      >
-        {missions.map(([key, title], index) => (
-          <NativeSelectOption key={key} value={key}>
-            {label} {index + 1} · {title}
-            {completed[index] && ' ✓'}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+    <div className="grid min-w-0 gap-2">
+      <DropdownMenu onOpenChange={setOpen}>
+        <DropdownMenuTrigger
+          ref={picker}
+          className={cn(
+            disclosureTriggerStyle,
+            'min-h-11 w-full justify-between gap-2 border border-input bg-background/60 px-4 text-left hover:bg-accent aria-expanded:bg-accent',
+          )}
+        >
+          <DisclosureTriggerLabel open={open}>
+            <span>
+              <span className="sr-only">Mission auswählen, </span>
+              <span className="font-semibold text-primary">Mission {selected + 1}</span> · {title}
+            </span>
+          </DisclosureTriggerLabel>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          selectedValue={value}
+          aria-label="Mission auswählen"
+          className="w-(--anchor-width) rounded-(--navigation-surface-radius)"
+        >
+          <DropdownMenuRadioGroup value={value} onValueChange={choose}>
+            {missions.map(([key, name], index) => (
+              <DropdownMenuRadioItem key={key} value={key} className="min-h-11 px-3">
+                <span className="w-6 shrink-0 text-center tabular-nums">
+                  <span className="sr-only">Mission </span>
+                  {index + 1}
+                </span>
+                <span className="flex-1">{name}</span>
+                {completed[index] && (
+                  <>
+                    <Check aria-hidden="true" />
+                    <span className="sr-only">geschafft</span>
+                  </>
+                )}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <div className="flex items-center gap-3">
         <div className="flex flex-1 gap-1" aria-hidden="true">
           {missions.map(([key], index) => (
@@ -85,7 +131,7 @@ export function CoursePicker({
               className={cn(
                 'h-2 flex-1 rounded-full bg-muted-foreground/30',
                 completed[index] && 'bg-primary',
-                key === selected && 'outline outline-offset-1 outline-foreground',
+                index === selected && 'outline outline-offset-1 outline-foreground',
               )}
             />
           ))}

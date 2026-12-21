@@ -27,10 +27,12 @@ import {
   useState,
 } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import type { Edit } from './editor';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { WorkspaceToolbar } from './WorkspaceHeading';
 import { maxBlocks } from '@/lib/q-learning-command';
 
 type Snapshot = ReturnType<Editor['snapshot']>;
@@ -255,8 +257,8 @@ export default function BlockControls({
     [selectTarget],
   );
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/60 bg-transparent">
-      <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-border/60 bg-background/60 px-2 max-sm:gap-0 max-sm:px-1">
+    <Card surface="workspace" className="min-h-0 flex-1 overflow-hidden">
+      <WorkspaceToolbar>
         {actions.map(({ key, label, Icon, activate }) => (
           <Button
             key={key}
@@ -286,7 +288,7 @@ export default function BlockControls({
         >
           <Trash2 aria-hidden="true" />
         </Button>
-      </div>
+      </WorkspaceToolbar>
       <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
         <Categories active={active} change={selectCategory} disabled={disabled || !snapshot} />
         <div className="flex min-w-0 flex-col">
@@ -310,6 +312,6 @@ export default function BlockControls({
           {children}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

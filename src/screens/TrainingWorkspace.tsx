@@ -5,8 +5,6 @@ import {
   type Dispatch,
   type ReactNode,
   type SetStateAction,
-  addTransitionType,
-  startTransition,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -18,7 +16,7 @@ import Button from '../components/Button';
 import { Spinner } from '../components/ui/spinner';
 import TrainingPanels from '../components/TrainingPanels';
 import { useDeferredTrainingDialogs } from '../components/DeferredTrainingDialogs';
-import { useMotionPreference } from '@/components/ui/use-motion-preference';
+import { usePanelChange } from '@/components/ui/flow-panel';
 import { useTrainingSession } from '@/components/training/TrainingEntryContext';
 import { useTrainingWorkspace } from '../hooks/useTrainingWorkspace';
 
@@ -28,7 +26,7 @@ function useTrainingNavigation(
   selection: TrainingStep,
   setSelection: Dispatch<SetStateAction<TrainingStep>>,
 ) {
-  const { reduce } = useMotionPreference();
+  const change = usePanelChange('training');
   const { modules, prepared, status, prepare, open } = useTrainingPanelLoading(
     canTrain,
     canPredict,
@@ -61,7 +59,6 @@ function useTrainingNavigation(
   const select = (step: TrainingStep) => {
     const from = trainingSteps.findIndex((item) => item.step === current);
     const to = trainingSteps.findIndex((item) => item.step === step);
-    const type = to < from ? 'training-back' : 'training-forward';
     open(
       step,
       (focusOnCommit) => {
@@ -70,13 +67,7 @@ function useTrainingNavigation(
         }
         setSelection(step);
       },
-      reduce || from === to
-        ? undefined
-        : (commit) =>
-            startTransition(() => {
-              addTransitionType(type);
-              commit();
-            }),
+      from === to ? undefined : (commit) => change(to < from, commit),
     );
   };
   const onPrepare = (step: TrainingStep) => {

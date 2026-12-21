@@ -1,25 +1,19 @@
 'use client';
 
-import { AnimatePresence, motion } from 'motion/react';
 import { Blocks, Columns2, Map as MapIcon, Maximize2, TableProperties } from 'lucide-react';
-import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from 'react';
+import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
+import { type MouseEvent, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { Board } from '@/components/QLearningGrid';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FieldSet } from '@/components/ui/field';
 import type { Machine } from '@/lib/q-learning-command';
 import { cn } from '@/lib/utils';
-import { flowMotion } from '@/components/animate-ui/components/flow-motion';
-import { useMotionPreference } from '@/components/ui/use-motion-preference';
 import { wallIndex } from '@/lib/q-learning-grid';
 
 export type ViewMode = 'program' | 'split' | 'board';
 
-const tableInitial = { opacity: 0, y: flowMotion.enterOffset };
-const tableAnimate = { opacity: 1, y: 0 };
-const tableExit = { opacity: 0, y: flowMotion.exitOffset };
-const reducedExit = { opacity: 0 };
-const reducedTransition = { duration: 0 };
+const viewOrder = { program: 0, split: 1, board: 2 };
 
 function isDesktop() {
   return typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
@@ -36,55 +30,63 @@ export function useWorkspaceView(options: {
 }) {
   const { qTableAvailable, initialMode = 'program', initialTableOpen = false } = options;
   const [mode, setMode] = useState<ViewMode>(initialMode);
-  const [pinned, setPinned] = useState(initialMode === 'split');
+  const controls = useRef<HTMLFieldSetElement>(null);
   const [tableOpen, setTableOpen] = useState(initialTableOpen);
 
-  const selectMode = useCallback((next: ViewMode) => {
-    setMode(next);
-    setPinned(next === 'split');
-  }, []);
+  const change = usePanelChange('workspace');
+  const selectMode = useCallback(
+    (next: ViewMode) => {
+      if (mode !== next) {
+        change(viewOrder[next] < viewOrder[mode], () => setMode(next));
+      }
+    },
+    [change, mode],
+  );
 
   const toggleTable = useCallback(() => {
-    setTableOpen((open) => !open);
-  }, []);
+    change(tableOpen, () => setTableOpen((open) => !open));
+  }, [change, tableOpen]);
 
-  const onStart = useCallback(() => {
-    if (!pinned && mode === 'program') {
-      setMode('board');
-    }
-    if (qTableAvailable) {
-      setTableOpen(true);
-    }
-  }, [pinned, mode, qTableAvailable]);
+  const showRun = useCallback(
+    (target: ViewMode) => {
+      const switchMode = mode === 'program';
+      if (!switchMode && (!qTableAvailable || tableOpen)) {
+        return;
+      }
+      change(false, () => {
+        if (switchMode) {
+          setMode(target);
+        }
+        if (qTableAvailable) {
+          setTableOpen(true);
+        }
+      });
+    },
+    [change, mode, qTableAvailable, tableOpen],
+  );
 
-  const onStep = useCallback(() => {
-    if (!pinned && mode === 'program') {
-      setMode(isDesktop() ? 'split' : 'board');
-    }
-    if (qTableAvailable) {
-      setTableOpen(true);
-    }
-  }, [pinned, mode, qTableAvailable]);
-
-  const openBoard = useCallback(() => {
-    setMode('board');
-    setPinned(false);
-  }, []);
-
-  const openProgram = useCallback(() => {
-    setMode('program');
-    setPinned(false);
-  }, []);
+  const onStart = useCallback(() => showRun('board'), [showRun]);
+  const onStep = useCallback(() => showRun(isDesktop() ? 'split' : 'board'), [showRun]);
+  const expand = useCallback(
+    (target: ViewMode) => {
+      controls.current?.querySelector<HTMLButtonElement>(`[data-mode="${target}"]`)?.focus();
+      selectMode(target);
+    },
+    [selectMode],
+  );
+  const openBoard = useCallback(() => expand('board'), [expand]);
+  const openProgram = useCallback(() => expand('program'), [expand]);
 
   return {
+    controls,
     mode,
     tableOpen: qTableAvailable && tableOpen,
-    setTableOpen,
     selectMode,
     toggleTable,
     onStart,
     onStep,
     openBoard,
+    expandBoard: mode === 'split' ? openBoard : undefined,
     openProgram,
   };
 }
@@ -98,12 +100,14 @@ const viewOptions = [
 ] as const;
 
 function ViewModeSwitch({
+  controls,
   mode,
   onSelect,
   qTableAvailable,
   tableOpen,
   onToggleTable,
 }: {
+  controls: WorkspaceView['controls'];
   mode: ViewMode;
   onSelect: (mode: ViewMode) => void;
   qTableAvailable: boolean;
@@ -123,6 +127,7 @@ function ViewModeSwitch({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FieldSet
+        ref={controls}
         aria-label="Ansicht wählen"
         className="flex-row items-center gap-1 rounded-xl bg-muted/70 p-1"
       >
@@ -163,6 +168,40 @@ function ViewModeSwitch({
   );
 }
 
+function MiniPreview({
+  kind,
+  label,
+  onExpand,
+  children,
+}: {
+  kind: 'board' | 'program';
+  label: string;
+  onExpand: () => void;
+  children: ReactNode;
+}) {
+  const Icon = kind === 'board' ? MapIcon : Blocks;
+  return (
+    <Card className="w-40 rounded-lg py-0 shadow-lg sm:w-44">
+      <Button
+        variant="ghost"
+        onClick={onExpand}
+        aria-label={kind === 'board' ? label + ' vergrößern' : 'Programm öffnen'}
+        className="group grid h-auto w-full grid-cols-1 justify-stretch gap-2 rounded-[inherit] p-3 text-left text-xs whitespace-normal"
+      >
+        <span className="flex items-center gap-1.5">
+          <Icon className="size-3.5 text-primary" aria-hidden="true" />
+          <span className="me-auto truncate">{label}</span>
+          <Maximize2
+            className="size-3.5 text-muted-foreground transition-colors group-hover:text-primary"
+            aria-hidden="true"
+          />
+        </span>
+        {children}
+      </Button>
+    </Card>
+  );
+}
+
 export function BoardMiniPreview({
   round,
   onExpand,
@@ -176,92 +215,73 @@ export function BoardMiniPreview({
   const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
   return (
     <div className="mt-2 flex justify-end sm:pointer-events-auto sm:absolute sm:right-6 sm:bottom-4 sm:z-10 sm:mt-0">
-      <Card className="w-36 gap-1.5 p-2 shadow-lg transition-transform hover:scale-[1.02] sm:w-44 sm:p-2.5">
-        <button
-          type="button"
-          onClick={onExpand}
-          aria-label="Spielfeld vergrößern"
-          className="control-focus group grid gap-1.5 rounded-lg text-left"
-        >
-          <div className="flex items-center justify-between gap-1 text-xs font-medium">
-            <span className="truncate">{label}</span>
-            <Maximize2
-              className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="pointer-events-none">
-            <Board
-              layout={round.layout}
-              returning={round.returning}
-              row={round.row}
-              column={round.column}
-              highlighted={highlighted}
-            />
-          </div>
-          <span className="text-[11px] tabular-nums text-muted-foreground">
-            {round.steps} {round.steps === 1 ? 'Schritt' : 'Schritte'} ·{' '}
-            {String(round.points).replace('-', '−')} Pkt.
-          </span>
-        </button>
-      </Card>
+      <MiniPreview kind="board" label={label} onExpand={onExpand}>
+        <Board
+          preview
+          layout={round.layout}
+          returning={round.returning}
+          row={round.row}
+          column={round.column}
+          highlighted={highlighted}
+        />
+        <span className="font-normal tabular-nums text-muted-foreground">
+          {round.steps} {round.steps === 1 ? 'Schritt' : 'Schritte'} ·{' '}
+          {String(round.points).replace('-', '−')} Pkt.
+        </span>
+      </MiniPreview>
     </div>
   );
 }
 
-const blockColors = ['bg-[#008963]', 'bg-[#c35414]', 'bg-primary', 'bg-[#3678ce]'] as const;
+// The editor stays mounted while hidden. Fit its connected stack without cloning
+// Blockly controls, duplicating SVG IDs or mounting another editor.
+function fitProgram(stack: SVGUseElement | null) {
+  const svg = stack?.ownerSVGElement;
+  if (!stack || !svg) {
+    return undefined;
+  }
+  const fit = () => {
+    const { x, y, width, height } = stack.getBBox();
+    if (width && height) {
+      svg.setAttribute('viewBox', [x - 3, y - 3, width + 6, height + 6].join(' '));
+    }
+  };
+  fit();
+  const observer = new ResizeObserver(fit);
+  observer.observe(stack);
+  return () => observer.disconnect();
+}
 
-export function ProgramMiniPreview({
+function ProgramMiniPreview({
   onExpand,
-  blockCount = 0,
-  label = 'Programm',
+  blockCount,
 }: {
   onExpand: () => void;
   blockCount?: number;
-  label?: string;
 }) {
-  const visibleBlocks = Math.min(Math.max(blockCount, 1), blockColors.length);
+  const count = blockCount === 1 ? '1 Block' : `${blockCount} Blöcke`;
   return (
-    <div className="mt-2 flex justify-end">
-      <Card className="w-40 gap-1.5 p-2 shadow-lg transition-transform hover:scale-[1.02] sm:w-44 sm:p-2.5">
-        <button
-          type="button"
-          onClick={onExpand}
-          aria-label="Programm öffnen"
-          className="control-focus group grid gap-1.5 rounded-lg text-left"
+    <div className="row-start-2 justify-self-end self-end sm:col-start-[-2] sm:row-start-1 sm:me-6 sm:mb-4">
+      <MiniPreview kind="program" label="Programm" onExpand={onExpand}>
+        <div
+          aria-hidden="true"
+          className="robot-canvas pointer-events-none grid aspect-square w-full place-items-center rounded-[0.375rem] border border-border/60 p-2"
         >
-          <div className="flex items-center justify-between gap-1 text-xs font-medium">
-            <span className="flex items-center gap-1 truncate">
-              <Blocks className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              {label}
-            </span>
-            <Maximize2
-              className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
-              aria-hidden="true"
-            />
-          </div>
-          <div
-            aria-hidden="true"
-            className="robot-canvas grid gap-1 rounded-md border border-border/60 p-2"
-          >
-            <span className="h-2.5 w-16 rounded-xs bg-[#354569]" />
-            {blockColors.slice(0, visibleBlocks).map((color, index) => (
-              <span
-                key={color}
-                className={cn(
-                  'h-2.5 rounded-xs',
-                  color,
-                  index % 2 === 0 ? 'w-24' : 'w-20',
-                  !blockCount && 'opacity-35',
-                )}
-              />
-            ))}
-          </div>
-          <span className="text-[11px] tabular-nums text-muted-foreground">
-            {blockCount === 1 ? '1 Block' : `${blockCount} Blöcke`} · Bearbeiten
-          </span>
-        </button>
-      </Card>
+          {blockCount === undefined ? (
+            <Blocks className="size-6 text-muted-foreground" />
+          ) : (
+            <svg
+              className="size-full min-h-0 min-w-0 fill-white text-base font-bold"
+              focusable="false"
+            >
+              <use ref={fitProgram} href="#robot-program-stack" />
+            </svg>
+          )}
+        </div>
+        <span className="font-normal tabular-nums text-muted-foreground">
+          {blockCount === undefined ? 'Zum Editor' : count}
+        </span>
+      </MiniPreview>
     </div>
   );
 }
@@ -279,6 +299,7 @@ export function WorkspaceBar({
     <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
       <div className="min-w-0">{children}</div>
       <ViewModeSwitch
+        controls={view.controls}
         mode={view.mode}
         onSelect={view.selectMode}
         qTableAvailable={qTableAvailable}
@@ -290,25 +311,45 @@ export function WorkspaceBar({
 }
 
 export function WorkspaceGrid({
-  mode,
+  view,
+  blockCount,
   showTable,
   children,
 }: {
-  mode: ViewMode;
+  view: WorkspaceView;
+  blockCount?: number;
   showTable: boolean;
   children: ReactNode;
 }) {
+  const { mode } = view;
   return (
-    <div
-      className={cn(
-        'grid min-w-0 grid-cols-1 items-start gap-4',
-        mode === 'split' && 'lg:grid-cols-[minmax(0,1fr)_clamp(20rem,34vw,26rem)]',
-        mode === 'board' && showTable && 'lg:grid-cols-2',
-        mode === 'board' && !showTable && 'mx-auto w-full max-w-xl',
-      )}
-    >
-      {children}
-    </div>
+    <FlowPanel scope="workspace" step={mode + (showTable ? '-table' : '')}>
+      <div className={cn('flex min-w-0 flex-col gap-2', mode !== 'split' && 'lg:min-h-[39rem]')}>
+        {mode !== 'board' && (
+          <p className="text-sm text-muted-foreground">
+            Tippe auf einen Block oder ziehe ihn ins Programm.
+          </p>
+        )}
+        <div
+          className={cn(
+            'grid min-w-0 flex-1 grid-cols-1 items-start gap-4',
+            mode === 'program' && 'lg:items-stretch',
+            mode === 'split' &&
+              'lg:items-stretch lg:grid-cols-[minmax(0,1fr)_clamp(20rem,34vw,26rem)]',
+            mode === 'board' && 'sm:grid-cols-[minmax(0,1fr)_12.5rem]',
+            mode === 'board' && showTable && 'lg:grid-cols-[repeat(2,minmax(0,1fr))_12.5rem]',
+            mode === 'board' &&
+              !showTable &&
+              'lg:ps-[13.5rem] [&_#spielfeld]:mx-auto [&_#spielfeld]:w-full [&_#spielfeld]:max-w-xl',
+          )}
+        >
+          {children}
+          {mode === 'board' && (
+            <ProgramMiniPreview onExpand={view.openProgram} blockCount={blockCount} />
+          )}
+        </div>
+      </div>
+    </FlowPanel>
   );
 }
 
@@ -331,9 +372,10 @@ export function WorkspaceBoard({ show, children }: { show: boolean; children: Re
   }
   return (
     <Card
+      surface="workspace"
       id="spielfeld"
       tabIndex={-1}
-      className="control-focus min-w-0 scroll-mt-24 gap-2 p-3 sm:p-5"
+      className="control-focus min-w-0 scroll-mt-24 [&>:first-child]:rounded-t-xl"
     >
       {children}
     </Card>
@@ -349,23 +391,11 @@ export function WorkspaceQTable({
   mode: ViewMode;
   children: ReactNode;
 }) {
-  const { reduce } = useMotionPreference();
-  return (
-    <AnimatePresence initial={false}>
-      {show && (
-        <motion.div
-          key="q-table-card"
-          initial={reduce ? false : tableInitial}
-          animate={tableAnimate}
-          exit={reduce ? reducedExit : tableExit}
-          transition={reduce ? reducedTransition : flowMotion.enter}
-          className={cn('min-w-0', mode === 'split' && 'lg:col-span-full')}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  return show ? (
+    <div className={cn('min-w-0', mode === 'split' ? 'lg:col-span-full' : 'max-lg:col-span-full')}>
+      {children}
+    </div>
+  ) : null;
 }
 
 export default function WorkspaceStage({
