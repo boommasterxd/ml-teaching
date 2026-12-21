@@ -4,6 +4,7 @@ import './editor.css';
 import { CoursePicker, comparisonInstructions } from './WorkspaceHeading';
 import { type Drafts, courseSeed } from './course-draft';
 import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
+import { MissionExtras, missions } from './MissionExtras';
 import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
 import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
 import { TaskProgress, useLessonProgress } from './TaskProgress';
@@ -30,18 +31,6 @@ import type { Step } from '@/lib/q-learning-command';
 import WallLesson from './WallTask';
 import { choiceIssue } from '@/lib/q-learning-choice';
 
-const missions = [
-  ['wall', 'Ein fester Weg'],
-  ['choice', 'Zufällig losgehen'],
-  ['loop', 'Immer weiter'],
-  ['points', 'Punkte merken'],
-  ['future', 'Vorausdenken'],
-  ['rate', 'In kleinen Schritten lernen'],
-  ['best', 'Das Wissen nutzen'],
-  ['explore', 'Neues ausprobieren'],
-  ['compare', 'Das Rennen'],
-  ['train', 'Deine eigene Karte'],
-] as const;
 const tasks = [
   'Lass den Roboter einen Schritt in eine zufällige Richtung gehen.',
   'Ein Schritt reicht selten. Lass den Roboter immer wieder neu losen und gehen, bis er den Schatz findet.',
@@ -362,7 +351,7 @@ export default function CourseWorkspace() {
 
   return (
     <FlowPanel scope="mission" step={missions[mission][0] + strategy.step}>
-      <div className="grid min-w-0 gap-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3">
         <div className="grid min-w-0 grid-cols-1 items-start gap-3 border-y py-3 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-center lg:gap-x-6">
           <CoursePicker
             missions={missions}
@@ -397,6 +386,7 @@ export default function CourseWorkspace() {
           onClose={closeDialog}
           onNext={next}
         />
+        <MissionExtras mission={missions[mission][0]} />
       </div>
     </FlowPanel>
   );
