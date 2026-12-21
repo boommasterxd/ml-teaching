@@ -1,25 +1,19 @@
 'use client';
 
-import { AnimatePresence, motion } from 'motion/react';
 import { Blocks, Columns2, Map as MapIcon, Maximize2, TableProperties } from 'lucide-react';
-import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from 'react';
+import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
+import { type MouseEvent, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { Board } from '@/components/QLearningGrid';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FieldSet } from '@/components/ui/field';
 import type { Machine } from '@/lib/q-learning-command';
 import { cn } from '@/lib/utils';
-import { flowMotion } from '@/components/animate-ui/components/flow-motion';
-import { useMotionPreference } from '@/components/ui/use-motion-preference';
 import { wallIndex } from '@/lib/q-learning-grid';
 
 export type ViewMode = 'program' | 'split' | 'board';
 
-const tableInitial = { opacity: 0, y: flowMotion.enterOffset };
-const tableAnimate = { opacity: 1, y: 0 };
-const tableExit = { opacity: 0, y: flowMotion.exitOffset };
-const reducedExit = { opacity: 0 };
-const reducedTransition = { duration: 0 };
+const viewOrder = { program: 0, split: 1, board: 2 };
 
 function isDesktop() {
   return typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
@@ -36,50 +30,57 @@ export function useWorkspaceView(options: {
 }) {
   const { qTableAvailable, initialMode = 'program', initialTableOpen = false } = options;
   const [mode, setMode] = useState<ViewMode>(initialMode);
-  const [pinned, setPinned] = useState(initialMode === 'split');
+  const controls = useRef<HTMLFieldSetElement>(null);
   const [tableOpen, setTableOpen] = useState(initialTableOpen);
 
-  const selectMode = useCallback((next: ViewMode) => {
-    setMode(next);
-    setPinned(next === 'split');
-  }, []);
+  const change = usePanelChange('workspace');
+  const selectMode = useCallback(
+    (next: ViewMode) => {
+      if (mode !== next) {
+        change(viewOrder[next] < viewOrder[mode], () => setMode(next));
+      }
+    },
+    [change, mode],
+  );
 
   const toggleTable = useCallback(() => {
-    setTableOpen((open) => !open);
-  }, []);
+    change(tableOpen, () => setTableOpen((open) => !open));
+  }, [change, tableOpen]);
 
-  const onStart = useCallback(() => {
-    if (!pinned && mode === 'program') {
-      setMode('board');
-    }
-    if (qTableAvailable) {
-      setTableOpen(true);
-    }
-  }, [pinned, mode, qTableAvailable]);
+  const showRun = useCallback(
+    (target: ViewMode) => {
+      const switchMode = mode === 'program';
+      if (!switchMode && (!qTableAvailable || tableOpen)) {
+        return;
+      }
+      change(false, () => {
+        if (switchMode) {
+          setMode(target);
+        }
+        if (qTableAvailable) {
+          setTableOpen(true);
+        }
+      });
+    },
+    [change, mode, qTableAvailable, tableOpen],
+  );
 
-  const onStep = useCallback(() => {
-    if (!pinned && mode === 'program') {
-      setMode(isDesktop() ? 'split' : 'board');
-    }
-    if (qTableAvailable) {
-      setTableOpen(true);
-    }
-  }, [pinned, mode, qTableAvailable]);
-
-  const openBoard = useCallback(() => {
-    setMode('board');
-    setPinned(false);
-  }, []);
-
-  const openProgram = useCallback(() => {
-    setMode('program');
-    setPinned(false);
-  }, []);
+  const onStart = useCallback(() => showRun('board'), [showRun]);
+  const onStep = useCallback(() => showRun(isDesktop() ? 'split' : 'board'), [showRun]);
+  const expand = useCallback(
+    (target: ViewMode) => {
+      controls.current?.querySelector<HTMLButtonElement>(`[data-mode="${target}"]`)?.focus();
+      selectMode(target);
+    },
+    [selectMode],
+  );
+  const openBoard = useCallback(() => expand('board'), [expand]);
+  const openProgram = useCallback(() => expand('program'), [expand]);
 
   return {
+    controls,
     mode,
     tableOpen: qTableAvailable && tableOpen,
-    setTableOpen,
     selectMode,
     toggleTable,
     onStart,
@@ -98,12 +99,14 @@ const viewOptions = [
 ] as const;
 
 function ViewModeSwitch({
+  controls,
   mode,
   onSelect,
   qTableAvailable,
   tableOpen,
   onToggleTable,
 }: {
+  controls: WorkspaceView['controls'];
   mode: ViewMode;
   onSelect: (mode: ViewMode) => void;
   qTableAvailable: boolean;
@@ -123,6 +126,7 @@ function ViewModeSwitch({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FieldSet
+        ref={controls}
         aria-label="Ansicht wählen"
         className="flex-row items-center gap-1 rounded-xl bg-muted/70 p-1"
       >
@@ -211,7 +215,7 @@ export function BoardMiniPreview({
 
 const blockColors = ['bg-[#008963]', 'bg-[#c35414]', 'bg-primary', 'bg-[#3678ce]'] as const;
 
-export function ProgramMiniPreview({
+function ProgramMiniPreview({
   onExpand,
   blockCount = 0,
   label = 'Programm',
@@ -279,6 +283,7 @@ export function WorkspaceBar({
     <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
       <div className="min-w-0">{children}</div>
       <ViewModeSwitch
+        controls={view.controls}
         mode={view.mode}
         onSelect={view.selectMode}
         qTableAvailable={qTableAvailable}
@@ -290,25 +295,35 @@ export function WorkspaceBar({
 }
 
 export function WorkspaceGrid({
-  mode,
+  view,
+  blockCount,
   showTable,
   children,
 }: {
-  mode: ViewMode;
+  view: WorkspaceView;
+  blockCount?: number;
   showTable: boolean;
   children: ReactNode;
 }) {
+  const { mode } = view;
   return (
-    <div
-      className={cn(
-        'grid min-w-0 grid-cols-1 items-start gap-4',
-        mode === 'split' && 'lg:grid-cols-[minmax(0,1fr)_clamp(20rem,34vw,26rem)]',
-        mode === 'board' && showTable && 'lg:grid-cols-2',
-        mode === 'board' && !showTable && 'mx-auto w-full max-w-xl',
-      )}
-    >
-      {children}
-    </div>
+    <FlowPanel scope="workspace" step={mode + (showTable ? '-table' : '')}>
+      <div className="grid min-w-0 gap-3">
+        <div
+          className={cn(
+            'grid min-w-0 grid-cols-1 items-start gap-4',
+            mode === 'split' && 'lg:grid-cols-[minmax(0,1fr)_clamp(20rem,34vw,26rem)]',
+            mode === 'board' && showTable && 'lg:grid-cols-2',
+            mode === 'board' && !showTable && 'mx-auto w-full max-w-xl',
+          )}
+        >
+          {children}
+        </div>
+        {mode === 'board' && (
+          <ProgramMiniPreview onExpand={view.openProgram} blockCount={blockCount} />
+        )}
+      </div>
+    </FlowPanel>
   );
 }
 
@@ -349,23 +364,9 @@ export function WorkspaceQTable({
   mode: ViewMode;
   children: ReactNode;
 }) {
-  const { reduce } = useMotionPreference();
-  return (
-    <AnimatePresence initial={false}>
-      {show && (
-        <motion.div
-          key="q-table-card"
-          initial={reduce ? false : tableInitial}
-          animate={tableAnimate}
-          exit={reduce ? reducedExit : tableExit}
-          transition={reduce ? reducedTransition : flowMotion.enter}
-          className={cn('min-w-0', mode === 'split' && 'lg:col-span-full')}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  return show ? (
+    <div className={cn('min-w-0', mode === 'split' && 'lg:col-span-full')}>{children}</div>
+  ) : null;
 }
 
 export default function WorkspaceStage({

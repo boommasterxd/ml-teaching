@@ -1,12 +1,5 @@
 @reference 'tailwindcss';
 
-:root:active-view-transition-type(training-forward, training-back) {
-  --training-workspace-inset: calc(
-    max(0px, (100vw - var(--page-content-max-width)) / 2) + var(--page-content-padding)
-  );
-  --training-travel: max(clamp(36px, 8vw, 72px), calc(var(--training-workspace-inset) + 1rem));
-}
-
 /* The inline consent dialog becomes natively modal when React hydrates it. */
 body:has(dialog[data-slot='dialog-overlay'][open]:not(:modal))
   > :is(.skip-link, .site-header, .site-footer) {

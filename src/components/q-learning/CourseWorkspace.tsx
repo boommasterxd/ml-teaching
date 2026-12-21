@@ -3,12 +3,12 @@
 import './editor.css';
 import { CoursePicker, comparisonInstructions } from './WorkspaceHeading';
 import { type Drafts, courseSeed } from './course-draft';
+import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
 import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
 import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
 import { TaskProgress, useLessonProgress } from './TaskProgress';
 import WorkspaceStage, {
   BoardMiniPreview,
-  ProgramMiniPreview,
   WorkspaceBar,
   WorkspaceBoard,
   WorkspaceGrid,
@@ -239,7 +239,7 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
       </WorkspaceBar>
       <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
       <MissionBanner feedback={feedback} final={false} valid={valid} done={done} next={next} />
-      <WorkspaceGrid mode={view.mode} showTable={showTable}>
+      <WorkspaceGrid view={view} blockCount={program.snapshot?.count} showTable={showTable}>
         <WorkspaceProgram hidden={view.mode === 'board'}>
           <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
             <ProgramCanvas
@@ -277,9 +277,6 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
           />
         </WorkspaceQTable>
       </WorkspaceGrid>
-      {view.mode === 'board' && (
-        <ProgramMiniPreview onExpand={view.openProgram} blockCount={program.snapshot?.count} />
-      )}
     </WorkspaceStage>
   );
 }
@@ -338,10 +335,14 @@ export default function CourseWorkspace() {
   const picker = useRef<HTMLButtonElement>(null);
   const focusPicker = useCallback(() => picker.current?.focus(), []);
   const strategy = useLessonProgress(noop, focusPicker, true);
-  const toggle = useCallback((index: number) => {
-    setCelebrated(null);
-    setMission(index);
-  }, []);
+  const change = usePanelChange('mission');
+  const toggle = useCallback(
+    (index: number) => {
+      setCelebrated(null);
+      change(index < mission, () => setMission(index));
+    },
+    [change, mission],
+  );
   const complete = useCallback(() => {
     setCompleted((previous) =>
       previous[mission] ? previous : previous.map((done, index) => done || index === mission),
@@ -350,48 +351,49 @@ export default function CourseWorkspace() {
   }, [mission]);
   const closeDialog = useCallback(() => setCelebrated(null), []);
   const next = useCallback(() => {
-    setCelebrated(null);
-    setMission((current) => Math.min(current + 1, missions.length - 1));
+    toggle(Math.min(mission + 1, missions.length - 1));
     picker.current?.focus();
-  }, []);
+  }, [mission, toggle]);
   const course = courseIndex(mission);
 
   return (
-    <div className="grid min-w-0 gap-3">
-      <div className="grid min-w-0 grid-cols-1 items-start gap-3 border-y py-3 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-center lg:gap-x-6">
-        <CoursePicker
-          missions={missions}
-          picker={picker}
-          selected={mission}
-          toggle={toggle}
-          completed={completed}
-        />
-        <MissionPrompt mission={mission} course={course} strategy={strategy} />
-      </div>
-      {mission === 0 && <WallLesson complete={complete} next={next} done={completed[0]} />}
-      {course !== undefined && (
-        <Lesson
-          key={course}
-          mission={course}
-          drafts={drafts}
-          done={completed[mission]}
+    <FlowPanel scope="mission" step={missions[mission][0] + strategy.step}>
+      <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-3 border-y py-3 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-center lg:gap-x-6">
+          <CoursePicker
+            missions={missions}
+            picker={picker}
+            selected={mission}
+            toggle={toggle}
+            completed={completed}
+          />
+          <MissionPrompt mission={mission} course={course} strategy={strategy} />
+        </div>
+        {mission === 0 && <WallLesson complete={complete} next={next} done={completed[0]} />}
+        {course !== undefined && (
+          <Lesson
+            key={course}
+            mission={course}
+            drafts={drafts}
+            done={completed[mission]}
+            next={next}
+            complete={complete}
+          />
+        )}
+        <ComparisonTask
+          active={mission === 8}
+          progress={strategy}
           next={next}
-          complete={complete}
+          onComplete={complete}
         />
-      )}
-      <ComparisonTask
-        active={mission === 8}
-        progress={strategy}
-        next={next}
-        onComplete={complete}
-      />
-      <MissionSuccessDialog
-        open={celebrated !== null}
-        insight={celebrated === null ? '' : missionInsights[celebrated]}
-        final={celebrated === missions.length - 1}
-        onClose={closeDialog}
-        onNext={next}
-      />
-    </div>
+        <MissionSuccessDialog
+          open={celebrated !== null}
+          insight={celebrated === null ? '' : missionInsights[celebrated]}
+          final={celebrated === missions.length - 1}
+          onClose={closeDialog}
+          onNext={next}
+        />
+      </div>
+    </FlowPanel>
   );
 }

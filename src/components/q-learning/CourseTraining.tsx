@@ -2,7 +2,6 @@ import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLe
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import WorkspaceStage, {
   BoardMiniPreview,
-  ProgramMiniPreview,
   WorkspaceBar,
   WorkspaceBoard,
   WorkspaceGrid,
@@ -20,6 +19,7 @@ import type { Step } from '@/lib/q-learning-command';
 import WorkspaceHeading from './WorkspaceHeading';
 import { customStart } from '@/lib/q-learning-layout';
 import { grid } from '@/lib/q-learning-grid';
+import { usePanelChange } from '@/components/ui/flow-panel';
 
 type TrainingProps = {
   commands?: Step[];
@@ -122,6 +122,7 @@ function useCourseTraining(
   busy: (locked: boolean) => void,
   onStart: () => void,
 ) {
+  const change = usePanelChange('workspace');
   const [layout, setLayout] = useState<readonly string[]>(grid);
   const [training, setTraining] = useState(initialTraining);
   const [trainer] = useState(() => createTraining(setTraining));
@@ -161,8 +162,8 @@ function useCourseTraining(
   }, [commands, layout, trainer, training.learning.table, reset, onStart]);
   const edit = useCallback(() => {
     reset();
-    trainer.reset();
-  }, [reset, trainer]);
+    change(true, trainer.reset);
+  }, [change, reset, trainer]);
   return {
     layout,
     setLayout,
@@ -224,7 +225,7 @@ export default function CourseTraining({
           onEdit={edit}
         />
       </WorkspaceBar>
-      <WorkspaceGrid mode={view.mode} showTable={showTable}>
+      <WorkspaceGrid view={view} blockCount={blockCount} showTable={showTable}>
         <WorkspaceProgram hidden={view.mode === 'board'}>
           {children}
           {view.mode === 'program' && (
@@ -273,9 +274,6 @@ export default function CourseTraining({
           />
         </WorkspaceQTable>
       </WorkspaceGrid>
-      {view.mode === 'board' && (
-        <ProgramMiniPreview onExpand={view.openProgram} blockCount={blockCount} />
-      )}
     </WorkspaceStage>
   );
 }

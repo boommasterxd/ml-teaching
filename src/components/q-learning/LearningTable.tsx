@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { type ChangeEvent, useCallback, useState } from 'react';
+import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
 import {
   type Learning,
   type Machine,
@@ -174,8 +175,9 @@ export function QTableCard({ machine, index, select, clear, disabled, flash }: T
     (event: ChangeEvent<HTMLSelectElement>) => select(Number(event.currentTarget.value)),
     [select],
   );
-  const showField = useCallback(() => setScope('field'), []);
-  const showAll = useCallback(() => setScope('all'), []);
+  const change = usePanelChange('table');
+  const showField = useCallback(() => change(true, () => setScope('field')), [change]);
+  const showAll = useCallback(() => change(false, () => setScope('all')), [change]);
 
   return (
     <Card
@@ -212,43 +214,45 @@ export function QTableCard({ machine, index, select, clear, disabled, flash }: T
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="grid min-w-0 grid-cols-1 gap-3 px-0">
-        {scope === 'field' ? (
-          <>
-            <NativeSelect
-              className="w-full"
-              aria-label="Feld auswählen"
-              value={index}
-              onChange={choose}
+      <FlowPanel scope="table" step={scope}>
+        <CardContent className="grid min-w-0 grid-cols-1 gap-3 px-0">
+          {scope === 'field' ? (
+            <>
+              <NativeSelect
+                className="w-full"
+                aria-label="Feld auswählen"
+                value={index}
+                onChange={choose}
+              >
+                {fields.map((field) => (
+                  <NativeSelectOption value={field} key={field}>
+                    {position(field)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <Values fields={fields} flash={flash} learning={learning} index={index} />
+              {last?.from === index && <Calculation {...machine} />}
+            </>
+          ) : (
+            <div className="max-h-96 overflow-y-auto">
+              <Values fields={fields} flash={flash} learning={learning} />
+            </div>
+          )}
+          <CardDescription>
+            Der Q-Wert schätzt, wie sehr sich eine Richtung auf diesem Feld lohnt.
+          </CardDescription>
+          {clear && (
+            <Button
+              variant="outline"
+              className="h-auto min-h-11 whitespace-normal"
+              disabled={disabled || !Object.keys(learning.table).length}
+              onClick={clear}
             >
-              {fields.map((field) => (
-                <NativeSelectOption value={field} key={field}>
-                  {position(field)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <Values fields={fields} flash={flash} learning={learning} index={index} />
-            {last?.from === index && <Calculation {...machine} />}
-          </>
-        ) : (
-          <div className="max-h-96 overflow-y-auto">
-            <Values fields={fields} flash={flash} learning={learning} />
-          </div>
-        )}
-        <CardDescription>
-          Der Q-Wert schätzt, wie sehr sich eine Richtung auf diesem Feld lohnt.
-        </CardDescription>
-        {clear && (
-          <Button
-            variant="outline"
-            className="h-auto min-h-11 whitespace-normal"
-            disabled={disabled || !Object.keys(learning.table).length}
-            onClick={clear}
-          >
-            Versuch und Q-Werte zurücksetzen
-          </Button>
-        )}
-      </CardContent>
+              Versuch und Q-Werte zurücksetzen
+            </Button>
+          )}
+        </CardContent>
+      </FlowPanel>
     </Card>
   );
 }

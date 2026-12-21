@@ -1,19 +1,11 @@
-import { Activity, ViewTransition, useCallback, useMemo } from 'react';
+import { Activity, useCallback, useMemo } from 'react';
 import type { TrainingPanelModules, TrainingStep } from './training-panel-loading';
 import type { CameraView } from './CameraControls';
+import { FlowPanel } from './ui/flow-panel';
 import type { PendingTrainingDialog } from './DeferredTrainingDialogs';
 import TrainingClassesPanel from './TrainingClassesPanel';
-import { useMotionPreference } from './ui/use-motion-preference';
 import { usePredictionSpacePreparation } from '@/hooks/usePredictionSpacePreparation';
 import type { useTrainingWorkspace } from '@/hooks/useTrainingWorkspace';
-
-const stepFlow = {
-  default: 'none',
-  'nav-forward': 'none',
-  'nav-back': 'none',
-  'training-forward': 'training-flow',
-  'training-back': 'training-flow',
-};
 
 type TrainingWorkspace = ReturnType<typeof useTrainingWorkspace>;
 
@@ -55,7 +47,6 @@ export default function TrainingPanels({
   onSelect: (step: TrainingStep) => void;
   onPrepare: (step: TrainingStep) => void;
 }) {
-  const { reduce } = useMotionPreference();
   const { resources, data, cardActions } = workspace;
   const { camera, prediction } = resources;
   const { classes } = data;
@@ -75,11 +66,7 @@ export default function TrainingPanels({
   );
   const trainingClassesPanelOnContinue = useCallback(() => onSelect('training'), [onSelect]);
   return (
-    <ViewTransition
-      name={`training-panel-${step}`}
-      default="none"
-      update={reduce ? 'none' : stepFlow}
-    >
+    <FlowPanel scope="training" step={step}>
       <div inert={!ready} className="training-panels" data-training-panel={step}>
         {step === 'images' && (
           <TrainingClassesPanel
@@ -131,6 +118,6 @@ export default function TrainingPanels({
           </Activity>
         )}
       </div>
-    </ViewTransition>
+    </FlowPanel>
   );
 }

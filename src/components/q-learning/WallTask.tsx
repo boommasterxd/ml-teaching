@@ -3,7 +3,6 @@ import QLearningGrid, { useSelectedField } from '@/components/QLearningGrid';
 import { type State, createRun, initialState, locked } from './program-run';
 import WorkspaceStage, {
   BoardMiniPreview,
-  ProgramMiniPreview,
   WorkspaceBar,
   WorkspaceBoard,
   WorkspaceGrid,
@@ -107,7 +106,7 @@ export default function WallLesson({
           />
         </WorkspaceBar>
         <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
-        <WorkspaceGrid mode={view.mode} showTable={false}>
+        <WorkspaceGrid view={view} blockCount={program.snapshot?.count} showTable={false}>
           <WorkspaceProgram hidden={view.mode === 'board'}>
             <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
               <ProgramCanvas
@@ -136,9 +135,6 @@ export default function WallLesson({
             />
           </WorkspaceBoard>
         </WorkspaceGrid>
-        {view.mode === 'board' && (
-          <ProgramMiniPreview onExpand={view.openProgram} blockCount={program.snapshot?.count} />
-        )}
       </WorkspaceStage>
     </>
   );

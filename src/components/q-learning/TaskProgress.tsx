@@ -2,8 +2,10 @@ import { Check, LockKeyhole } from 'lucide-react';
 import { type MouseEvent, useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { usePanelChange } from '@/components/ui/flow-panel';
 
 export function useLessonProgress(pause: () => void, focus: () => void, sequential = false) {
+  const change = usePanelChange('mission');
   const [step, setStep] = useState(1);
   const [completed, setCompleted] = useState(() => new Set<number>());
   const complete = useCallback((task: number) => {
@@ -20,9 +22,9 @@ export function useLessonProgress(pause: () => void, focus: () => void, sequenti
         return;
       }
       pause();
-      setStep(target);
+      change(target < step, () => setStep(target));
     },
-    [completed, pause, sequential, step],
+    [change, completed, pause, sequential, step],
   );
   const advance = useCallback(() => {
     select(step + 1);
@@ -58,7 +60,7 @@ export function TaskProgress({ lesson }: { lesson: Progress }) {
               value={step}
               variant={active ? 'default' : 'outline'}
               className={cn(
-                'min-h-11 gap-1 px-2 transition-none disabled:opacity-100 has-[>svg]:px-2',
+                'min-h-11 gap-1 px-2 disabled:opacity-100 has-[>svg]:px-2',
                 'text-xs max-[360px]:flex-col max-[360px]:gap-0 max-[360px]:px-1',
               )}
               onClick={choose}

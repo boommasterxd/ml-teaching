@@ -1,3 +1,10 @@
+:root:active-view-transition-type(training-forward, training-back) {
+  --training-workspace-inset: calc(
+    max(0px, (100vw - var(--page-content-max-width)) / 2) + var(--page-content-padding)
+  );
+  --training-travel: max(clamp(36px, 8vw, 72px), calc(var(--training-workspace-inset) + 1rem));
+}
+
 /* Only the changing content is captured. The persistent header stays interactive. */
 :root:active-view-transition-type(nav-forward, nav-back, training-forward, training-back) {
   view-transition-name: none;
