@@ -1,18 +1,9 @@
 import AnimatedLink from '@/components/AnimatedLink';
-import { Collapsible } from '@/components/ui/collapsible';
 import CourseWorkspace from '@/components/q-learning/CourseWorkspace';
 import { Heading } from '@/components/ui/typography';
-import { Lightbulb } from 'lucide-react';
-import RoundReplay from '@/components/q-learning/RoundReplay';
 import { learningPaths } from '@/lib/learning-paths';
 
 export const simulationTitle = 'Q-Learning-Simulation';
-const ideasLabel = (
-  <span>
-    <Lightbulb className="mx-1 inline size-5 text-primary" aria-hidden="true" /> Ideen zum
-    Ausprobieren
-  </span>
-);
 const back = ['nav-back'];
 
 export default function QLearningSimulationPage() {
@@ -33,22 +24,6 @@ export default function QLearningSimulationPage() {
         </AnimatedLink>
       </header>
       <CourseWorkspace />
-      <Collapsible
-        className="border-t text-sm"
-        label="Experiment · Wie lernt der Roboter über mehrere Runden?"
-      >
-        <RoundReplay />
-      </Collapsible>
-      <Collapsible className="border-t text-sm" label={ideasLabel}>
-        <ul className="grid list-disc gap-2 ps-5 pb-4">
-          <li>Findest du zwei Wege zum Ziel? Vergleiche die Punkte.</li>
-          <li>Welche Schritte kannst du mit einer Schleife wiederholen?</li>
-          <li>Wann lohnt es sich für den Roboter, eine neue Richtung auszuprobieren?</li>
-          <li>
-            Baue deine eigene Rechnung. Wie ändert sich der Q-Wert bei einer anderen Lernrate?
-          </li>
-        </ul>
-      </Collapsible>
     </div>
   );
 }

@@ -5,9 +5,8 @@ import { Heading, Text } from '@/components/ui/typography';
 import {
   type Machine,
   adjustValue,
-  alpha,
-  discount,
   executeStep,
+  percentages,
   valuesAt,
 } from '@/lib/q-learning-command';
 import { useMemo, useState } from 'react';
@@ -90,11 +89,12 @@ function explain(round: number, rate: number, future: number) {
   return 'Für den ersten Schritt zählt der beste Wert am zweiten Feld. Erst wenn der Weg zum Schatz dort die anderen Richtungen schlägt, wirkt der Schatz bis zum ersten Schritt zurück.';
 }
 
-export default function RoundReplay() {
+export default function RoundReplay({ showLearningRate }: { showLearningRate: boolean }) {
   const hydrated = useControlHydrated();
   const [round, setRound] = useState(1);
-  const [rate, setRate] = useState(alpha * 100);
-  const [future, setFuture] = useState(discount * 100);
+  const [learningRate, setRate] = useState(percentages.rate);
+  const rate = showLearningRate ? learningRate : 100;
+  const [future, setFuture] = useState(percentages.discount);
   const history = useMemo(() => replay(rate / 100, future / 100), [rate, future]);
   return (
     <section className="mx-auto max-w-4xl py-4" aria-labelledby="round-replay">
@@ -146,11 +146,13 @@ export default function RoundReplay() {
           </output>
           {hydrated && (
             <Collapsible className="border-t" label="Experiment · Wie lernt der Roboter?">
-              <Setting
-                label="Wie stark zählt die neue Erfahrung? (Lernrate)"
-                value={rate}
-                change={setRate}
-              />
+              {showLearningRate && (
+                <Setting
+                  label="Wie stark zählt die neue Erfahrung? (Lernrate)"
+                  value={rate}
+                  change={setRate}
+                />
+              )}
               <Setting label="Wie stark zählt die Zukunft?" value={future} change={setFuture} />
               <p>
                 Alle Runden werden mit deinen Einstellungen neu berechnet. Probiere 0 % und 100 %
