@@ -155,9 +155,11 @@ export function Board({
   inspection,
   layout,
   paint,
+  preview,
   outline,
 }: Pick<typeof initialRound, 'row' | 'column' | 'comparison' | 'returning'> & {
   inspection?: Inspection;
+  preview?: boolean;
   outline?: 'border-foreground/50' | 'border-foreground/35';
   layout?: readonly string[];
   paint?: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -171,6 +173,7 @@ export function Board({
     <div
       className={cn(
         'grid grid-cols-5 gap-1.5',
+        preview && 'gap-1 [&>div]:rounded-[20%]',
         layout?.[0].length === 3 && 'grid-cols-3',
         comparison && 'grid-cols-7 gap-1',
       )}
