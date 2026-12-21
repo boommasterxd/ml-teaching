@@ -1,6 +1,5 @@
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { type Editor, type createRun, initialState, locked, phases } from './program-run';
-import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import BlockControls from './BlockControls';
 import { Button } from '@/components/ui/button';
@@ -16,6 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Square } from '@/components/icons/square';
 import { StepForward } from '@/components/icons/step-forward';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
+import { displayValue } from '@/lib/q-learning-command';
 import { programIssue } from './program';
 
 const prepareEditor = createRetryableLoader(() => import('./editor'));
@@ -162,8 +162,6 @@ function RunStatus({ snapshot, phase, mission }: Pick<Program, 'snapshot' | 'pha
     <output className="flex items-center gap-2 text-sm font-medium">
       <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
       {mission !== undefined && phase === 'end' ? 'Programm beendet' : phases[phase]}
-      {phase === 'limit' &&
-        ` · Maximal ${maxMoves} Schritte, ${maxCommands} Blöcke oder ${maxRunMs / 1000} Sekunden`}
     </output>
   );
 }

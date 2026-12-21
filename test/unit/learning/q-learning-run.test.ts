@@ -128,7 +128,7 @@ it('ends long chains after the movement budget', () => {
     reply();
     vi.advanceTimersByTime(600);
   }
-  expect(state()).toMatchObject({ phase: 'limit', round: { steps: maxMoves } });
+  expect(state()).toMatchObject({ phase: 'moveLimit', round: { steps: maxMoves } });
 });
 
 const reward = { kind: 'source', key: 'reward' } as const;

@@ -1,4 +1,11 @@
-import { type Command, type Machine, type StepResult, maxRunMs } from '@/lib/q-learning-command';
+import {
+  type Command,
+  type Machine,
+  type StepResult,
+  maxCommands,
+  maxMoves,
+  maxRunMs,
+} from '@/lib/q-learning-command';
 import { Program, isMove, programIssue } from './program';
 import { type Round, initialRound, wallStart } from '@/lib/q-learning-grid';
 import { customStart } from '@/lib/q-learning-layout';
@@ -16,7 +23,9 @@ export const phases = {
   stopped: 'Gestoppt',
   end: 'Ziel verfehlt. Prüfe die Reihenfolge deiner Blöcke.',
   goal: 'Ziel erreicht',
-  limit: 'Limit erreicht',
+  moveLimit: `Versuch beendet. Der Roboter hat die Grenze von ${maxMoves} Schritten erreicht.`,
+  commandLimit: `Versuch beendet. Das Programm hat ${maxCommands} Blöcke ausgeführt.`,
+  limit: `Versuch beendet. Das Zeitlimit von ${maxRunMs / 1000} Sekunden ist erreicht.`,
   error: 'Fehler',
 } as const;
 type Phase = keyof typeof phases;

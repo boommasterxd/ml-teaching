@@ -43,7 +43,7 @@ const tasks = [
 ];
 const hints = [
   'Der Roboter muss sich erst entscheiden und dann losgehen.',
-  'Nutze unter „Kontrolle“ die Schleife „wiederhole bis“ mit einer Bedingung aus „Wahrnehmung“ (ob das Ziel erreicht ist) und setze die bisherigen Schritte hinein. Nach spätestens 40 Schritten endet der Versuch.',
+  'Was muss der Roboter wiederholen, solange er noch nicht am Ziel ist?',
   'Wann stehen die Punkte eines Zugs fest? Eine Mauer bringt −2, ein freies Feld −1, der Schatz +10.',
   'Folgewert bedeutet der beste Q-Wert am nächsten Feld. Am Schatz ist er 0, denn dort endet die Runde.',
   'Bestimme zuerst den Unterschied zum alten Q-Wert und nutze dann einen Teil davon. Aus 2 wird bei einem Zielwert von 6 also 4.',
