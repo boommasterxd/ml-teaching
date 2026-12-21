@@ -1,31 +1,4 @@
-import type { IRegularForbiddenRuleType } from 'dependency-cruiser';
-import { registerHooks } from 'node:module';
-
-// TypeScript 7.0 lacks the compiler API. Scope both version and API lookup to
-// dependency-cruiser initialization. Remove with the native API migration (#205).
-async function loadAnalyzer() {
-  const analyzer = import.meta.resolve('dependency-cruiser').replace(/main\/index\.mjs$/, '');
-  const compiler = import.meta.resolve('typescript-cruiser');
-  const manifest = import.meta.resolve('typescript-cruiser/package.json');
-  const hook = registerHooks({
-    resolve(specifier, context, next) {
-      if (context.parentURL?.startsWith(analyzer)) {
-        if (specifier === 'typescript') {
-          return { url: compiler, shortCircuit: true };
-        }
-        if (specifier === 'typescript/package.json') {
-          return { url: manifest, shortCircuit: true };
-        }
-      }
-      return next(specifier, context);
-    },
-  });
-  try {
-    return await import('dependency-cruiser');
-  } finally {
-    hook.deregister();
-  }
-}
+import { type IRegularForbiddenRuleType, cruise } from 'dependency-cruiser';
 
 const workspaceLoader = '^src/components/training/training-workspace-loader\\.ts$';
 const forbidden: IRegularForbiddenRuleType[] = [
@@ -63,7 +36,6 @@ const forbidden: IRegularForbiddenRuleType[] = [
 ];
 
 export async function analyzeSources() {
-  const { cruise } = await loadAnalyzer();
   const { output, exitCode } = await cruise(
     ['src'],
     {
