@@ -86,7 +86,8 @@ test('a learner can assemble the update, keep it across attempts and change the 
   page,
 }) => {
   await page.goto(learningPaths.qLearningPractice);
-  await page.getByLabel('Mission auswählen').selectOption('points');
+  await page.getByRole('button', { name: /Mission auswählen/ }).click();
+  await page.getByRole('menuitemradio', { name: /Punkte merken/ }).click();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();

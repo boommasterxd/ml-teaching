@@ -1,7 +1,6 @@
 'use client';
 
 import './editor.css';
-import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { CoursePicker, comparisonInstructions } from './WorkspaceHeading';
 import { type Drafts, courseSeed } from './course-draft';
 import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
@@ -19,6 +18,7 @@ import WorkspaceStage, {
 } from './WorkspaceStage';
 import { accepts, choiceLength, courseBody, recipes } from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Collapsible } from '@/components/ui/collapsible';
 import ComparisonTask from './ComparisonTask';
@@ -335,12 +335,12 @@ export default function CourseWorkspace() {
   const [celebrated, setCelebrated] = useState<number | null>(null);
   const [drafts] = useState<Drafts>(() => new Map());
   const [completed, setCompleted] = useState(() => missions.map(() => false));
-  const picker = useRef<HTMLSelectElement>(null);
+  const picker = useRef<HTMLButtonElement>(null);
   const focusPicker = useCallback(() => picker.current?.focus(), []);
   const strategy = useLessonProgress(noop, focusPicker, true);
-  const toggle = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
+  const toggle = useCallback((index: number) => {
     setCelebrated(null);
-    setMission(event.currentTarget.selectedIndex);
+    setMission(index);
   }, []);
   const complete = useCallback(() => {
     setCompleted((previous) =>
@@ -360,10 +360,9 @@ export default function CourseWorkspace() {
     <div className="grid min-w-0 gap-3">
       <div className="grid min-w-0 grid-cols-1 items-start gap-3 border-y py-3 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-center lg:gap-x-6">
         <CoursePicker
-          label="Mission"
           missions={missions}
           picker={picker}
-          selected={missions[mission][0]}
+          selected={mission}
           toggle={toggle}
           completed={completed}
         />
