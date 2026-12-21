@@ -11,9 +11,9 @@ export function clientIcon<T extends string>(
   Animated: ComponentType<IconProps<T>>,
   Fallback: LucideIcon,
 ) {
-  return function ClientIcon(props: IconProps<T>) {
+  return function ClientIcon({ deferMotion, ...props }: IconProps<T> & { deferMotion?: boolean }) {
     const motionReady = useMotionStart();
-    if (motionReady) {
+    if (motionReady && !deferMotion) {
       return <Animated {...props} />;
     }
     const hidden = props['aria-hidden'];

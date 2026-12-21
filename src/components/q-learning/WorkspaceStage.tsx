@@ -1,13 +1,17 @@
 'use client';
 
-import { Blocks, Columns2, Map as MapIcon, Maximize2, TableProperties } from 'lucide-react';
 import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
 import { type MouseEvent, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { Blocks } from '@/components/icons/blocks';
 import { Board } from '@/components/QLearningGrid';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Columns2 } from '@/components/icons/columns-2';
 import { FieldSet } from '@/components/ui/field';
 import type { Machine } from '@/lib/q-learning-command';
+import { Map as MapIcon } from '@/components/icons/map';
+import { Maximize2 } from '@/components/icons/maximize-2';
+import { TableProperties } from '@/components/icons/table-properties';
 import { cn } from '@/lib/utils';
 import { wallIndex } from '@/lib/q-learning-grid';
 
@@ -185,12 +189,12 @@ function MiniPreview({
       <Button
         variant="ghost"
         onClick={onExpand}
-        aria-label={kind === 'board' ? label + ' vergrößern' : 'Programm öffnen'}
         className="group grid h-auto w-full grid-cols-1 justify-stretch gap-2 rounded-[inherit] p-3 text-left text-xs whitespace-normal"
       >
         <span className="flex items-center gap-1.5">
           <Icon className="size-3.5 text-primary" aria-hidden="true" />
           <span className="me-auto truncate">{label}</span>
+          <span className="sr-only">{kind === 'board' ? 'vergrößern' : 'öffnen'}</span>
           <Maximize2
             className="size-3.5 text-muted-foreground transition-colors group-hover:text-primary"
             aria-hidden="true"
@@ -268,7 +272,7 @@ function ProgramMiniPreview({
           className="robot-canvas pointer-events-none grid aspect-square w-full place-items-center rounded-[0.375rem] border border-border/60 p-2"
         >
           {blockCount === undefined ? (
-            <Blocks className="size-6 text-muted-foreground" />
+            <Blocks aria-hidden="true" className="size-6 text-muted-foreground" />
           ) : (
             <svg
               className="size-full min-h-0 min-w-0 fill-white text-base font-bold"

@@ -3,9 +3,9 @@ import { type Learning, directionKeys, directions } from '@/lib/q-learning-comma
 import { Button } from '@/components/ui/button';
 import DirectionValues from './DirectionValues';
 import { cn } from '@/lib/utils';
+import { directionIcons } from './direction-icons';
 import { grid } from '@/lib/q-learning-grid';
 
-const arrows = { up: '↑', right: '→', down: '↓', left: '←' };
 const width = grid[0].length;
 
 export function position(index: number) {
@@ -19,6 +19,11 @@ function preference(values?: Learning['table'][number]) {
   const best = Math.max(...Object.values(values));
   const options = directionKeys.filter((key) => values[key] === best);
   return options.length === 1 ? options[0] : undefined;
+}
+
+function BestDirection({ direction }: { direction: keyof typeof directionIcons }) {
+  const Icon = directionIcons[direction];
+  return <Icon aria-hidden="true" animate={false} className="size-[1em]" />;
 }
 
 function neighbor(index: number, key: string, layout: readonly string[]) {
@@ -114,7 +119,7 @@ export default function FieldChoice({
             selected && shown && 'text-base',
           )}
         >
-          {arrows[best]}
+          <BestDirection direction={best} />
         </span>
       )}
       {selected && shown && tile !== 'G' && (

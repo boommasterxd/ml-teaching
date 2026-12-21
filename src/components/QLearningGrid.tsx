@@ -1,15 +1,5 @@
 'use client';
 
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Bot,
-  BrickWall,
-  CircleDot,
-  Gem,
-} from 'lucide-react';
 import FieldChoice, { type Inspection } from './q-learning/FieldChoice';
 import { type Learning, type Machine, cellIndex, isDirection } from '@/lib/q-learning-command';
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
@@ -24,21 +14,26 @@ import {
   wallIndex,
   wallStart,
 } from '@/lib/q-learning-grid';
+import { Bot } from '@/components/icons/bot';
+import { BrickWall } from '@/components/icons/brick-wall';
 import { Button } from './ui/button';
+import { CircleDot } from '@/components/icons/circle-dot';
 import { Collapsible } from '@/components/ui/collapsible';
 import { FieldSet } from './ui/field';
+import { Gem } from '@/components/icons/gem';
 import { Label } from './ui/label';
 import LearningTable from './q-learning/LearningTable';
 import { RoundResult } from './q-learning/RoundResult';
 import { Switch } from './ui/switch';
 import WorkspaceHeading from './q-learning/WorkspaceHeading';
 import { cn } from '@/lib/utils';
+import { directionIcons } from './q-learning/direction-icons';
 
 const controls = [
-  ['up', 'Oben', ArrowUp],
-  ['right', 'Rechts', ArrowRight],
-  ['down', 'Unten', ArrowDown],
-  ['left', 'Links', ArrowLeft],
+  ['up', 'Oben', directionIcons.up],
+  ['right', 'Rechts', directionIcons.right],
+  ['down', 'Unten', directionIcons.down],
+  ['left', 'Links', directionIcons.left],
 ] as const;
 
 const landmarks = { S: 'Start', '#': 'Mauer', G: 'Schatz' };
@@ -124,8 +119,8 @@ function Cell({
         occupied && 'border-primary bg-primary text-primary-foreground',
       )}
     >
-      {tile === '#' && <BrickWall className="size-4/5" />}
-      {occupied && <Bot className={points ? 'size-1/2 self-end' : 'size-3/5'} />}
+      {tile === '#' && <BrickWall aria-hidden="true" className="size-4/5" />}
+      {occupied && <Bot aria-hidden="true" className={points ? 'size-1/2 self-end' : 'size-3/5'} />}
       {points && (
         <span
           className={cn(
@@ -138,7 +133,10 @@ function Cell({
         </span>
       )}
       {(tile === 'G' || tile === 'S') && (
-        <Marker className={occupied ? 'absolute top-[5%] right-[5%] size-1/4' : 'size-1/2'} />
+        <Marker
+          aria-hidden="true"
+          className={occupied ? 'absolute top-[5%] right-[5%] size-1/4' : 'size-1/2'}
+        />
       )}
       {children}
     </div>
@@ -274,7 +272,7 @@ function DirectionButtons({
           focusableWhenDisabled
           onClick={onClick}
         >
-          <Icon aria-hidden="true" />
+          <Icon data-icon={labeled ? 'inline-start' : undefined} aria-hidden="true" />
           {labeled && label}
         </Button>
       ))}

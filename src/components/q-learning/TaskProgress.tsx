@@ -1,6 +1,7 @@
-import { Check, LockKeyhole } from 'lucide-react';
 import { type MouseEvent, useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Check } from '@/components/icons/check';
+import { LockKeyhole } from '@/components/icons/lock-keyhole';
 import { cn } from '@/lib/utils';
 import { usePanelChange } from '@/components/ui/flow-panel';
 

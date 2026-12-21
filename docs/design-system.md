@@ -1028,8 +1028,16 @@ Check initial styles and optimizer sources directly in the production browser wh
 changing this path.
 
 The official animated Lucide catalog lacks the existing Brain, Calculator, Car, Cat, Dog,
-ImagePlus, Square, SwitchCamera and VideoOff producers. Their original Lucide
-geometry lives in `src/components/animated-icon-glyphs.ts`;
+ImagePlus, Square, SwitchCamera and VideoOff producers and several Q-learning
+symbols. Their original Lucide geometry lives in `src/components/animated-icon-glyphs.ts`
+and `src/components/learning-icon-glyphs.ts`. Q-learning controls and the native
+select use the shared action feedback for one gesture on hover, focus or press.
+The select keeps its native picker and does not scale on press. Direction buttons,
+field markers, value badges and replay items share the same four arrow components.
+Field data stays still while reading values. Arrows between numeric values are
+textual notation. The theme switch defers its shared icon animation until intent
+and uses the static moon for the bootstrapped dark theme before hydration.
+The adapter in
 `src/components/animated-icon-fallbacks.tsx` composes the public Animate UI
 IconWrapper, context, variants and Motion SVG APIs. They receive the same
 whole-control interaction, tempo and reduced-motion behavior. They retain static

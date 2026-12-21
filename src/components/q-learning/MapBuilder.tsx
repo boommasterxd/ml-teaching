@@ -1,9 +1,12 @@
-import { BrickWall, CircleDot, Eraser, Gem } from 'lucide-react';
 import { type MouseEvent, useCallback, useState } from 'react';
 import { type Tool, customStart, paint, tools } from '@/lib/q-learning-layout';
 import { Board } from '@/components/QLearningGrid';
+import { BrickWall } from '@/components/icons/brick-wall';
 import { Button } from '@/components/ui/button';
+import { CircleDot } from '@/components/icons/circle-dot';
+import { Eraser } from '@/components/icons/eraser';
 import { FieldSet } from '@/components/ui/field';
+import { Gem } from '@/components/icons/gem';
 import { position } from './FieldChoice';
 
 const icons = { '#': BrickWall, '.': Eraser, G: Gem, S: CircleDot };
@@ -68,7 +71,7 @@ export default function MapBuilder({ layout, change, route }: Props) {
                 variant={tool === key ? 'default' : 'outline'}
                 aria-pressed={tool === key}
               >
-                <Icon aria-hidden="true" />
+                <Icon data-icon="inline-start" aria-hidden="true" />
                 {tools[key]}
               </Button>
             );

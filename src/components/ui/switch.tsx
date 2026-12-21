@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import { motionTokens, useTempoTransition } from '@animate-ui/react/utils/motion';
 import { ActionFeedback } from './action-feedback';
-import { Toggle } from '@base-ui/react/toggle';
+import { Toggle } from '@animate-ui/react/primitives/base-ui/toggle';
 import { cn } from '@/lib/utils';
 import { useCallback } from 'react';
 import { useControlRef } from './use-control-hydration';

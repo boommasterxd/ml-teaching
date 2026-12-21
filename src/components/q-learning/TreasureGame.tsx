@@ -1,12 +1,14 @@
 'use client';
 
-import { ArrowRight, ArrowUp, RotateCcw } from 'lucide-react';
 import { type MouseEvent, useCallback, useState } from 'react';
 import { move, startRound } from '@/lib/q-learning-grid';
+import { ArrowRight } from '@/components/icons/arrow-right';
+import { ArrowUp } from '@/components/icons/arrow-up';
 import { Board } from '@/components/QLearningGrid';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FieldSet } from '@/components/ui/field';
+import { RotateCcw } from '@/components/icons/rotate-ccw';
 import { updatedEstimate } from '@/lib/q-learning-command';
 import { useDrive } from './strategy-run';
 
@@ -134,7 +136,7 @@ export default function TreasureGame() {
             onClick={restart}
             ref={focusRestart}
           >
-            <RotateCcw aria-hidden="true" />
+            <RotateCcw data-icon="inline-start" aria-hidden="true" />
             Noch einmal
           </Button>
         ) : (
@@ -143,11 +145,11 @@ export default function TreasureGame() {
             className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:min-h-12 [&_button]:px-1 max-sm:[&_button]:flex-col"
           >
             <Button value="up" disabled={moving} focusableWhenDisabled onClick={choose}>
-              <ArrowUp aria-hidden="true" />
+              <ArrowUp data-icon="inline-start" aria-hidden="true" />
               Nach oben
             </Button>
             <Button value="right" disabled={moving} focusableWhenDisabled onClick={choose}>
-              <ArrowRight aria-hidden="true" />
+              <ArrowRight data-icon="inline-start" aria-hidden="true" />
               Nach rechts
             </Button>
           </FieldSet>

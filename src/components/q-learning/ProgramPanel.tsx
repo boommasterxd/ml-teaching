@@ -1,6 +1,5 @@
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { type Editor, type createRun, initialState, locked, phases } from './program-run';
-import { Pause, Play, RotateCcw, Square, StepForward } from 'lucide-react';
 import { displayValue, maxCommands, maxMoves, maxRunMs } from '@/lib/q-learning-command';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import BlockControls from './BlockControls';
@@ -8,9 +7,14 @@ import { Button } from '@/components/ui/button';
 import type { Category } from './catalog';
 import type { Edit } from './editor';
 import { FieldSet } from '@/components/ui/field';
+import { Pause } from '@/components/icons/pause';
+import { Play } from '@/components/icons/play';
+import { RotateCcw } from '@/components/icons/rotate-ccw';
 import { RoundResult } from './RoundResult';
 import type { Seed } from './course-draft';
 import { Spinner } from '@/components/ui/spinner';
+import { Square } from '@/components/icons/square';
+import { StepForward } from '@/components/icons/step-forward';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { programIssue } from './program';
 
@@ -207,11 +211,15 @@ export function RunButtons({
         focusableWhenDisabled
         onClick={toggle}
       >
-        {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+        {running ? (
+          <Pause data-icon="inline-start" aria-hidden="true" />
+        ) : (
+          <Play data-icon="inline-start" aria-hidden="true" />
+        )}
         {running ? 'Pause' : startLabel}
       </Button>
       <Button variant="outline" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
-        <StepForward aria-hidden="true" />
+        <StepForward data-icon="inline-start" aria-hidden="true" />
         Einzelschritt
       </Button>
       <Button
@@ -220,11 +228,11 @@ export function RunButtons({
         focusableWhenDisabled
         onClick={run.stop}
       >
-        <Square aria-hidden="true" />
+        <Square data-icon="inline-start" aria-hidden="true" />
         Stopp
       </Button>
       <Button variant="ghost" onClick={reset}>
-        <RotateCcw aria-hidden="true" />
+        <RotateCcw data-icon="inline-start" aria-hidden="true" />
         Neuer Versuch
       </Button>
     </FieldSet>
