@@ -16,19 +16,27 @@ export function Collapsible({
   children,
   className,
   label,
+  onOpenChange,
   variant = 'default',
   lazy = false,
 }: {
   children: ReactNode;
   className?: string;
   label: ReactNode;
+  onOpenChange?: (open: boolean) => void;
   variant?: keyof typeof variants;
   lazy?: boolean;
 }) {
   const hydrated = useControlHydrated();
   // Sliders need a visible first measurement. Preserve their state on later opens.
   const [visited, setVisited] = useState(false);
-  const rememberOpen = useCallback(() => setVisited(true), []);
+  const rememberOpen = useCallback(
+    (open: boolean) => {
+      setVisited(true);
+      onOpenChange?.(open);
+    },
+    [onOpenChange],
+  );
   return (
     <Primitive.Root onOpenChange={rememberOpen} data-slot="collapsible" className={className}>
       <Primitive.Trigger
