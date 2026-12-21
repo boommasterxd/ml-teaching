@@ -8,10 +8,11 @@ import {
 } from '@animate-ui/react/icons';
 import { type Variants, motion } from 'motion/react';
 import { glyphs } from './animated-icon-glyphs';
+import { learningGlyphs } from './learning-icon-glyphs';
 
 type ProjectIconProps = IconProps<'default'>;
 type GlyphNode = readonly [
-  tag: 'path' | 'circle' | 'rect',
+  tag: 'path' | 'circle' | 'rect' | 'line',
   attributes: Readonly<Record<string, string>>,
 ];
 
@@ -86,3 +87,17 @@ export const ImagePlus = /* @__PURE__ */ projectIcon(glyphs.ImagePlus, pulse);
 export const Square = /* @__PURE__ */ projectIcon(glyphs.Square, pulse);
 export const SwitchCamera = /* @__PURE__ */ projectIcon(glyphs.SwitchCamera, acknowledge);
 export const VideoOff = /* @__PURE__ */ projectIcon(glyphs.VideoOff, pulse);
+export const BrickWall = /* @__PURE__ */ projectIcon(learningGlyphs.BrickWall, pulse);
+export const CircleDot = /* @__PURE__ */ projectIcon(learningGlyphs.CircleDot, pulse);
+export const Gem = /* @__PURE__ */ projectIcon(learningGlyphs.Gem, pulse);
+export const GitFork = /* @__PURE__ */ projectIcon(learningGlyphs.GitFork, pulse);
+export const Move = /* @__PURE__ */ projectIcon(learningGlyphs.Move, travel);
+export const Repeat2 = /* @__PURE__ */ projectIcon(learningGlyphs.Repeat2, travel);
+export const Scan = /* @__PURE__ */ projectIcon(learningGlyphs.Scan, pulse);
+export const Variable = /* @__PURE__ */ projectIcon(learningGlyphs.Variable, pulse);
+export const Eraser = /* @__PURE__ */ projectIcon(learningGlyphs.Eraser, acknowledge);
+export const Map = /* @__PURE__ */ projectIcon(learningGlyphs.Map, pulse);
+export const Maximize2 = /* @__PURE__ */ projectIcon(learningGlyphs.Maximize2, pulse);
+export const Columns2 = /* @__PURE__ */ projectIcon(learningGlyphs.Columns2, pulse);
+export const TableProperties = /* @__PURE__ */ projectIcon(learningGlyphs.TableProperties, pulse);
+export const StepForward = /* @__PURE__ */ projectIcon(learningGlyphs.StepForward, travel);

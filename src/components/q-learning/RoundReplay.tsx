@@ -11,11 +11,14 @@ import {
 } from '@/lib/q-learning-command';
 import { useMemo, useState } from 'react';
 import { Collapsible } from '@/components/ui/collapsible';
+import { Item } from '@/components/ui/item';
 import { Slider } from '@/components/ui/slider';
+import { directionIcons } from './direction-icons';
 import { initialRound } from '@/lib/q-learning-grid';
 import { number } from '@/lib/q-learning-example';
 import { useControlHydrated } from '@/components/ui/use-control-hydration';
 
+const stepElement = <span />;
 const path = [
   { field: 2, direction: 'right' },
   { field: 3, direction: 'right' },
@@ -127,18 +130,25 @@ export default function RoundReplay({ showLearningRate }: { showLearningRate: bo
           <output className="grid gap-4">
             <span className="grid gap-2 sm:grid-cols-3">
               {path.map(({ direction, field }, index) => {
+                const Icon = directionIcons[direction];
                 const value = valuesAt(history[round].learning, field)[direction];
                 const old = valuesAt(history[Math.max(0, round - 1)].learning, field)[direction];
                 return (
-                  <span key={field} className="grid gap-1 rounded-xl bg-muted p-3 tabular-nums">
-                    <strong>
-                      {index + 1}. {direction === 'down' ? '↓ Zum Schatz' : '→ Nach rechts'}
+                  <Item
+                    key={field}
+                    render={stepElement}
+                    variant="muted"
+                    className="grid gap-1 rounded-xl border-0 bg-muted p-3 tabular-nums"
+                  >
+                    <strong className="flex items-center gap-1">
+                      {index + 1}. <Icon aria-hidden="true" className="size-4" />
+                      {direction === 'down' ? 'Zum Schatz' : 'Nach rechts'}
                     </strong>
                     <span>{index === 2 ? '+10 Punkte' : '−1 Punkt'}</span>
                     <span>
                       Q-Wert {number(old)} → <strong>{number(value)}</strong>
                     </span>
-                  </span>
+                  </Item>
                 );
               })}
             </span>

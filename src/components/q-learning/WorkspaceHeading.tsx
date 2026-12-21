@@ -1,4 +1,3 @@
-import { Check, Map as MapIcon, Maximize2 } from 'lucide-react';
 import { DisclosureTriggerLabel, disclosureTriggerStyle } from '@/components/ui/disclosure-trigger';
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu-trigger';
 import {
@@ -10,6 +9,9 @@ import type { ReactNode, Ref } from 'react';
 import { useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CardTitle } from '@/components/ui/card';
+import { Check } from '@/components/icons/check';
+import { Map as MapIcon } from '@/components/icons/map';
+import { Maximize2 } from '@/components/icons/maximize-2';
 import { cn } from '@/lib/utils';
 
 export function WorkspaceToolbar({ children }: { children: ReactNode }) {

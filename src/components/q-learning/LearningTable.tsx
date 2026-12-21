@@ -20,10 +20,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { ArrowRight } from '@/components/icons/arrow-right';
 import { Button } from '@/components/ui/button';
 import { Collapsible } from '@/components/ui/collapsible';
 import type { Direction } from '@/lib/q-learning-grid';
-import { TableProperties } from 'lucide-react';
+import { TableProperties } from '@/components/icons/table-properties';
 import { grid } from '@/lib/q-learning-grid';
 import { number } from '@/lib/q-learning-example';
 import { position } from './FieldChoice';
@@ -91,7 +92,7 @@ function Values({
                         <span className="sr-only">
                           Aktualisiert von {displayValue(last.old)} auf{' '}
                         </span>
-                        <span aria-hidden="true">→ </span>
+                        <ArrowRight aria-hidden="true" className="me-1 inline size-3" animate />
                       </>
                     )}
                     {displayValue(values[key])}

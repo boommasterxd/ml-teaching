@@ -1,5 +1,5 @@
 import { Collapsible } from '@/components/ui/collapsible';
-import { Lightbulb } from 'lucide-react';
+import { Lightbulb } from '@/components/icons/lightbulb';
 import RoundReplay from './RoundReplay';
 
 export const missions = [

@@ -1,19 +1,3 @@
-import {
-  Brain,
-  Calculator,
-  Eye,
-  GitFork,
-  Move,
-  Redo2,
-  Repeat2,
-  Scan,
-  SlidersHorizontal,
-  Trash2,
-  Undo2,
-  Variable,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
 import { type Category, categories, categoryKeys, isCategory } from './catalog';
 import { type Editor, type State, locked } from './program-run';
 import { FieldError, FieldSet } from '@/components/ui/field';
@@ -26,13 +10,27 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { Brain } from '@/components/icons/brain';
 import { Button } from '@/components/ui/button';
+import { Calculator } from '@/components/icons/calculator';
 import { Card } from '@/components/ui/card';
 import type { Edit } from './editor';
+import { Eye } from '@/components/icons/eye';
+import { GitFork } from '@/components/icons/git-fork';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Move } from '@/components/icons/move';
+import { Redo2 } from '@/components/icons/redo-2';
+import { Repeat2 } from '@/components/icons/repeat-2';
+import { Scan } from '@/components/icons/scan';
 import { Slider } from '@/components/ui/slider';
+import { SlidersHorizontal } from '@/components/icons/sliders-horizontal';
+import { Trash2 } from '@/components/icons/trash2';
+import { Undo2 } from '@/components/icons/undo-2';
+import { Variable } from '@/components/icons/variable';
 import { WorkspaceToolbar } from './WorkspaceHeading';
+import { ZoomIn } from '@/components/icons/zoom-in';
+import { ZoomOut } from '@/components/icons/zoom-out';
 import { maxBlocks } from '@/lib/q-learning-command';
 
 type Snapshot = ReturnType<Editor['snapshot']>;
@@ -191,7 +189,7 @@ function Categories({
             disabled={disabled}
             onClick={select}
           >
-            <Icon aria-hidden="true" />
+            <Icon data-icon="inline-start" aria-hidden="true" />
             {categories[key].label}
           </Button>
         );

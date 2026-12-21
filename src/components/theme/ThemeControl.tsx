@@ -1,6 +1,5 @@
 'use client';
 
-import { Moon as StaticMoon, Sun as StaticSun } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useMenuModule, usePendingMenuDismissal } from '../use-menu-module';
 import Button from '../Button';
@@ -54,8 +53,6 @@ function ThemeSwitch({ animate }: { animate: boolean }) {
   const { preference, select } = useTheme();
   const initial = preference.revision === 0;
   const label = useId();
-  const MoonIcon = animate ? Moon : StaticMoon;
-  const SunIcon = animate ? Sun : StaticSun;
   return (
     <>
       <span id={label} className="sr-only">
@@ -71,11 +68,11 @@ function ThemeSwitch({ animate }: { animate: boolean }) {
         onCheckedChange={useCallback((dark) => select(dark ? 'dark' : 'light'), [select])}
       >
         {preference.resolved === 'dark' ? (
-          <MoonIcon aria-hidden="true" />
+          <Moon deferMotion={!animate} aria-hidden="true" />
         ) : (
-          <SunIcon className="theme-switch-initial-sun" aria-hidden="true" />
+          <Sun deferMotion={!animate} className="theme-switch-initial-sun" aria-hidden="true" />
         )}
-        {initial && <StaticMoon className="theme-switch-initial-moon" aria-hidden="true" />}
+        {initial && <Moon deferMotion className="theme-switch-initial-moon" aria-hidden="true" />}
       </Switch>
     </>
   );
