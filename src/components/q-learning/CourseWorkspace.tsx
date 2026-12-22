@@ -1,10 +1,13 @@
 'use client';
 
 import './editor.css';
+import { Bubble, BubbleContent } from '@/components/ui/bubble';
 import { CoursePicker, comparisonInstructions } from './WorkspaceHeading';
 import { type Drafts, courseSeed } from './course-draft';
 import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
+import { Message, MessageAvatar, MessageContent } from '@/components/ui/message';
 import { MissionExtras, missions } from './MissionExtras';
+import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
 import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
 import { TaskProgress, useLessonProgress } from './TaskProgress';
@@ -19,7 +22,7 @@ import WorkspaceStage, {
 } from './WorkspaceStage';
 import { accepts, choiceLength, courseBody, recipes } from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bot } from '@/components/icons/bot';
 import { Button } from '@/components/ui/button';
 import { Collapsible } from '@/components/ui/collapsible';
 import ComparisonTask from './ComparisonTask';
@@ -32,24 +35,48 @@ import WallLesson from './WallTask';
 import { choiceIssue } from '@/lib/q-learning-choice';
 
 const tasks = [
-  'Lass den Roboter einen Schritt in eine zufällige Richtung gehen.',
-  'Ein Schritt reicht selten. Lass den Roboter immer wieder neu losen und gehen, bis er den Schatz findet.',
-  'Was hat der Zug gebracht? Nimm seine Punkte und speichere sie als Q-Wert. So merkt sich der Roboter, wie gut diese Richtung auf diesem Feld war.',
-  'Auch der nächste Zug zählt. Nimm den besten Q-Wert am neuen Feld, behalte 90 % davon und addiere die Punkte des Zugs.',
-  'Ändere den alten Q-Wert nur um die Hälfte des Unterschieds zum neuen Ergebnis. So zählt auch die bisherige Erfahrung.',
-  'Nutze die Q-Werte. Lass den Roboter auf jedem Feld die Richtung mit dem höchsten Wert wählen. Bei Gleichstand entscheidet der Zufall.',
-  'Vielleicht gibt es einen besseren Weg. Lass den Roboter in 20 % der Fälle eine Richtung auslosen. Sonst soll er die beste bekannte Richtung wählen.',
-  'Verändere die Karte. Setze das Training vor die Richtungswahl und starte es. Schafft der Roboter danach die Testfahrt ohne Zufall?',
+  [
+    'Wohin soll ich gehen?',
+    'Lass mich eine Richtung auslosen und genau einen Schritt dorthin gehen.',
+  ],
+  [
+    'Ein Schritt reicht mir nicht!',
+    'Lass mich vor jedem Schritt neu losen und weitergehen, bis ich den Schatz finde.',
+  ],
+  [
+    'Was hat mein Zug gebracht?',
+    'Speichere die Punkte meines Zugs als Q-Wert. So merke ich mir, wie gut diese Richtung auf diesem Feld war.',
+  ],
+  [
+    'Was kommt nach meinem Zug?',
+    'Nimm den besten Q-Wert auf meinem neuen Feld. Addiere 90 % davon zu den Punkten meines Zugs.',
+  ],
+  [
+    'Hilf mir, aus Erfahrung zu lernen!',
+    'Ändere meinen alten Q-Wert nur um die Hälfte des Unterschieds zum neuen Ergebnis.',
+  ],
+  [
+    'Wie nutze ich mein Wissen?',
+    'Lass mich auf jedem Feld die Richtung mit dem höchsten Q-Wert wählen. Bei Gleichstand entscheidet der Zufall.',
+  ],
+  [
+    'Gibt es einen besseren Weg?',
+    'Lass mich in 20 % der Fälle eine Richtung auslosen. Sonst soll ich die beste bekannte Richtung wählen.',
+  ],
+  [
+    'Teste mich auf deiner Karte!',
+    'Verändere die Karte. Setze das Training vor die Richtungswahl und starte es. Schaffe ich danach die Testfahrt ohne Zufall?',
+  ],
 ];
 const hints = [
-  'Der Roboter muss sich erst entscheiden und dann losgehen.',
+  'Zuerst die Richtung wählen, dann losgehen.',
   'Was muss der Roboter wiederholen, solange er noch nicht am Ziel ist?',
   'Wann stehen die Punkte eines Zugs fest? Eine Mauer bringt −2, ein freies Feld −1, der Schatz +10.',
   'Folgewert bedeutet der beste Q-Wert am nächsten Feld. Am Schatz ist er 0, denn dort endet die Runde.',
   'Bestimme zuerst den Unterschied zum alten Q-Wert und nutze dann einen Teil davon. Aus 2 wird bei einem Zielwert von 6 also 4.',
   'Welcher Block ersetzt die zufällige Auswahl? Starte mehrere Versuche. Die Q-Werte bleiben erhalten.',
   'Ersetze die Richtungswahl durch eine Mischung aus Wissen und Zufall. 20 % bedeutet im Schnitt einmal bei fünf Entscheidungen.',
-  'In jeder der 100 Runden hat der Roboter höchstens 40 Schritte. Die Q-Werte bleiben von Runde zu Runde erhalten.',
+  'Pro Runde sind höchstens 40 Schritte möglich. Die Q-Werte bleiben über alle 100 Runden erhalten.',
 ];
 const missionInsights = [
   'Du hast jeden Schritt von Hand vorgegeben. Für eine neue Karte müsstest du das Programm neu schreiben. Ab der nächsten Mission baust du einen Lern-Algorithmus, mit dem der Roboter den Weg auf jeder Karte selbst trainieren kann.',
@@ -274,48 +301,86 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
   );
 }
 
-function MissionPrompt({
-  mission,
-  course,
-  strategy,
-}: {
-  mission: number;
-  course: number | undefined;
-  strategy: ReturnType<typeof useLessonProgress>;
-}) {
-  if (mission === 0) {
+function MissionHint({ course }: { course: number | undefined }) {
+  if (course === undefined) {
     return (
-      <div className="text-sm">
-        <p>Programmiere den Roboter so, dass er allein um die Mauer zum Schatz fährt.</p>
-        <Collapsible variant="hint" label="Tipp">
-          <p className="pb-1">
-            Rechts steht eine Mauer. Welche Richtung ist frei? Verbinde die passenden Schritte unter
-            „Wenn du startest“.
-          </p>
-        </Collapsible>
-      </div>
-    );
-  }
-  if (course !== undefined) {
-    return (
-      <div className="text-sm">
-        <p>{tasks[course]}</p>
-        <Collapsible key={course} variant="hint" label="Tipp">
-          <p className="pb-1">{hints[course]}</p>
-          {course === 0 && (
-            <p className="mt-2 pb-1">
-              Oder baue die Auswahl selbst: Speichere eine Zufallszahl mit vier möglichen Werten und
-              ordne jeder Zahl mit Bedingungen eine andere Richtung zu.
-            </p>
-          )}
-        </Collapsible>
-      </div>
+      <p className="pb-1">
+        Rechts steht eine Mauer. Welche Richtung ist frei? Verbinde die passenden Schritte unter
+        „Wenn du startest“.
+      </p>
     );
   }
   return (
-    <div className="grid gap-2">
-      <TaskProgress lesson={strategy} />
-      <p className="text-sm text-pretty">{comparisonInstructions[strategy.step - 1]}</p>
+    <>
+      <p className="pb-1">{hints[course]}</p>
+      {course === 0 && (
+        <p className="mt-2 pb-1">
+          Oder baue die Auswahl selbst: Speichere eine Zufallszahl mit vier möglichen Werten und
+          ordne jeder Zahl mit Bedingungen eine andere Richtung zu.
+        </p>
+      )}
+    </>
+  );
+}
+
+function missionText(course: number | undefined, comparisonStep?: number) {
+  if (comparisonStep !== undefined) {
+    return ['Lass uns zwei Roboter vergleichen!', comparisonInstructions[comparisonStep - 1]];
+  }
+  return course === undefined
+    ? [
+        'Hilfst du mir?',
+        'Die Mauer versperrt mir den Weg. Bau mir ein Programm, das mich zum Schatz bringt!',
+      ]
+    : tasks[course];
+}
+
+function MissionPrompt({
+  course,
+  strategy,
+}: {
+  course: number | undefined;
+  strategy?: ReturnType<typeof useLessonProgress>;
+}) {
+  const [title, task] = missionText(course, strategy?.step);
+  const [gesture, setGesture] = useState({ replay: 0, wink: false });
+  const lookAround = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch') {
+      setGesture(({ replay }) => ({ replay: replay + 1, wink: false }));
+    }
+  }, []);
+  const onHintChange = useCallback((open: boolean) => {
+    if (open) {
+      setGesture(({ replay }) => ({ replay: replay + 1, wink: true }));
+    }
+  }, []);
+  return (
+    <div className="grid min-w-0 gap-2">
+      {strategy && <TaskProgress lesson={strategy} />}
+      <Message>
+        <MessageAvatar className="-rotate-6" onPointerEnter={lookAround}>
+          <Bot
+            key={`${strategy?.step ?? 0}-${gesture.replay}`}
+            aria-hidden="true"
+            animateOnView={gesture.wink ? 'wink' : 'default'}
+          />
+        </MessageAvatar>
+        <MessageContent>
+          <Bubble>
+            <BubbleContent>
+              <div aria-live="polite" aria-atomic="true" className="grid gap-1">
+                <h2 className="text-base font-semibold">{title}</h2>
+                <p className="text-base text-pretty">{task}</p>
+              </div>
+              {!strategy && (
+                <Collapsible variant="hint" label="Tipp" onOpenChange={onHintChange}>
+                  <MissionHint course={course} />
+                </Collapsible>
+              )}
+            </BubbleContent>
+          </Bubble>
+        </MessageContent>
+      </Message>
     </div>
   );
 }
@@ -360,7 +425,11 @@ export default function CourseWorkspace() {
             toggle={toggle}
             completed={completed}
           />
-          <MissionPrompt mission={mission} course={course} strategy={strategy} />
+          <MissionPrompt
+            key={mission}
+            course={course}
+            strategy={mission === 8 ? strategy : undefined}
+          />
         </div>
         {mission === 0 && <WallLesson complete={complete} next={next} done={completed[0]} />}
         {course !== undefined && (
