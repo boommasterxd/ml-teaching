@@ -3,7 +3,6 @@ import {
   type Machine,
   type StepResult,
   maxCommands,
-  maxMoves,
   maxRunMs,
 } from '@/lib/q-learning-command';
 import { Program, isMove, programIssue } from './program';
@@ -23,7 +22,7 @@ export const phases = {
   stopped: 'Gestoppt',
   end: 'Ziel verfehlt. Prüfe die Reihenfolge deiner Blöcke.',
   goal: 'Ziel erreicht',
-  moveLimit: `Versuch beendet. Der Roboter hat die Grenze von ${maxMoves} Schritten erreicht.`,
+  moveLimit: 'Schrittgrenze erreicht',
   commandLimit: `Versuch beendet. Das Programm hat ${maxCommands} Blöcke ausgeführt.`,
   limit: `Versuch beendet. Das Zeitlimit von ${maxRunMs / 1000} Sekunden ist erreicht.`,
   error: 'Fehler',
@@ -46,7 +45,7 @@ export const initialState: State = {
 };
 
 export function locked(phase: Phase) {
-  return phase === 'running' || phase === 'paused' || phase === 'stepping';
+  return phase === 'running' || phase === 'paused' || phase === 'stepping' || phase === 'moveLimit';
 }
 
 function matches(program: Program, machine: Machine, result: StepResult) {
@@ -121,10 +120,8 @@ export function createRun(update: (state: State) => void, guided = false) {
   let worker: ReturnType<typeof openStepWorker> | undefined;
 
   function cancel() {
-    if (worker) {
-      remaining = worker.dispose();
-      worker = undefined;
-    }
+    remaining = worker?.dispose() ?? remaining;
+    worker = undefined;
   }
 
   function show(next: Phase) {
@@ -135,6 +132,9 @@ export function createRun(update: (state: State) => void, guided = false) {
 
   function finish(next: Phase) {
     cancel();
+    if (next === 'moveLimit') {
+      remaining = maxRunMs;
+    }
     show(next);
   }
 

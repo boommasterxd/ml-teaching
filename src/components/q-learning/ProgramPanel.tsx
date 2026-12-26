@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { Category } from './catalog';
 import type { Edit } from './editor';
 import { FieldSet } from '@/components/ui/field';
+import MoveLimitDialog from './MoveLimitDialog';
 import { Pause } from '@/components/icons/pause';
 import { Play } from '@/components/icons/play';
 import { RotateCcw } from '@/components/icons/rotate-ccw';
@@ -103,6 +104,7 @@ type Program = Controls &
     run: Run;
     onStart?: () => void;
     onStep?: () => void;
+    next: () => void;
   };
 
 function editorIssue(snapshot: Program['snapshot'], mission: Program['mission']) {
@@ -177,9 +179,10 @@ export function RunButtons({
   mission,
   onStart,
   onStep,
-}: Pick<Program, 'run' | 'phase' | 'snapshot' | 'mission' | 'onStart' | 'onStep'>) {
+  next,
+}: Pick<Program, 'run' | 'phase' | 'snapshot' | 'mission' | 'onStart' | 'onStep' | 'next'>) {
   const running = phase === 'running';
-  const resume = phase === 'paused' || phase === 'stepped';
+  const resume = phase === 'paused' || phase === 'stepped' || phase === 'moveLimit';
   const busy = phase === 'stepping';
   const empty = emptyMission(mission, snapshot);
   const canStep = phase === 'ready' || resume;
@@ -233,6 +236,13 @@ export function RunButtons({
         <RotateCcw data-icon="inline-start" aria-hidden="true" />
         Neuer Versuch
       </Button>
+      <MoveLimitDialog
+        open={phase === 'moveLimit'}
+        onClose={run.pause}
+        next={next}
+        random={mission !== undefined && mission >= 1 && mission <= 4}
+        resume={toggle}
+      />
     </FieldSet>
   );
 }

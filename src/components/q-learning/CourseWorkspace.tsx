@@ -33,6 +33,7 @@ import { QTableCard } from './LearningTable';
 import type { Step } from '@/lib/q-learning-command';
 import WallLesson from './WallTask';
 import { choiceIssue } from '@/lib/q-learning-choice';
+import { maxMoves } from '@/lib/q-learning-command';
 
 const tasks = [
   [
@@ -103,6 +104,7 @@ type Props = {
   mission: number;
   drafts: Drafts;
   complete: () => void;
+  onGoal: () => void;
   next: () => void;
   done: boolean;
 };
@@ -141,8 +143,7 @@ function demonstrated(mission: number, state: typeof initialState) {
   if (mission === 0) {
     return state.phase === 'end';
   }
-  const repeated = state.round.steps >= 2 || state.phase === 'goal';
-  return repeated && (mission === 1 || Object.keys(state.learning.table).length > 0);
+  return state.phase === 'goal' && (mission === 1 || Object.keys(state.learning.table).length > 0);
 }
 
 function courseFeedback(mission: number, commands: Step[] | null | undefined, phase: string) {
@@ -191,7 +192,7 @@ function MissionBanner({
   );
 }
 
-function useLessonState({ mission, drafts, complete, done }: Omit<Props, 'next'>) {
+function useLessonState({ mission, drafts, complete, onGoal }: Omit<Props, 'next' | 'done'>) {
   const [seed] = useState(() => courseSeed(mission, drafts));
   const [state, update] = useState(initialState);
   const [run] = useState(() => createRun(update, true));
@@ -209,20 +210,22 @@ function useLessonState({ mission, drafts, complete, done }: Omit<Props, 'next'>
     }
   }, [steps, valid, drafts, mission]);
   useEffect(() => {
-    if (!final && valid && executed && !done) {
+    if (!final && valid && executed) {
       complete();
+    } else if (!final && state.phase === 'goal') {
+      onGoal();
     }
-  }, [final, valid, executed, done, complete]);
+  }, [final, valid, executed, state.phase, complete, onGoal]);
   const phase = busy ? 'running' : state.phase;
   return { state, run, program, setBusy, commands, valid: Boolean(valid), final, feedback, phase };
 }
 
-function Lesson({ mission, drafts, complete, next, done }: Props) {
+function Lesson({ mission, drafts, complete, onGoal, next, done }: Props) {
   const { state, run, program, setBusy, commands, valid, final, feedback, phase } = useLessonState({
     mission,
     drafts,
     complete,
-    done,
+    onGoal,
   });
   const qTableAvailable = mission >= 2;
   const view = useWorkspaceView({ qTableAvailable });
@@ -255,10 +258,25 @@ function Lesson({ mission, drafts, complete, next, done }: Props) {
   return (
     <WorkspaceStage>
       <WorkspaceBar view={view} qTableAvailable={qTableAvailable}>
-        <RunButtons {...program} {...state} run={run} onStart={view.onStart} onStep={view.onStep} />
+        <RunButtons
+          {...program}
+          {...state}
+          run={run}
+          onStart={view.onStart}
+          onStep={view.onStep}
+          next={next}
+        />
       </WorkspaceBar>
       <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
       {banner}
+      {valid && !done && state.round.steps >= maxMoves && phase !== 'goal' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>Die Mission bleibt offen.</span>
+          <Button variant="outline" onClick={next}>
+            Nächste Mission
+          </Button>
+        </div>
+      )}
       <WorkspaceGrid view={view} blockCount={program.snapshot?.count} showTable={showTable}>
         <WorkspaceProgram hidden={view.mode === 'board'}>
           <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
@@ -387,7 +405,7 @@ function MissionPrompt({
 
 export default function CourseWorkspace() {
   const [mission, setMission] = useState(0);
-  const [celebrated, setCelebrated] = useState<number | null>(null);
+  const [celebrated, setCelebrated] = useState<number | 'goal' | null>(null);
   const [drafts] = useState<Drafts>(() => new Map());
   const [completed, setCompleted] = useState(() => missions.map(() => false));
   const picker = useRef<HTMLButtonElement>(null);
@@ -407,6 +425,7 @@ export default function CourseWorkspace() {
     );
     setCelebrated(mission);
   }, [mission]);
+  const onGoal = useCallback(() => setCelebrated('goal'), []);
   const closeDialog = useCallback(() => setCelebrated(null), []);
   const next = useCallback(() => {
     toggle(Math.min(mission + 1, missions.length - 1));
@@ -431,7 +450,7 @@ export default function CourseWorkspace() {
             strategy={mission === 8 ? strategy : undefined}
           />
         </div>
-        {mission === 0 && <WallLesson complete={complete} next={next} done={completed[0]} />}
+        {mission === 0 && <WallLesson complete={complete} next={next} onGoal={onGoal} />}
         {course !== undefined && (
           <Lesson
             key={course}
@@ -440,6 +459,7 @@ export default function CourseWorkspace() {
             done={completed[mission]}
             next={next}
             complete={complete}
+            onGoal={onGoal}
           />
         )}
         <ComparisonTask
@@ -450,7 +470,8 @@ export default function CourseWorkspace() {
         />
         <MissionSuccessDialog
           open={celebrated !== null}
-          insight={celebrated === null ? '' : missionInsights[celebrated]}
+          goalOnly={celebrated === 'goal'}
+          insight={typeof celebrated === 'number' ? missionInsights[celebrated] : ''}
           final={celebrated === missions.length - 1}
           onClose={closeDialog}
           onNext={next}

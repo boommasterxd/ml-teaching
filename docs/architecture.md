@@ -71,8 +71,12 @@ results. Named numeric variables last for one run.
 The same-origin worker executes one data command at a time without code
 generation. Replies must match the current run, block and expected step count.
 A program has at most 50 blocks. A final repeat block loops to the start of its sequence.
-A run permits 40 moves, 400 commands and 30 seconds of active time. The
-worker response timeout is 10 seconds or the earlier run deadline.
+Each interactive segment permits 40 moves, 400 commands and 30 seconds of
+active time. At the move limit the worker stops. Continuing preserves the
+program position, board, score and learning state with a fresh segment budget.
+Restarting runs from the start with the learned table. Skipping ahead does
+not award mission completion. The worker response timeout is 10 seconds or
+the earlier segment deadline.
 
 The fixed start block initially connects to one upward move. The first task
 retains the last two successful program scores from the start position per route.
