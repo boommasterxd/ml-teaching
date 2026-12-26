@@ -71,23 +71,24 @@ function WallTask({ state, next }: { state: State; next: () => void }) {
 export default function WallLesson({
   complete,
   next,
-  done,
+  onGoal,
 }: {
   complete: () => void;
   next: () => void;
-  done: boolean;
+  onGoal: () => void;
 }) {
   const [state, update] = useState(initialState);
   const [run] = useState(() => createRun(update));
   const program = useEditor(true, run, false);
   const view = useWorkspaceView({ qTableAvailable: false });
   const { index, choose } = useSelectedField(state);
-  const finished = state.progress.completed;
+  const atGoal = state.phase === 'goal';
   useEffect(() => {
-    if (finished && !done) {
-      complete();
+    if (atGoal) {
+      const report = state.progress.completed ? complete : onGoal;
+      report();
     }
-  }, [finished, done, complete]);
+  }, [atGoal, state.progress.completed, complete, onGoal]);
   const showBoard = view.mode === 'board' || view.mode === 'split';
 
   return (
@@ -103,6 +104,7 @@ export default function WallLesson({
             run={run}
             onStart={view.onStart}
             onStep={view.onStep}
+            next={next}
           />
         </WorkspaceBar>
         <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />

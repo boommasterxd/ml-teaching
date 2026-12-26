@@ -117,6 +117,9 @@ export class Program {
       return 'goal';
     }
     if (this.moves >= maxMoves && boundary) {
+      // The runner suspends here until the learner requests another segment.
+      this.moves = 0;
+      this.count = 0;
       return 'moveLimit';
     }
     if (this.count >= maxCommands) {

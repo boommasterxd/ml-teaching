@@ -9,12 +9,14 @@ import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
 export default function MissionSuccessDialog({
   open,
+  goalOnly,
   insight,
   final,
   onClose,
   onNext,
 }: {
   open: boolean;
+  goalOnly: boolean;
   insight: string;
   final: boolean;
   onClose: () => void;
@@ -40,10 +42,14 @@ export default function MissionSuccessDialog({
         />
         <div className="flex min-h-0 flex-col gap-2">
           <DialogTitle id="mission-success-title" className="text-xl">
-            Mission geschafft!
+            {goalOnly ? 'Ziel erreicht!' : 'Mission geschafft!'}
           </DialogTitle>
           <DialogBody tabIndex={0} aria-labelledby="mission-success-title">
-            <DialogDescription id="mission-success-message">{insight}</DialogDescription>
+            <DialogDescription id="mission-success-message">
+              {goalOnly
+                ? 'Der Roboter hat den Schatz gefunden. Du kannst die Aufgabe hier fertig lösen oder zur nächsten Mission wechseln.'
+                : insight}
+            </DialogDescription>
           </DialogBody>
         </div>
         <DialogFooter layout="auto-fit">
