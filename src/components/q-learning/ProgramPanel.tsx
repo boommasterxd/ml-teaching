@@ -27,6 +27,7 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning: Seed = false
   const editor = useRef<Editor | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [category, setCategory] = useState<Category>();
+  const [edited, setEdited] = useState(false);
   const [snapshot, setSnapshot] = useState<ReturnType<Editor['snapshot']>>();
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning: Seed = false
         host.current,
         () => {
           run?.edited();
+          setEdited(true);
           setSnapshot(editor.current?.snapshot());
         },
         () => setCategory(undefined),
@@ -85,6 +87,7 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning: Seed = false
   }, []);
   return {
     host,
+    edited,
     learningProgram: !!learning,
     mission: typeof learning === 'object' ? learning.mission : undefined,
     editor,

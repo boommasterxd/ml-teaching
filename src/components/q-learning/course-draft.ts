@@ -2,7 +2,7 @@ import { recipes } from '@/lib/q-learning-course';
 import type { serialization } from 'blockly/core';
 
 type BlockState = serialization.blocks.State;
-type Draft = { steps: BlockState[]; valid: boolean };
+type Draft = { steps: BlockState[]; valid: boolean; solution?: BlockState[] };
 export type Drafts = Map<number, Draft>;
 export type Seed = boolean | { mission: number; steps: BlockState[] };
 
@@ -29,13 +29,14 @@ function unchain(block: BlockState | undefined) {
 
 function priorBody(mission: number, drafts: Drafts) {
   const previous = drafts.get(mission - 1);
-  if (!previous?.valid) {
+  const steps = previous?.solution ?? (previous?.valid ? previous.steps : undefined);
+  if (!steps) {
     return recipes[mission - 1].map((type) => ({ type: 'robot_' + type }));
   }
-  if (mission - 1 === 0) {
-    return previous.steps;
+  if (mission === 1) {
+    return steps;
   }
-  const loop = previous.steps.find((step) => step.type === 'robot_until');
+  const loop = steps.find((step) => step.type === 'robot_until');
   return unchain(loop?.inputs?.DO?.block);
 }
 
@@ -52,7 +53,7 @@ export function courseSeed(mission: number, drafts: Drafts) {
     }
     return recipes[mission].some((key) => 'robot_' + key === type);
   });
-  // In the sixth mission the new policy chooses a direction for a single shared move.
+  // Mission 7 replaces the branching choice with a policy and a single shared move.
   if (mission === 5 && expanded) {
     body.unshift({ type: 'robot_act' });
   }
