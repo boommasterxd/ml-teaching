@@ -78,27 +78,22 @@ Restarting runs from the start with the learned table. Skipping ahead does
 not award mission completion. The worker response timeout is 10 seconds or
 the earlier segment deadline.
 
-The fixed start block initially connects to one upward move. The first task
-retains the last two successful program scores from the start position per route.
-A successful outbound program unlocks the return trip. Starting it swaps the
-start and treasure and runs the current blocks again. Both routes share one
-editable program and keep separate Q-values. Manual movement cannot complete
-either route. Completing both unlocks a shortcut to Mission 2. All missions
-remain directly selectable.
+All ten missions are directly selectable. Mission 1 starts with one upward
+move and asks for a fixed path. Mission 2 starts a separate program for a
+single random move. Missions 3–8 extend that program. The mounted workspace
+keeps each edited chain separately from the last successful solution.
+Revisiting an edited mission restores its draft, including an empty chain.
+Simply viewing a mission leaves its starting blocks free to update.
 
-Mission 2 starts with an independent, initially empty Q-table. Each manual
-move uses the standard update. On the first move and the move that reaches
-the treasure, the board shows the outcome with the previous table until the
-learner predicts the direction of the change. Either answer reveals the same
-computed update. Replaying the last decision before the
-treasure uses the learned table and a greedy choice, regardless of the
-learner’s prediction. The block exercise uses a separate prepared example.
-Training starts with zero values and applies the learner’s target expression
-after each move. The worker uses the shared 20% exploration setting, otherwise
-choosing a direction with the highest Q-value. Continuing keeps the table
-and compares the current batch with all previous rounds.
+An untouched mission takes compatible blocks from its predecessor's last
+successful solution, then falls back to a valid draft or the standard example.
+Mission 3 leaves the loop to the learner. Missions 4–6 preserve the random
+choice, including variable names and conditional branches, while changing
+the update calculation. Missions 7 and 8 replace the direction selector and
+retain the movement and learning blocks. Only blocks carry over. Reloading
+the page clears drafts and solutions.
 
-Mission 3 compares two independent runs on the same board. A always chooses
+Mission 9 compares two independent runs on the same board. A always chooses
 the highest Q-value. B explores with a selected probability of 10–100% in
 increments of ten percentage points. Both train for 200 rounds from empty
 tables using the same deterministic draw sequence and tie order. Testing
@@ -108,15 +103,10 @@ motion shows the final positions immediately. Leaving an exercise disposes
 its worker and timer. Only completed test results survive navigation within
 the mounted workspace.
 
-Mission 4 preserves the learned table across edits to a 5 × 5 board. Each
-training run uses 200 rounds with 30% exploration. Test drives use a fixed
-tie order and stop at the first repeated cell because the policy is fixed.
-Leaving the experiment discards its temporary board and training state.
-
-Free play has separate editable movement and Q-learning programs. Both use
-the same custom board and retain their blocks while the workspace is mounted.
-A changed board starts with empty Q-values. The shared editor rejects changes
-that cut off every path from the start to the treasure.
+Mission 10 resumes the program from Mission 8, skipping the comparison.
+Learners add the training block and can edit the board. Training uses
+100 rounds of up to 40 moves each. Test drives stop at the first repeated
+cell because the policy is fixed.
 
 Learners can choose directions
 directly, combine a condition with random and greedy choices, or use one

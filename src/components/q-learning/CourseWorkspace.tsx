@@ -203,19 +203,24 @@ function useLessonState({ mission, drafts, complete, onGoal }: Omit<Props, 'next
   const final = mission === 7;
   const feedback = valid ? undefined : courseFeedback(mission, commands, state.phase);
   const executed = demonstrated(mission, state);
+  const solved = !final && Boolean(valid) && executed;
   const steps = program.snapshot?.steps;
   useEffect(() => {
-    if (steps) {
-      drafts.set(mission, { steps, valid: Boolean(valid) });
+    if (steps && (program.edited || solved)) {
+      drafts.set(mission, {
+        steps,
+        valid: Boolean(valid),
+        solution: solved ? steps : drafts.get(mission)?.solution,
+      });
     }
-  }, [steps, valid, drafts, mission]);
+  }, [steps, valid, drafts, mission, program.edited, solved]);
   useEffect(() => {
-    if (!final && valid && executed) {
+    if (solved) {
       complete();
     } else if (!final && state.phase === 'goal') {
       onGoal();
     }
-  }, [final, valid, executed, state.phase, complete, onGoal]);
+  }, [final, solved, state.phase, complete, onGoal]);
   const phase = busy ? 'running' : state.phase;
   return { state, run, program, setBusy, commands, valid: Boolean(valid), final, feedback, phase };
 }
