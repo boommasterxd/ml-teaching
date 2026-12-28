@@ -89,6 +89,7 @@ function describe(layout: readonly string[]) {
 const returnDescription = describe(returnGrid);
 
 function Cell({
+  robot,
   tile,
   occupied,
   compact,
@@ -98,6 +99,7 @@ function Cell({
   children,
 }: {
   children?: ReactNode;
+  robot?: ReactNode;
   tile: string;
   occupied: boolean;
   compact?: boolean;
@@ -116,11 +118,12 @@ function Cell({
         tile !== '#' && trail,
         highlighted && 'border-primary ring-2 ring-primary/70',
         tile === '#' && 'bg-foreground text-background',
-        occupied && 'border-primary bg-primary text-primary-foreground',
+        occupied && !robot && 'border-primary bg-primary text-primary-foreground',
       )}
     >
       {tile === '#' && <BrickWall aria-hidden="true" className="size-4/5" />}
-      {occupied && <Bot aria-hidden="true" className={points ? 'size-1/2 self-end' : 'size-3/5'} />}
+      {occupied &&
+        (robot ?? <Bot aria-hidden="true" className={points ? 'size-1/2 self-end' : 'size-3/5'} />)}
       {points && (
         <span
           className={cn(
@@ -144,6 +147,7 @@ function Cell({
 }
 
 export function Board({
+  robot,
   row,
   column,
   comparison,
@@ -157,6 +161,7 @@ export function Board({
   outline,
 }: Pick<typeof initialRound, 'row' | 'column' | 'comparison' | 'returning'> & {
   inspection?: Inspection;
+  robot?: ReactNode;
   preview?: boolean;
   outline?: 'border-foreground/50' | 'border-foreground/35';
   layout?: readonly string[];
@@ -179,6 +184,7 @@ export function Board({
     >
       {(comparison ? comparisonCells : routeCells).map((cell) => (
         <Cell
+          robot={robot}
           key={cell.id}
           tile={cell.tile}
           occupied={row === cell.row && column === cell.column}

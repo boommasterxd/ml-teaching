@@ -17,6 +17,7 @@ import { Square } from '@/components/icons/square';
 import { StepForward } from '@/components/icons/step-forward';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { displayValue } from '@/lib/q-learning-command';
+import { firstPolicyCourse } from '@/lib/q-learning-course';
 import { programIssue } from './program';
 
 const prepareEditor = createRetryableLoader(() => import('./editor'));
@@ -243,7 +244,7 @@ export function RunButtons({
         open={phase === 'moveLimit'}
         onClose={run.pause}
         next={next}
-        random={mission !== undefined && mission >= 1 && mission <= 4}
+        random={mission !== undefined && mission >= 1 && mission < firstPolicyCourse}
         resume={toggle}
       />
     </FieldSet>

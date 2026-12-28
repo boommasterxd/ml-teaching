@@ -1,6 +1,7 @@
 'use client';
 
 import { DialogBody, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { AlertCircle } from '@/components/icons/alert-circle';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2 } from '@/components/icons/check-circle2';
 import Dialog from '@/components/Dialog';
@@ -34,28 +35,31 @@ export default function MissionSuccessDialog({
         maxWidth="lg"
         className="text-center [--dialog-gap:1.25rem] [--dialog-padding:1rem] sm:[--dialog-padding:1.5rem]"
       >
-        <CheckCircle2
-          className="mx-auto size-[min(4rem,16dvh)] shrink-0 text-success"
-          animate={open && !reduceMotion}
-          persistOnAnimateEnd
-          aria-hidden="true"
-        />
+        {goalOnly ? (
+          <AlertCircle
+            className="mx-auto size-[min(4rem,16dvh)] shrink-0 text-primary"
+            aria-hidden="true"
+          />
+        ) : (
+          <CheckCircle2
+            className="mx-auto size-[min(4rem,16dvh)] shrink-0 text-success"
+            animate={open && !reduceMotion}
+            persistOnAnimateEnd
+            aria-hidden="true"
+          />
+        )}
         <div className="flex min-h-0 flex-col gap-2">
           <DialogTitle id="mission-success-title" className="text-xl">
-            {goalOnly ? 'Ziel erreicht!' : 'Mission geschafft!'}
+            {goalOnly ? 'Schatz gefunden, Mission noch offen' : 'Mission geschafft!'}
           </DialogTitle>
           <DialogBody tabIndex={0} aria-labelledby="mission-success-title">
-            <DialogDescription id="mission-success-message">
-              {goalOnly
-                ? 'Der Roboter hat den Schatz gefunden. Du kannst die Aufgabe hier fertig lösen oder zur nächsten Mission wechseln.'
-                : insight}
-            </DialogDescription>
+            <DialogDescription id="mission-success-message">{insight}</DialogDescription>
           </DialogBody>
         </div>
         <DialogFooter layout="auto-fit">
-          {final ? (
+          {goalOnly || final ? (
             <Button className="min-h-11" onClick={onClose}>
-              Schließen
+              {goalOnly ? 'Weiterarbeiten' : 'Schließen'}
             </Button>
           ) : (
             <>

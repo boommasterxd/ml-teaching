@@ -92,12 +92,18 @@ function explain(round: number, rate: number, future: number) {
   return 'Für den ersten Schritt zählt der beste Wert am zweiten Feld. Erst wenn der Weg zum Schatz dort die anderen Richtungen schlägt, wirkt der Schatz bis zum ersten Schritt zurück.';
 }
 
-export default function RoundReplay({ showLearningRate }: { showLearningRate: boolean }) {
+export default function RoundReplay({
+  showLearningRate,
+  fullValue,
+}: {
+  showLearningRate: boolean;
+  fullValue: boolean;
+}) {
   const hydrated = useControlHydrated();
   const [round, setRound] = useState(1);
   const [learningRate, setRate] = useState(percentages.rate);
   const rate = showLearningRate ? learningRate : 100;
-  const [future, setFuture] = useState(percentages.discount);
+  const [future, setFuture] = useState(fullValue ? 100 : percentages.discount);
   const history = useMemo(() => replay(rate / 100, future / 100), [rate, future]);
   return (
     <section className="mx-auto max-w-4xl py-4" aria-labelledby="round-replay">
@@ -154,7 +160,7 @@ export default function RoundReplay({ showLearningRate }: { showLearningRate: bo
             </span>
             <span>{explain(round, rate, future)}</span>
           </output>
-          {hydrated && (
+          {hydrated && !fullValue && (
             <Collapsible className="border-t" label="Experiment · Wie lernt der Roboter?">
               {showLearningRate && (
                 <Setting
