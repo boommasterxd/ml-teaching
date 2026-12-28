@@ -1,17 +1,19 @@
 {
-  "version": 2,
   "skills": {
     "animate-ui": {
-      "source": "imskyleen/animate-ui",
-      "sourceType": "github",
+      "commit": "43ac1f4d356eb0c2fd162a45d0b4e735a948a5fb",
+      "computedHash": "0a5d17ea7209dd83426eb09cbac0b4b3d2e82395a2eb2d5b30564193066d006e",
       "skillPath": "skills/animate-ui/SKILL.md",
-      "computedHash": "44b0004328b1e03f9b6f03f0bef8f100c937b6858cfe893174c0da087fb97fa6"
+      "source": "imskyleen/animate-ui",
+      "sourceType": "github"
     },
     "shadcn": {
-      "source": "shadcn-ui/ui",
-      "sourceType": "github",
+      "commit": "7d685c2bd1f478c9227ccf762c5724d98d15bbcd",
+      "computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
       "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8"
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
