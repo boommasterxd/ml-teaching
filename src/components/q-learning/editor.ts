@@ -1,17 +1,16 @@
 import * as Blockly from 'blockly/core';
 import * as german from 'blockly/msg/de';
 import { type Category, type Piece, examplePalette, movementPalette, palette } from './catalog';
+import { blockState, editableField, showBlocks } from './block-drawer';
+import { compile, firstSlot } from './compile';
+import { firstBlock, saveSteps } from './course-blocks';
 import {
-  arrangeExample,
   insertHint,
   inspectExample,
   preparedMove,
   previewTraining,
   wrapTarget,
 } from './example-blocks';
-import { blockState, editableField, showBlocks } from './block-drawer';
-import { compile, firstSlot } from './compile';
-import { firstBlock, saveSteps } from './course-blocks';
 import { installStyles, media, renderer } from './blockly-styles';
 import { renameVariable, variableName } from './variables';
 import type { Seed } from './course-draft';
@@ -35,7 +34,13 @@ Blockly.setLocale({
   MATH_RANDOM_INT_TITLE: 'Zufallszahl zwischen %1 und %2',
   VARIABLES_SET: 'Setze %1 auf %2',
 });
-function createWorkspace(host: HTMLElement, example: boolean, close: () => void) {
+function createWorkspace(
+  host: HTMLElement,
+  example: boolean,
+  close: () => void,
+  learning: Seed = false,
+) {
+  const formula = learning === true || (typeof learning === 'object' && learning.mission >= 3);
   const horizontalLayout = host.clientWidth < 450;
   const Drawer: new (options: Blockly.Options) => Blockly.IFlyout = horizontalLayout
     ? Blockly.HorizontalFlyout
@@ -63,9 +68,10 @@ function createWorkspace(host: HTMLElement, example: boolean, close: () => void)
     collapse: false,
     move: { scrollbars: true, drag: true, wheel: true },
     zoom: {
-      startScale: example
-        ? Math.min(0.84, Math.max(0.5, (host.clientWidth - 24) / 505))
-        : Math.min(0.84, Math.max(0.6, (host.clientWidth - 32) / 305)),
+      startScale:
+        example || formula
+          ? Math.min(0.84, Math.max(0.5, (host.clientWidth - 24) / 505))
+          : Math.min(0.84, Math.max(0.6, (host.clientWidth - 32) / 305)),
       minScale: 0.5,
       maxScale: 1.25,
       scaleSpeed: 1.15,
@@ -92,7 +98,7 @@ function createStart(workspace: Blockly.WorkspaceSvg, example: boolean, learning
   return Blockly.serialization.blocks.append(
     {
       type: startType,
-      x: workspace.horizontalLayout || example ? 18 : 330,
+      x: workspace.horizontalLayout || example ? 18 : 374,
       y: workspace.horizontalLayout ? 130 : 20,
       movable: false,
       deletable: false,
@@ -215,8 +221,14 @@ function removeLast(root: Blockly.Block, key: string) {
       root.type === 'robot_move'
         ? socket.targetBlock()!.getDescendants(true).at(-1)!
         : end(socket).getSourceBlock();
-    last.dispose(false);
+    const leaf = last.type === 'robot_save' ? last.getDescendants(true).at(-1) : last;
+    (leaf?.isShadow() ? last : leaf)?.dispose(false);
   }
+}
+
+function fitsInput(open: Blockly.Connection, piece: Piece) {
+  const checks = open.getCheck();
+  return piece.type === 'set' || (piece.output && (!checks || checks.includes(piece.output)));
 }
 
 function insert(
@@ -231,16 +243,16 @@ function insert(
     return extendExample(start, piece, state);
   }
   const tail = end(socket);
+  const writer = tail.getSourceBlock();
+  if (!open && piece.type === 'math' && writer.type === 'robot_save') {
+    return wrapTarget(writer, state);
+  }
   const { output } = piece;
   const wrap = output && !open;
   if (workspace.remainingCapacity() < (wrap ? 2 : 1)) {
     return undefined;
   }
-  if (
-    open &&
-    piece.type !== 'set' &&
-    (!output || (open.getCheck() && !open.getCheck()?.includes(output)))
-  ) {
+  if (open && !fitsInput(open, piece)) {
     return undefined;
   }
   const block = Blockly.serialization.blocks.append(
@@ -354,22 +366,12 @@ function watchChanges(
   });
   return sync;
 }
-function observeSize(host: HTMLElement, workspace: Blockly.WorkspaceSvg, example: boolean) {
+function observeSize(host: HTMLElement, workspace: Blockly.WorkspaceSvg) {
   const observer = new ResizeObserver(() => {
     if (host.clientWidth) {
       Blockly.svgResize(workspace);
-      if (example) {
-        arrangeExample(workspace, host.clientWidth);
-      }
     }
   });
-  if (example) {
-    workspace.addChangeListener((event) => {
-      if (event instanceof Blockly.Events.BlockCreate) {
-        arrangeExample(workspace, host.clientWidth);
-      }
-    });
-  }
   observer.observe(host);
   return observer;
 }
@@ -394,10 +396,11 @@ export function mountEditor(
     host.replaceChildren();
   }
   try {
-    const editor = createWorkspace(host, example, () => {
+    const onClose = () => {
       options?.abort();
       close();
-    });
+    };
+    const editor = createWorkspace(host, example, onClose, learning);
     workspace = editor;
     const drawer = editor.getFlyout()!;
     drawer.autoClose = true;
@@ -417,7 +420,7 @@ export function mountEditor(
     }
     const { snapshot } = blocks;
     const sync = watchChanges(editor, snapshot, changed);
-    observer = observeSize(host, editor, example);
+    observer = observeSize(host, editor);
 
     return {
       get startId() {

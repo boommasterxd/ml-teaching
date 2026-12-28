@@ -65,12 +65,16 @@ function binary(
 function define(piece: (typeof palette)[number]) {
   const { type, category, label, output } = piece;
   if (hasOwnKey(percentages, type)) {
-    const suffix = type === 'choose' ? ' Zufall' : '';
-    return block(type, category, operations[type] + ' %1' + suffix, [percent(percentages[type])]);
+    const args = [percent(percentages[type])];
+    return type === 'choose'
+      ? block(type, category, operations.choose + ' %1 Zufall', args)
+      : block(type, category, label + ' %1', args, output);
   }
   switch (type) {
     case 'move':
       return block(type, category, 'Gehe nach %1', [dropdown('DIRECTION', directions)]);
+    case 'save':
+      return block(type, category, label + ' %1', [input('VALUE', 'Number')]);
     case 'read':
       return block(type, category, 'Berechne %1', [input('VALUE')]);
     case 'chance':
@@ -98,10 +102,7 @@ function define(piece: (typeof palette)[number]) {
 Blockly.common.defineBlocks(standardBlocks);
 Blockly.common.defineBlocksWithJsonArray([
   {
-    ...block('adjust', 'learning', 'Q-Wert anpassen auf %1 %2', [
-      { type: 'input_dummy' },
-      input('VALUE', 'Number'),
-    ]),
+    ...block('adjust', 'learning', 'Q-Wert anpassen auf %1', [input('VALUE', 'Number')]),
     nextStatement: undefined,
   },
   ...['MIN', 'MAX'].map((name) =>

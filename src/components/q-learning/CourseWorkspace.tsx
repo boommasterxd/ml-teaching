@@ -26,8 +26,8 @@ import {
   accepts,
   choiceLength,
   courseBody,
-  coursePattern,
   firstPolicyCourse,
+  recipes,
   trainingCourse,
 } from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
@@ -67,9 +67,6 @@ function issue(mission: number, commands: Step[]) {
       ? 'Setze „Trainiere 100 Runden“ vor die Schleife „wiederhole bis“ mit „Ziel erreicht?“.'
       : 'Setze die Schritte in eine Schleife „wiederhole bis“ mit „Ziel erreicht?“.';
   }
-  if (mission === 3 && !steps.some((step) => step.type === 'reward')) {
-    return 'Die Punkte des Zugs fehlen. Addiere sie zum besten Folgewert, bevor du den Q-Wert speicherst.';
-  }
   if (mission < firstPolicyCourse && steps[0]?.type === 'set') {
     return (
       choiceIssue(steps.slice(0, choiceLength(steps))) ??
@@ -81,10 +78,7 @@ function issue(mission: number, commands: Step[]) {
   if (!mission) {
     return 'Jede Richtung soll möglich sein. Wähle sie bei jedem Start neu aus.';
   }
-  if (mission === 3 && steps.some((step) => step.type === 'discount' && step.percent !== 100)) {
-    return 'In dieser Mission zählt der ganze Folgewert. Behalte 100 %.';
-  }
-  const pattern = coursePattern(mission, steps);
+  const pattern = recipes[mission];
   const index = steps.findIndex((command, i) => command.type !== pattern[i]);
   if (steps.length < pattern.length) {
     return 'Ergänze die fehlenden Blöcke.';
@@ -93,10 +87,10 @@ function issue(mission: number, commands: Step[]) {
     return 'Prüfe Block ' + (index + 1) + ' in der Schleife. ' + hints[mission];
   }
 
-  if (mission === 4) {
-    return 'Behalte 90 % des Folgewerts.';
+  if (mission >= 2 && mission <= 5) {
+    return hints[mission];
   }
-  return 'Prüfe die Prozentwerte. Wähle für Lernrate und Zufall einen Wert zwischen 10 und 90 % und für die Zukunft mindestens 10 %. Beachte die Aufgabe oben.';
+  return 'Prüfe die Rechnung im Block „Schreibe Q-Wert“ und die Richtungswahl. ' + hints[mission];
 }
 
 function demonstrated(mission: number, state: typeof initialState) {
@@ -110,12 +104,7 @@ function courseFeedback(mission: number, commands: Step[] | null | undefined, ph
   if (!commands?.length) {
     return undefined;
   }
-  const steps = courseBody(mission, commands);
-  if (
-    mission === trainingCourse ||
-    phase !== 'ready' ||
-    (steps && steps[0]?.type !== 'set' && steps.length >= coursePattern(mission, steps).length)
-  ) {
+  if (mission === trainingCourse || phase !== 'ready') {
     return issue(mission, commands);
   }
   return undefined;
