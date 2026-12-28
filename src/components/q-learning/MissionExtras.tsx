@@ -8,6 +8,7 @@ export const missions = [
   ['loop', 'Immer weiter'],
   ['points', 'Punkte merken'],
   ['future', 'Vorausdenken'],
+  ['discount', 'Die Zukunft gewichten'],
   ['rate', 'In kleinen Schritten lernen'],
   ['best', 'Das Wissen nutzen'],
   ['explore', 'Neues ausprobieren'],
@@ -43,6 +44,10 @@ const ideas = {
   ],
   future: [
     'Vergleiche Runde 1 und 2 im Experiment. Welcher Schritt profitiert zuerst vom Schatz?',
+    'Welchen Q-Wert hat der Schritt direkt vor dem letzten Zug in Runde 2?',
+  ],
+  discount: [
+    'Vergleiche 100 % und 90 %. Wie verändert sich der Wert des ersten Schritts in Runde 3?',
     'Was passiert, wenn die Zukunft zu 0 % zählt?',
   ],
   rate: [
@@ -76,7 +81,11 @@ export function MissionExtras({ mission }: { mission: Mission }) {
           className="border-t text-sm"
           label="Experiment · Wie lernt der Roboter über mehrere Runden?"
         >
-          <RoundReplay showLearningRate={mission !== 'future'} />
+          <RoundReplay
+            key={mission}
+            fullValue={mission === 'future'}
+            showLearningRate={mission !== 'future' && mission !== 'discount'}
+          />
         </Collapsible>
       )}
       <Collapsible className="border-t text-sm" label={ideasLabel}>

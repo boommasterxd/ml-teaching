@@ -8,8 +8,10 @@ import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
 import { Message, MessageAvatar, MessageContent } from '@/components/ui/message';
 import { MissionExtras, missions } from './MissionExtras';
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PointsDialog, { qValueExplanation, qValueTitle } from './PointsDialog';
 import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
 import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
+import { type Step, maxMoves } from '@/lib/q-learning-command';
 import { TaskProgress, useLessonProgress } from './TaskProgress';
 import WorkspaceStage, {
   BoardMiniPreview,
@@ -20,8 +22,16 @@ import WorkspaceStage, {
   WorkspaceQTable,
   useWorkspaceView,
 } from './WorkspaceStage';
-import { accepts, choiceLength, courseBody, recipes } from '@/lib/q-learning-course';
+import {
+  accepts,
+  choiceLength,
+  courseBody,
+  coursePattern,
+  firstPolicyCourse,
+  trainingCourse,
+} from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
+import { hints, missionInsights, tasks } from './mission-copy';
 import { Bot } from '@/components/icons/bot';
 import { Button } from '@/components/ui/button';
 import { Collapsible } from '@/components/ui/collapsible';
@@ -30,73 +40,14 @@ import CourseTraining from './CourseTraining';
 import { FieldSet } from '@/components/ui/field';
 import MissionSuccessDialog from './MissionSuccessDialog';
 import { QTableCard } from './LearningTable';
-import type { Step } from '@/lib/q-learning-command';
 import WallLesson from './WallTask';
 import { choiceIssue } from '@/lib/q-learning-choice';
-import { maxMoves } from '@/lib/q-learning-command';
-
-const tasks = [
-  [
-    'Wohin soll ich gehen?',
-    'Lass mich eine Richtung auslosen und genau einen Schritt dorthin gehen.',
-  ],
-  [
-    'Ein Schritt reicht mir nicht!',
-    'Lass mich vor jedem Schritt neu losen und weitergehen, bis ich den Schatz finde.',
-  ],
-  [
-    'Was hat mein Zug gebracht?',
-    'Speichere die Punkte meines Zugs als Q-Wert. So merke ich mir, wie gut diese Richtung auf diesem Feld war.',
-  ],
-  [
-    'Was kommt nach meinem Zug?',
-    'Nimm den besten Q-Wert auf meinem neuen Feld. Addiere 90 % davon zu den Punkten meines Zugs.',
-  ],
-  [
-    'Hilf mir, aus Erfahrung zu lernen!',
-    'Ändere meinen alten Q-Wert nur um die Hälfte des Unterschieds zum neuen Ergebnis.',
-  ],
-  [
-    'Wie nutze ich mein Wissen?',
-    'Lass mich auf jedem Feld die Richtung mit dem höchsten Q-Wert wählen. Bei Gleichstand entscheidet der Zufall.',
-  ],
-  [
-    'Gibt es einen besseren Weg?',
-    'Lass mich in 20 % der Fälle eine Richtung auslosen. Sonst soll ich die beste bekannte Richtung wählen.',
-  ],
-  [
-    'Teste mich auf deiner Karte!',
-    'Verändere die Karte. Setze das Training vor die Richtungswahl und starte es. Schaffe ich danach die Testfahrt ohne Zufall?',
-  ],
-];
-const hints = [
-  'Zuerst die Richtung wählen, dann losgehen.',
-  'Was muss der Roboter wiederholen, solange er noch nicht am Ziel ist?',
-  'Wann stehen die Punkte eines Zugs fest? Eine Mauer bringt −2, ein freies Feld −1, der Schatz +10.',
-  'Folgewert bedeutet der beste Q-Wert am nächsten Feld. Am Schatz ist er 0, denn dort endet die Runde.',
-  'Bestimme zuerst den Unterschied zum alten Q-Wert und nutze dann einen Teil davon. Aus 2 wird bei einem Zielwert von 6 also 4.',
-  'Welcher Block ersetzt die zufällige Auswahl? Starte mehrere Versuche. Die Q-Werte bleiben erhalten.',
-  'Ersetze die Richtungswahl durch eine Mischung aus Wissen und Zufall. 20 % bedeutet im Schnitt einmal bei fünf Entscheidungen.',
-  'Pro Runde sind höchstens 40 Schritte möglich. Die Q-Werte bleiben über alle 100 Runden erhalten.',
-];
-const missionInsights = [
-  'Du hast jeden Schritt von Hand vorgegeben. Für eine neue Karte müsstest du das Programm neu schreiben. Ab der nächsten Mission baust du einen Lern-Algorithmus, mit dem der Roboter den Weg auf jeder Karte selbst trainieren kann.',
-  'Ohne Wissen probiert der Roboter einfach eine Richtung aus.',
-  'Durch die Wiederholung sucht der Roboter selbstständig weiter, bis er das Ziel erreicht.',
-  'Jetzt merkt sich der Roboter sofortige Punkte und erkennt Mauern. Wohin ein freier Weg führt, weiß er noch nicht.',
-  'Durch den Folgewert wandert die Belohnung des Schatzes Schritt für Schritt rückwärts durch die Q-Tabelle.',
-  'Mit der Lernrate überschreibt ein einzelner Versuch nicht sofort die gesamte bisherige Erfahrung.',
-  'Jetzt nutzt der Roboter seine Q-Tabelle gezielt. Ohne Zufall bleibt er aber beim ersten gefundenen Weg.',
-  'Durch gelegentliche Zufallsschritte entdeckt der Roboter auch bessere Wege, ohne sein Wissen zu verlieren.',
-  'Nur bekanntes Wissen zu nutzen reicht nicht immer. Durch gelegentliche Zufallsschritte beim Training entdeckt der Roboter auch größere Schätze.',
-  'Derselbe Lern-Algorithmus findet auch auf deiner eigenen Karte den Weg zum Schatz.',
-];
 
 function courseIndex(mission: number) {
-  if (mission === 9) {
-    return 7;
+  if (missions[mission][0] === 'train') {
+    return trainingCourse;
   }
-  return mission >= 1 && mission <= 7 ? mission - 1 : undefined;
+  return mission >= 1 && mission <= trainingCourse ? mission - 1 : undefined;
 }
 function noop() {}
 
@@ -104,7 +55,7 @@ type Props = {
   mission: number;
   drafts: Drafts;
   complete: () => void;
-  onGoal: () => void;
+  onGoal: (feedback?: string) => void;
   next: () => void;
   done: boolean;
 };
@@ -112,11 +63,14 @@ type Props = {
 function issue(mission: number, commands: Step[]) {
   const steps = courseBody(mission, commands);
   if (!steps) {
-    return mission === 7
+    return mission === trainingCourse
       ? 'Setze „Trainiere 100 Runden“ vor die Schleife „wiederhole bis“ mit „Ziel erreicht?“.'
       : 'Setze die Schritte in eine Schleife „wiederhole bis“ mit „Ziel erreicht?“.';
   }
-  if (mission < 5 && steps[0]?.type === 'set') {
+  if (mission === 3 && !steps.some((step) => step.type === 'reward')) {
+    return 'Die Punkte des Zugs fehlen. Addiere sie zum besten Folgewert, bevor du den Q-Wert speicherst.';
+  }
+  if (mission < firstPolicyCourse && steps[0]?.type === 'set') {
     return (
       choiceIssue(steps.slice(0, choiceLength(steps))) ??
       (mission === 0
@@ -127,7 +81,10 @@ function issue(mission: number, commands: Step[]) {
   if (!mission) {
     return 'Jede Richtung soll möglich sein. Wähle sie bei jedem Start neu aus.';
   }
-  const pattern = recipes[mission];
+  if (mission === 3 && steps.some((step) => step.type === 'discount' && step.percent !== 100)) {
+    return 'In dieser Mission zählt der ganze Folgewert. Behalte 100 %.';
+  }
+  const pattern = coursePattern(mission, steps);
   const index = steps.findIndex((command, i) => command.type !== pattern[i]);
   if (steps.length < pattern.length) {
     return 'Ergänze die fehlenden Blöcke.';
@@ -136,6 +93,9 @@ function issue(mission: number, commands: Step[]) {
     return 'Prüfe Block ' + (index + 1) + ' in der Schleife. ' + hints[mission];
   }
 
+  if (mission === 4) {
+    return 'Behalte 90 % des Folgewerts.';
+  }
   return 'Prüfe die Prozentwerte. Wähle für Lernrate und Zufall einen Wert zwischen 10 und 90 % und für die Zukunft mindestens 10 %. Beachte die Aufgabe oben.';
 }
 
@@ -152,9 +112,9 @@ function courseFeedback(mission: number, commands: Step[] | null | undefined, ph
   }
   const steps = courseBody(mission, commands);
   if (
-    mission === 7 ||
+    mission === trainingCourse ||
     phase !== 'ready' ||
-    (steps && steps[0]?.type !== 'set' && steps.length >= recipes[mission].length)
+    (steps && steps[0]?.type !== 'set' && steps.length >= coursePattern(mission, steps).length)
   ) {
     return issue(mission, commands);
   }
@@ -200,7 +160,7 @@ function useLessonState({ mission, drafts, complete, onGoal }: Omit<Props, 'next
   const [busy, setBusy] = useState(false);
   const commands = program.snapshot?.commands;
   const valid = commands && accepts(mission, commands);
-  const final = mission === 7;
+  const final = mission === trainingCourse;
   const feedback = valid ? undefined : courseFeedback(mission, commands, state.phase);
   const executed = demonstrated(mission, state);
   const solved = !final && Boolean(valid) && executed;
@@ -218,9 +178,9 @@ function useLessonState({ mission, drafts, complete, onGoal }: Omit<Props, 'next
     if (solved) {
       complete();
     } else if (!final && state.phase === 'goal') {
-      onGoal();
+      onGoal(feedback);
     }
-  }, [final, solved, state.phase, complete, onGoal]);
+  }, [final, solved, state.phase, complete, onGoal, feedback]);
   const phase = busy ? 'running' : state.phase;
   return { state, run, program, setBusy, commands, valid: Boolean(valid), final, feedback, phase };
 }
@@ -395,6 +355,15 @@ function MissionPrompt({
                 <h2 className="text-base font-semibold">{title}</h2>
                 <p className="text-base text-pretty">{task}</p>
               </div>
+              {course === 2 && (
+                <Collapsible variant="hint" label={qValueTitle}>
+                  <p>{qValueExplanation}</p>
+                  <p className="mt-2 pb-1">
+                    Liegt rechts von mir der Schatz, bringt mir der Zug dorthin 10 Punkte. In dieser
+                    Mission merke ich mir also für „rechts“ auf meinem Ausgangsfeld den Q-Wert +10.
+                  </p>
+                </Collapsible>
+              )}
               {!strategy && (
                 <Collapsible variant="hint" label="Tipp" onOpenChange={onHintChange}>
                   <MissionHint course={course} />
@@ -410,7 +379,7 @@ function MissionPrompt({
 
 export default function CourseWorkspace() {
   const [mission, setMission] = useState(0);
-  const [celebrated, setCelebrated] = useState<number | 'goal' | null>(null);
+  const [result, setResult] = useState<number | string | null>(null);
   const [drafts] = useState<Drafts>(() => new Map());
   const [completed, setCompleted] = useState(() => missions.map(() => false));
   const picker = useRef<HTMLButtonElement>(null);
@@ -419,7 +388,7 @@ export default function CourseWorkspace() {
   const change = usePanelChange('mission');
   const toggle = useCallback(
     (index: number) => {
-      setCelebrated(null);
+      setResult(null);
       change(index < mission, () => setMission(index));
     },
     [change, mission],
@@ -428,10 +397,12 @@ export default function CourseWorkspace() {
     setCompleted((previous) =>
       previous[mission] ? previous : previous.map((done, index) => done || index === mission),
     );
-    setCelebrated(mission);
+    setResult(mission);
   }, [mission]);
-  const onGoal = useCallback(() => setCelebrated('goal'), []);
-  const closeDialog = useCallback(() => setCelebrated(null), []);
+  const onGoal = useCallback((feedback?: string) => {
+    setResult(feedback ?? 'Prüfe dein Programm und starte einen neuen Versuch.');
+  }, []);
+  const closeDialog = useCallback(() => setResult(null), []);
   const next = useCallback(() => {
     toggle(Math.min(mission + 1, missions.length - 1));
     picker.current?.focus();
@@ -452,7 +423,7 @@ export default function CourseWorkspace() {
           <MissionPrompt
             key={mission}
             course={course}
-            strategy={mission === 8 ? strategy : undefined}
+            strategy={missions[mission][0] === 'compare' ? strategy : undefined}
           />
         </div>
         {mission === 0 && <WallLesson complete={complete} next={next} onGoal={onGoal} />}
@@ -468,16 +439,23 @@ export default function CourseWorkspace() {
           />
         )}
         <ComparisonTask
-          active={mission === 8}
+          active={missions[mission][0] === 'compare'}
           progress={strategy}
           next={next}
           onComplete={complete}
         />
+        <PointsDialog active={missions[mission][0] === 'points'} picker={picker} />
+        <PointsDialog active={missions[mission][0] === 'future'} picker={picker} topic="future" />
+        <PointsDialog
+          active={missions[mission][0] === 'discount'}
+          picker={picker}
+          topic="discount"
+        />
         <MissionSuccessDialog
-          open={celebrated !== null}
-          goalOnly={celebrated === 'goal'}
-          insight={typeof celebrated === 'number' ? missionInsights[celebrated] : ''}
-          final={celebrated === missions.length - 1}
+          open={result !== null}
+          goalOnly={typeof result === 'string'}
+          insight={typeof result === 'number' ? missionInsights[result] : (result ?? '')}
+          final={result === missions.length - 1}
           onClose={closeDialog}
           onNext={next}
         />

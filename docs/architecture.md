@@ -78,22 +78,24 @@ Restarting runs from the start with the learned table. Skipping ahead does
 not award mission completion. The worker response timeout is 10 seconds or
 the earlier segment deadline.
 
-All ten missions are directly selectable. Mission 1 starts with one upward
+All eleven missions are directly selectable. Mission 1 starts with one upward
 move and asks for a fixed path. Mission 2 starts a separate program for a
-single random move. Missions 3–8 extend that program. The mounted workspace
+single random move. Missions 3–9 extend that program. The mounted workspace
 keeps each edited chain separately from the last successful solution.
 Revisiting an edited mission restores its draft, including an empty chain.
 Simply viewing a mission leaves its starting blocks free to update.
 
 An untouched mission takes compatible blocks from its predecessor's last
 successful solution, then falls back to a valid draft or the standard example.
-Mission 3 leaves the loop to the learner. Missions 4–6 preserve the random
+Mission 3 leaves the loop to the learner. Missions 4–7 preserve the random
 choice, including variable names and conditional branches, while changing
-the update calculation. Missions 7 and 8 replace the direction selector and
+the update calculation. Mission 5 adds the full next-state value, either directly
+or with an explicit 100% factor. Mission 6 discounts it to 90% before
+Mission 7 introduces the learning rate. Missions 8 and 9 replace the direction selector and
 retain the movement and learning blocks. Only blocks carry over. Reloading
 the page clears drafts and solutions.
 
-Mission 9 compares two independent runs on the same board. A always chooses
+Mission 10 compares two independent runs on the same board. A always chooses
 the highest Q-value. B explores with a selected probability of 10–100% in
 increments of ten percentage points. Both train for 200 rounds from empty
 tables using the same deterministic draw sequence and tie order. Testing
@@ -103,7 +105,7 @@ motion shows the final positions immediately. Leaving an exercise disposes
 its worker and timer. Only completed test results survive navigation within
 the mounted workspace.
 
-Mission 10 resumes the program from Mission 8, skipping the comparison.
+Mission 11 resumes the program from Mission 9, skipping the comparison.
 Learners add the training block and can edit the board. Training uses
 100 rounds of up to 40 moves each. Test drives stop at the first repeated
 cell because the policy is fixed.
