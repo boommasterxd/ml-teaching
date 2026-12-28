@@ -34,9 +34,9 @@
     "audit:lighthouse": "node scripts/check-lighthouse.ts"
   },
   "dependencies": {
-    "@animate-ui/react": "^2.5.1",
+    "@animate-ui/react": "^2.5.2",
     "@base-ui/react": "1.10.0",
-    "@hookform/resolvers": "7.0.24",
+    "@hookform/resolvers": "7.0.29",
     "@tanstack/react-virtual": "^3.15.4",
     "@tensorflow-models/knn-classifier": "^1.2.6",
     "@tensorflow/tfjs-backend-webgl": "^4.22.0",
@@ -45,7 +45,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "image-dimensions": "^2.6.0",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "^16.5.3",
     "react": "^19.3.1",
