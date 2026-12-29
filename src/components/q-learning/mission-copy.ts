@@ -1,39 +1,39 @@
 export const tasks = [
   [
-    'Wohin soll ich gehen?',
-    'Lass mich eine Richtung auslosen und genau einen Schritt dorthin gehen.',
+    'Mein erster Versuch',
+    'Wenn ich den richtigen Weg noch nicht kenne, könnte ich zunächst verschiedene Richtungen ausprobieren. Lass mich bei jedem Start eine Richtung auslosen und genau einen Schritt gehen.',
   ],
   [
-    'Ein Schritt reicht mir nicht!',
-    'Lass mich vor jedem Schritt neu losen und weitergehen, bis ich den Schatz finde.',
+    'Wie suche ich alleine weiter?',
+    'Bisher bleibe ich nach einem Schritt stehen. Lass mich mit einer Schleife selbst weitersuchen. Vor jedem Schritt lose ich neu, bis ich den Schatz finde.',
   ],
   [
     'Was hat mein Zug gebracht?',
-    'Damit ich aus meinen Zügen lernen kann, möchte ich mir merken, wie gut sie waren. Hilf mir, nach jedem Zug die erhaltenen Punkte als Q-Wert zu speichern.',
+    'Bisher vergesse ich nach jedem Schritt, ob er gut war. Speichere die Punkte jedes Zugs als Q-Wert für die gewählte Richtung auf dem Ausgangsfeld.',
   ],
   [
     'Welcher Weg bringt mich schneller zum Schatz?',
-    'Hilf mir, vorauszudenken. Addiere zu den Punkten meines Zugs den besten Q-Wert auf dem neuen Feld. Er zählt zu 100 %. Speichere das Ergebnis als neuen Q-Wert.',
+    'Auch ein Schritt, der mich Punkte kostet, kann mich näher zum Schatz bringen. Addiere zu den Punkten des Zugs den besten Q-Wert auf dem neuen Feld. Speichere die Summe als neuen Q-Wert.',
   ],
   [
     'Wie wichtig ist die Zukunft?',
-    'Jetzt sollen spätere Belohnungen etwas weniger zählen. Ändere mein Programm so, dass ich nur 90 % des besten Q-Werts auf dem neuen Feld zu den Punkten meines Zugs addiere.',
+    'Je weiter der Schatz entfernt ist, desto weniger soll er für meinen nächsten Schritt zählen. Addiere deshalb nur 90 % des besten Q-Werts auf dem neuen Feld zu den Punkten meines Zugs.',
   ],
   [
-    'Hilf mir, aus Erfahrung zu lernen!',
-    'Ändere meinen alten Q-Wert nur um die Hälfte des Unterschieds zum neuen Ergebnis.',
+    'Was ist mit meinen früheren Versuchen?',
+    'Bisher ersetzt jede neue Rechnung meine alte Schätzung. Damit frühere Erfahrungen mitzählen, ändere den Q-Wert nur um die Hälfte des Unterschieds zum neuen Ergebnis.',
   ],
   [
     'Wie nutze ich mein Wissen?',
-    'Lass mich auf jedem Feld die Richtung mit dem höchsten Q-Wert wählen. Bei Gleichstand entscheidet der Zufall.',
+    'Ich merke mir schon, welche Züge sich lohnen, lose aber immer noch jede Richtung aus. Lass mich jetzt die Richtung mit dem höchsten Q-Wert wählen. Bei Gleichstand entscheidet der Zufall.',
   ],
   [
     'Gibt es einen besseren Weg?',
-    'Lass mich in 20 % der Fälle eine Richtung auslosen. Sonst soll ich die beste bekannte Richtung wählen.',
+    'Wenn ich immer den besten bekannten Weg nehme, verpasse ich vielleicht eine Abkürzung. Lass mich in 20 % der Fälle eine Richtung auslosen. Sonst wähle ich die beste bekannte Richtung.',
   ],
   [
-    'Teste mich auf deiner Karte!',
-    'Verändere die Karte. Setze das Training vor die Richtungswahl und starte es. Schaffe ich danach die Testfahrt ohne Zufall?',
+    'Klappt unsere Lernregel auch auf deiner Karte?',
+    'Verändere die Karte und lass mich 100 Runden trainieren. Setze dafür das Training vor die Richtungswahl. Prüfe bei der Testfahrt, ob ich den Schatz jetzt ohne Zufall finde.',
   ],
 ];
 export const hints = [
@@ -48,15 +48,15 @@ export const hints = [
   'Pro Runde sind höchstens 40 Schritte möglich. Die Q-Werte bleiben über alle 100 Runden erhalten.',
 ];
 export const missionInsights = [
-  'Du hast jeden Schritt von Hand vorgegeben. Für eine neue Karte müsstest du das Programm neu schreiben. Ab der nächsten Mission baust du einen Lern-Algorithmus, mit dem der Roboter den Weg auf jeder Karte selbst trainieren kann.',
-  'Ohne Wissen probiert der Roboter einfach eine Richtung aus.',
-  'Durch die Wiederholung sucht der Roboter selbstständig weiter, bis er das Ziel erreicht.',
-  'Jetzt merkt sich der Roboter sofortige Punkte und erkennt Mauern. Wohin ein freier Weg führt, weiß er noch nicht.',
+  'Dein Programm hat den Roboter zum Schatz gebracht.',
+  'Bei jedem Start wird neu gelost. Auch dieselbe Richtung kann mehrmals hintereinander vorkommen. Bis zum Schatz braucht der Roboter aber mehr als einen Schritt.',
+  'Die Schleife hat den Roboter bis zum Schatz gebracht. Beim nächsten Versuch würde er wieder von vorn losen. Wie könnte er sich merken, welche Züge gut waren?',
+  'Jetzt merkt sich der Roboter, wie viele Punkte ein Zug bringt. Zwei freie Felder kosten aber gleich viel, selbst wenn eines direkt neben dem Schatz liegt.',
   'Durch den Folgewert wandert die Belohnung des Schatzes Schritt für Schritt rückwärts durch die Q-Tabelle.',
   'Mit 90 % zählt eine spätere Belohnung bei jedem Schritt zurück etwas weniger. Die Punkte des aktuellen Zugs zählen weiterhin ganz.',
   'Mit der Lernrate überschreibt ein einzelner Versuch nicht sofort die gesamte bisherige Erfahrung.',
-  'Jetzt nutzt der Roboter seine Q-Tabelle gezielt. Ohne Zufall bleibt er aber beim ersten gefundenen Weg.',
-  'Durch gelegentliche Zufallsschritte entdeckt der Roboter auch bessere Wege, ohne sein Wissen zu verlieren.',
-  'Nur bekanntes Wissen zu nutzen reicht nicht immer. Durch gelegentliche Zufallsschritte beim Training entdeckt der Roboter auch größere Schätze.',
-  'Derselbe Lern-Algorithmus findet auch auf deiner eigenen Karte den Weg zum Schatz.',
+  'Der Roboter nutzt seine Q-Werte für die Richtungswahl. Ein Weg, den er noch nie ausprobiert hat, könnte aber noch besser sein.',
+  'Der Roboter nutzt sein Wissen und probiert manchmal etwas Neues aus. Wie viel bringt das beim Training? Das kannst du im Rennen vergleichen.',
+  'Beide Roboter nutzen im Rennen nur ihre Q-Werte. Der Unterschied liegt im Training. Roboter B konnte durch zufällige Schritte auch den größeren Schatz entdecken.',
+  'In Mission 1 hast du jeden Schritt vorgegeben. Diesmal hast du dem Roboter eine Lernregel gegeben. Nach dem Training hat er den Weg zum Schatz selbst gefunden.',
 ];

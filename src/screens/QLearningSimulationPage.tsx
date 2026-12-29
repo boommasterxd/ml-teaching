@@ -12,7 +12,7 @@ export default function QLearningSimulationPage() {
       <CourseWorkspace>
         <header className="flex flex-wrap items-center justify-between gap-x-2">
           <Heading as="h1" className="text-lg font-semibold tracking-tight xl:text-xl">
-            {simulationTitle}
+            Schatzsuche
           </Heading>
           <AnimatedLink
             href={learningPaths.qLearning}
@@ -20,8 +20,7 @@ export default function QLearningSimulationPage() {
             variant="link"
             className="min-h-9 px-0"
           >
-            <span className="2xl:hidden">Erklärung</span>
-            <span className="max-2xl:hidden">Q-Learning verstehen</span>
+            Erklärung
           </AnimatedLink>
         </header>
       </CourseWorkspace>

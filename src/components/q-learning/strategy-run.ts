@@ -3,6 +3,7 @@ import { comparisonGoals, comparisonPosition, comparisonStart } from '@/lib/q-le
 import { useCallback, useEffect, useState } from 'react';
 import { movesPerRound } from '@/lib/q-learning-training';
 import { testMove } from '@/lib/q-learning-strategy';
+import { useAfterRobotStep } from './use-after-robot-step';
 import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
 function goalDelta(previous: TrainingState, next: TrainingState) {
@@ -80,22 +81,26 @@ export function useDrive(length: number, finish?: () => void, initial = 0, delay
     setStep(0);
     move(true);
   }, []);
+  const arriving = moving && step === length && !!finish;
+  useAfterRobotStep(arriving, () => {
+    move(false);
+    finish?.();
+  });
   useEffect(() => {
-    if (!moving) {
+    if (!moving || arriving) {
       return undefined;
     }
     const timer = window.setTimeout(
       () => {
         const next = reduce ? length : step + 1;
         setStep(next);
-        if (next >= length) {
+        if (next >= length && !finish) {
           move(false);
-          finish?.();
         }
       },
       reduce ? 0 : delay,
     );
     return () => window.clearTimeout(timer);
-  }, [moving, step, length, reduce, finish, delay]);
-  return { step, moving, start, reset, finished: length > 0 && step === length };
+  }, [moving, arriving, step, length, reduce, finish, delay]);
+  return { step, moving, start, reset, finished: !moving && length > 0 && step === length };
 }

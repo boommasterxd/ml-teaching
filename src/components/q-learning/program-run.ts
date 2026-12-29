@@ -10,11 +10,17 @@ import { type Round, initialRound, wallStart } from '@/lib/q-learning-grid';
 import { customStart } from '@/lib/q-learning-layout';
 import type { mountEditor } from './editor';
 import { openWorker } from './run-worker';
+import { replayStart } from './wall-replay';
 
 const openStepWorker = openWorker<Command & Machine, StepResult>;
 export type Editor = ReturnType<typeof mountEditor>;
 export const phases = {
   ready: 'Bereit',
+  arrived: 'Schatz gefunden! Mission 1 geschafft.',
+  mapReady: 'Neues Ziel. Gleich geht’s wieder los.',
+  replayEnd: 'Das Programm ist zu Ende.',
+  replayGoal: 'Auch auf der neuen Karte am Ziel!',
+  replayInterrupted: 'Die Wiederholung wurde beendet. Mission 1 bleibt geschafft.',
   stepping: 'Einzelschritt läuft',
   stepped: 'Schritt ausgeführt',
   running: 'Programm läuft',
@@ -35,17 +41,27 @@ function recordSuccess(progress: WallProgress, { steps, points }: Round): WallPr
   return { completed: true, results: [...progress.results.slice(-1), { steps, points }] };
 }
 
-export type State = Machine & { phase: Phase; progress: WallProgress; otherCompleted: boolean };
+export type State = Machine & { phase: Phase; progress: WallProgress; replaying: boolean };
 export const initialState: State = {
   round: initialRound,
   learning: { table: {} },
   phase: 'ready',
-  otherCompleted: false,
+  replaying: false,
   progress: { completed: false, results: [] },
 };
 
 export function locked(phase: Phase) {
-  return phase === 'running' || phase === 'paused' || phase === 'stepping' || phase === 'moveLimit';
+  return [
+    'running',
+    'paused',
+    'stepping',
+    'moveLimit',
+    'arrived',
+    'mapReady',
+    'replayEnd',
+    'replayGoal',
+    'replayInterrupted',
+  ].includes(phase);
 }
 
 function matches(program: Program, machine: Machine, result: StepResult) {
@@ -84,75 +100,85 @@ function syncEditor(
   );
 }
 
-function createTrips() {
-  let { progress } = initialState;
-  let other = { progress, table: initialState.learning.table };
-  return {
-    status: () => ({ progress, otherCompleted: other.progress.completed }),
-    complete(round: Round) {
-      progress = recordSuccess(progress, round);
-    },
-    swap({ round, learning }: Machine, phase: Phase) {
-      if (locked(phase)) {
-        return undefined;
-      }
-      const saved = other;
-      other = { progress, table: learning.table };
-      ({ progress } = saved);
-      return { start: wallStart(!round.returning), table: saved.table };
-    },
-  };
+function replayPhase(phase: Phase): Phase {
+  if (phase === 'goal') {
+    return 'replayGoal';
+  }
+  if (phase === 'end') {
+    return 'replayEnd';
+  }
+  return ['error', 'commandLimit', 'limit'].includes(phase) ? 'replayInterrupted' : phase;
 }
 
 function beginning(round: Round) {
   return round.layout ? customStart(round.layout) : wallStart(round.returning);
 }
 
-export function createRun(update: (state: State) => void, guided = false) {
-  let editor: RunEditor | null = null;
-  let machine: Machine = { round: initialRound, learning: initialState.learning };
-  const trips = createTrips();
-  let phase: Phase = 'ready';
-  let active: Program | undefined;
-  let fromStart = true;
+function stepWorker(finish: (phase: Phase) => void) {
   let remaining = maxRunMs;
   let runId = 0;
   let worker: ReturnType<typeof openStepWorker> | undefined;
+  return {
+    get active() {
+      return worker;
+    },
+    cancel(reset: boolean) {
+      const time = worker?.dispose() ?? remaining;
+      remaining = reset ? maxRunMs : time;
+      worker = undefined;
+    },
+    start(program: Program, machine: Machine, receive: (result: StepResult) => void) {
+      try {
+        worker = openStepWorker(++runId, remaining, receive, finish);
+        worker.post({ ...program.command, ...machine });
+      } catch {
+        finish('error');
+      }
+    },
+  };
+}
 
-  function cancel() {
-    remaining = worker?.dispose() ?? remaining;
-    worker = undefined;
-  }
+export function createRun(
+  update: (state: State) => void,
+  lesson: 'wall' | 'course' | 'practice' = 'practice',
+) {
+  const guided = lesson === 'course';
+  let editor: RunEditor | null = null;
+  let machine: Machine = { round: initialRound, learning: initialState.learning };
+  let { progress } = initialState;
+  let replaying = false;
+  let surprise = lesson === 'wall';
+  let phase: Phase = 'ready';
+  let active: Program | undefined;
+  let fromStart = true;
+  const worker = stepWorker(finish);
 
   function show(next: Phase) {
     syncEditor(editor, active, phase, next);
     phase = next;
-    update({ ...machine, phase, ...trips.status() });
+    update({ ...machine, phase, progress, replaying });
   }
 
   function finish(next: Phase) {
-    cancel();
-    if (next === 'moveLimit') {
-      remaining = maxRunMs;
-    }
-    show(next);
+    worker.cancel(next === 'moveLimit');
+    show(replaying ? replayPhase(next) : next);
   }
 
   function reset(value: Round, table = machine.learning.table) {
-    cancel();
+    worker.cancel(true);
     active = undefined;
-    remaining = maxRunMs;
+    replaying = false;
     machine = { round: value, learning: { table } };
     show(value.outcome === 'goal' ? 'goal' : 'ready');
   }
 
-  function switchMap(replay = true) {
-    const trip = trips.swap(machine, phase);
-    if (trip) {
-      reset(trip.start, trip.table);
-      if (replay && trip.start.returning) {
-        execute('start');
-      }
+  function switchMap() {
+    if (phase === 'arrived' && active) {
+      machine = { round: replayStart(active.commands), learning: { table: {} } };
+      worker.cancel(true);
+      active = new Program(active.commands);
+      replaying = true;
+      show('mapReady');
     }
   }
 
@@ -160,29 +186,33 @@ export function createRun(update: (state: State) => void, guided = false) {
     if (!matches(program, machine, result)) {
       return finish('error');
     }
-    if (fromStart && result.round.outcome === 'goal' && machine.round.outcome !== 'goal') {
-      trips.complete(result.round);
-    }
     machine = { round: result.round, learning: result.learning };
     const end = program.advance(machine);
+    if (end === 'goal' && fromStart && !replaying) {
+      progress = recordSuccess(progress, result.round);
+      if (surprise) {
+        surprise = false;
+        return finish('arrived');
+      }
+    }
     if (end) {
       return finish(end);
     }
     if (phase === 'stepping') {
       return finish('stepped');
     }
-    const delay = guided ? Math.min(program.delay, 180) : program.delay;
+    const delay = guided && machine.round.steps > 0 ? Math.min(program.delay, 180) : program.delay;
     if (delay) {
       show(phase);
     }
-    worker?.schedule(() => ({ ...program.command, ...machine }), delay);
+    worker.active?.schedule(() => ({ ...program.command, ...machine }), delay);
   }
 
   function execute(mode: 'start' | 'resume' | 'step') {
-    if (!editor || worker) {
+    if (!editor || worker.active || (mode === 'resume' && !active)) {
       return;
     }
-    const commands = runnable(editor);
+    const commands = mode === 'start' || !active ? runnable(editor) : active.commands;
     if (!commands) {
       return;
     }
@@ -193,26 +223,21 @@ export function createRun(update: (state: State) => void, guided = false) {
     const program = active ?? new Program(commands, guided);
     active = program;
     show(mode === 'step' ? 'stepping' : 'running');
-    try {
-      worker = openStepWorker(++runId, remaining, (result) => receive(program, result), finish);
-      worker.post({ ...program.command, ...machine });
-    } catch {
-      finish('error');
-    }
+    worker.start(program, machine, (result) => receive(program, result));
   }
 
   return {
     execute,
     attach(value: RunEditor | null) {
-      cancel();
+      worker.cancel(true);
       editor = value;
     },
     reset,
     edited: () => (guided ? reset(beginning(machine.round), {}) : reset(machine.round)),
     switchMap,
-    restart: () => reset(beginning(machine.round)),
+    restart: () => (replaying ? reset(initialRound, {}) : reset(beginning(machine.round))),
     clear: () => reset(beginning(machine.round), {}),
     pause: () => finish('paused'),
-    stop: () => finish('stopped'),
+    stop: () => (replaying ? reset(initialRound, {}) : finish('stopped')),
   };
 }

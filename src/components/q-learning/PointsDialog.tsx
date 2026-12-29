@@ -15,7 +15,7 @@ import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
 export const qValueTitle = 'Was ist ein Q-Wert?';
 export const qValueExplanation =
-  'Ein Q-Wert ist meine Schätzung, wie sehr sich eine Richtung auf einem bestimmten Feld lohnt. Je höher der Wert, desto besser schätze ich den Zug ein.';
+  'Beim Q-Learning lerne ich aus den Folgen meiner Schritte. Ein Q-Wert ist meine Schätzung, wie sehr sich eine Richtung auf einem bestimmten Feld lohnt. Je höher der Wert, desto besser schätze ich den Zug ein.';
 
 const layout = ['.G.', 'S#.', '...'];
 const moves = ['right', 'up', 'right'] as const;
@@ -88,11 +88,23 @@ function ExampleBoard({ step }: { step: number }) {
 }
 
 const examples = {
+  choice: [
+    {
+      title: 'Vom festen Weg zum Ausprobieren',
+      description:
+        'Ein fester Weg führt mich immer in dieselbe Richtung. Was passiert, wenn ich bei jedem Start neu auslose, wohin ich gehe?',
+      highlighted: [0, 6],
+      formula: undefined,
+      example:
+        'Stell dir vier Lose vor, eins für jede Richtung. Mit jedem Los probiere ich einen Schritt aus. Welche Richtung sich lohnt, weiß ich noch nicht.',
+      action: undefined,
+    },
+  ],
   future: [
     {
-      title: 'Warum vorausdenken?',
+      title: 'Zwei Züge, gleich viele Punkte',
       description:
-        'In Mission 3 konnte die Suche per Zufall lange dauern. In Mission 4 kostete jeder Schritt auf ein freies Feld einen Punkt. Dabei führt mich nur einer der beiden Wege direkt vor den Schatz.',
+        'Ob ich nach oben oder nach unten gehe, beide Schritte kosten mich einen Punkt. Aber nur von oben aus erreiche ich den Schatz gleich im nächsten Zug. Wie kann ich diesen Vorteil schon jetzt erkennen?',
       highlighted: [0, 6],
       example:
         'Ich rechne jetzt mit ein, was ich danach erreichen kann. Dazu zähle ich den besten Q-Wert auf dem neuen Feld zu den Punkten meines Zugs. Dieser Folgewert zählt zu 100 %.',
@@ -121,13 +133,13 @@ const examples = {
   ],
   discount: [
     {
-      title: 'Warum jetzt 90 %?',
+      title: 'Lieber früher zum Schatz',
       description:
-        'In Mission 5 zählte der Folgewert ganz. Schon die Schrittkosten machten Umwege teuer. Jetzt soll eine Belohnung zusätzlich weniger zählen, je weiter sie noch entfernt ist.',
+        'Bisher habe ich den besten Q-Wert des nächsten Feldes ganz mitgezählt. Wie kann ich einem Schatz in der Nähe noch mehr Gewicht geben als einem gleich großen Schatz in der Ferne?',
       highlighted: above,
       formula: '−1 + 10 = 9',
       example:
-        'So war es bei 100 %. Was wird aus dem Schritt nach oben, wenn nur 90 % des Folgewerts von 10 zählen?',
+        'So habe ich bisher gerechnet. Probieren wir aus, was passiert, wenn ich bei jedem Schritt nur 90 % des Folgewerts mitzähle.',
       action: 'Mit 90 % rechnen',
     },
     {
@@ -142,7 +154,8 @@ const examples = {
     },
   ],
 };
-type Topic = 'points' | keyof typeof examples;
+export const lessonTopics = ['choice', 'points', 'future', 'discount'] as const;
+type Topic = (typeof lessonTopics)[number];
 
 function lessonContent(step: number, topic: Topic) {
   if (topic !== 'points') {
@@ -173,7 +186,7 @@ function lessonContent(step: number, topic: Topic) {
   return {
     title: direction ? 'Wie gut war mein Zug?' : qValueTitle,
     description: direction
-      ? 'Bisher bin ich zufällig losgefahren. Jetzt bekomme ich nach jedem Zug Punkte oder verliere welche. So erkenne ich, welche Wege sich lohnen.'
+      ? 'Beim Auslosen kann ich immer wieder gegen dieselbe Mauer fahren. Damit ich mir merken kann, welche Züge sich lohnen, schauen wir uns die Punkte für jeden Zug an.'
       : qValueExplanation,
     Icon: direction ? directionIcons[direction] : RotateCcw,
     action: direction ? 'Nach ' + directions[direction] : 'Noch einmal',
@@ -184,11 +197,11 @@ function lessonContent(step: number, topic: Topic) {
 export default function PointsDialog({
   active,
   picker,
-  topic = 'points',
+  topic,
 }: {
   active: boolean;
   picker: RefObject<HTMLButtonElement | null>;
-  topic?: Topic;
+  topic: Topic;
 }) {
   const [dismissed, setDismissed] = useState(false);
   const [step, setStep] = useState(0);
@@ -208,17 +221,27 @@ export default function PointsDialog({
     >
       <ModalContent maxWidth="md">
         <DialogTitle id={topic + '-title'}>{title}</DialogTitle>
-        <DialogBody tabIndex={0} aria-labelledby={topic + '-title'} className="space-y-4">
+        <DialogBody
+          tabIndex={0}
+          aria-labelledby={topic + '-title'}
+          className="space-y-4 rounded-lg focus-visible:outline-offset-2"
+        >
           <DialogDescription id={topic + '-description'} className="text-base" aria-live="polite">
             {description}
           </DialogDescription>
           {board}
         </DialogBody>
         <DialogFooter layout="auto-fit">
-          <Button className="min-h-11" variant={finished ? 'outline' : 'default'} onClick={advance}>
-            {Icon && <Icon data-icon="inline-start" aria-hidden="true" />}
-            {action}
-          </Button>
+          {action && (
+            <Button
+              className="min-h-11"
+              variant={finished ? 'outline' : 'default'}
+              onClick={advance}
+            >
+              {Icon && <Icon data-icon="inline-start" aria-hidden="true" />}
+              {action}
+            </Button>
+          )}
           <Button className="min-h-11" variant={finished ? 'default' : 'outline'} onClick={close}>
             Zur Aufgabe
           </Button>

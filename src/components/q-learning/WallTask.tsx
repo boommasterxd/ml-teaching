@@ -11,8 +11,11 @@ import WorkspaceStage, {
 } from './WorkspaceStage';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import type { Drafts } from './course-draft';
 import { FieldSet } from '@/components/ui/field';
 import { Text } from '@/components/ui/typography';
+import WallStory from './WallStory';
+import { useAfterRobotStep } from './use-after-robot-step';
 
 function statusMessage({ round, progress, phase }: State) {
   if (!progress.completed && round.outcome === 'goal') {
@@ -24,10 +27,13 @@ function statusMessage({ round, progress, phase }: State) {
   return undefined;
 }
 
-function WallTask({ state, next }: { state: State; next: () => void }) {
+function WallTask({ state, next, done }: { state: State; next: () => void; done: boolean }) {
+  if (state.replaying || state.phase === 'arrived') {
+    return null;
+  }
   const { progress, phase } = state;
   const message = statusMessage(state);
-  if (!message && !progress.completed) {
+  if (!message && !done) {
     return null;
   }
   return (
@@ -37,7 +43,7 @@ function WallTask({ state, next }: { state: State; next: () => void }) {
           {message}
         </Text>
       )}
-      {progress.completed && (
+      {done && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
           <output className="font-medium">Mission geschafft!</output>
           <Button disabled={locked(phase)} focusableWhenDisabled onClick={next}>
@@ -68,34 +74,52 @@ function WallTask({ state, next }: { state: State; next: () => void }) {
   );
 }
 
-export default function WallLesson({
-  complete,
-  next,
-  onGoal,
-}: {
+type WallProps = {
+  drafts: Drafts;
+  done: boolean;
+  markDone: () => void;
   complete: () => void;
   next: () => void;
-  onGoal: () => void;
-}) {
+};
+
+function useWallProgram({ drafts, done, markDone, complete }: WallProps) {
   const [state, update] = useState(initialState);
-  const [run] = useState(() => createRun(update));
-  const program = useEditor(true, run, false);
+  const [run] = useState(() => createRun(update, done ? 'practice' : 'wall'));
+  const [seed] = useState(() => {
+    const draft = drafts.get(-1);
+    return draft ? { mission: -1, steps: draft.steps } : false;
+  });
+  const program = useEditor(true, run, seed);
+  const steps = program.snapshot?.steps;
+  useEffect(() => {
+    if (steps) {
+      drafts.set(-1, { steps, valid: state.progress.completed });
+    }
+  }, [drafts, steps, state.progress.completed]);
+  useEffect(() => {
+    if (state.phase === 'arrived') {
+      markDone();
+    }
+  }, [state.phase, markDone]);
+  useAfterRobotStep(state.phase === 'arrived', run.switchMap);
+  useAfterRobotStep(state.phase === 'mapReady', () => run.execute('resume'), 4000);
+  useAfterRobotStep(state.phase === 'goal' && state.progress.completed, complete);
+  return { state, run, program };
+}
+
+export default function WallLesson(props: WallProps) {
+  const { next, done } = props;
+  const { state, run, program } = useWallProgram(props);
   const view = useWorkspaceView({ qTableAvailable: false });
   const { index, choose } = useSelectedField(state);
-  const atGoal = state.phase === 'goal';
-  useEffect(() => {
-    if (atGoal) {
-      const report = state.progress.completed ? complete : onGoal;
-      report();
-    }
-  }, [atGoal, state.progress.completed, complete, onGoal]);
   const showBoard = view.mode === 'board' || view.mode === 'split';
 
   return (
     <>
       <div id="mission" tabIndex={-1} className="control-focus scroll-mt-24 empty:hidden">
-        <WallTask state={state} next={next} />
+        <WallTask state={state} next={next} done={done} />
       </div>
+      <WallStory phase={state.phase} next={next} restart={run.restart} />
       <WorkspaceStage>
         <WorkspaceBar view={view} qTableAvailable={false}>
           <RunButtons
@@ -125,7 +149,8 @@ export default function WallLesson({
           <WorkspaceBoard show={showBoard}>
             <QLearningGrid
               machine={state}
-              onChange={run.reset}
+              treasureMoved={state.phase === 'mapReady'}
+              onChange={state.replaying ? undefined : run.reset}
               clear={run.clear}
               locked={locked(state.phase)}
               automatic={state.phase === 'running'}
