@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 
 export function WorkspaceToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-border/60 bg-background/60 px-2 max-sm:gap-0 max-sm:px-1">
+    <div className="@container/toolbar flex min-h-11 flex-wrap items-center gap-1 border-b border-border/60 bg-background/60 px-2 py-0.5 max-sm:gap-0 max-sm:px-1">
       {children}
     </div>
   );
@@ -32,7 +32,7 @@ export default function WorkspaceHeading({
   return (
     <WorkspaceToolbar>
       <CardTitle className="ms-2 me-auto flex items-center gap-2 text-sm">
-        <MapIcon className="size-4 text-primary" aria-hidden="true" />
+        <MapIcon className="size-4 text-primary @max-[18rem]/toolbar:hidden" aria-hidden="true" />
         Spielfeld
       </CardTitle>
       {children}

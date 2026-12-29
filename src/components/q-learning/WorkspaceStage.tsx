@@ -329,7 +329,7 @@ export function WorkspaceBar({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between lg:gap-x-4">
       <div className={cn(controlGroup, '[&_button]:min-h-10 [&_button]:rounded-lg')}>
         {children}
       </div>

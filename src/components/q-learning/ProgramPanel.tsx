@@ -213,7 +213,7 @@ export function RunButtons({
       className="grid min-w-0 grid-cols-2 gap-1 disabled:invisible max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap sm:items-center md:max-lg:[&_button:has(>svg)]:px-2 [&_button]:aria-disabled:opacity-50"
     >
       <Button
-        className="sm:min-w-30"
+        className="sm:min-w-28 lg:min-w-30"
         disabled={busy || empty}
         focusableWhenDisabled
         onClick={toggle}
@@ -332,7 +332,7 @@ export function ProgramCanvas({
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
       <BlockControls {...program} phase={phase}>
-        <div className="robot-canvas relative min-h-72 md:min-h-44 flex-1 overflow-hidden">
+        <div className="robot-canvas relative min-h-72 flex-1 overflow-hidden md:min-h-40">
           <div inert={locked(phase)} className="robot-editor absolute inset-0" ref={program.host} />
           {program.status === 'loading' && (
             <output className="absolute inset-0 flex items-center justify-center gap-2 text-sm">

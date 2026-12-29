@@ -357,20 +357,28 @@ function MissionPrompt({
                 <h2 className="text-base font-semibold">{title}</h2>
                 <p className="text-sm text-pretty">{task}</p>
               </div>
-              {course === 2 && (
-                <Collapsible variant="hint" label={qValueTitle}>
-                  <p>{qValueExplanation}</p>
-                  <p className="mt-2 pb-1">
-                    Liegt rechts von mir der Schatz, bringt mir der Zug dorthin 10 Punkte. In dieser
-                    Mission merke ich mir also für „rechts“ auf meinem Ausgangsfeld den Q-Wert +10.
-                  </p>
-                </Collapsible>
-              )}
-              {!strategy && (
-                <Collapsible variant="hint" label="Tipp" onOpenChange={onHintChange}>
-                  <MissionHint course={course} />
-                </Collapsible>
-              )}
+              <div className="flex flex-col gap-x-4 sm:flex-row sm:has-[[aria-expanded=true]]:flex-col">
+                {course === 2 && (
+                  <Collapsible className="sm:min-w-44" variant="hint" label={qValueTitle}>
+                    <p>{qValueExplanation}</p>
+                    <p className="mt-2 pb-1">
+                      Liegt rechts von mir der Schatz, bringt mir der Zug dorthin 10 Punkte. In
+                      dieser Mission merke ich mir also für „rechts“ auf meinem Ausgangsfeld den
+                      Q-Wert +10.
+                    </p>
+                  </Collapsible>
+                )}
+                {!strategy && (
+                  <Collapsible
+                    className="flex-1"
+                    variant="hint"
+                    label="Tipp"
+                    onOpenChange={onHintChange}
+                  >
+                    <MissionHint course={course} />
+                  </Collapsible>
+                )}
+              </div>
             </BubbleContent>
           </Bubble>
         </MessageContent>

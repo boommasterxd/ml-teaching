@@ -135,7 +135,7 @@ function Settings(props: Props) {
         <Button
           variant="outline"
           aria-expanded={settings}
-          className="ms-auto h-11 max-sm:w-11"
+          className="ms-auto max-sm:me-1 max-sm:size-8"
           title="Werte"
           onClick={toggle}
         >
@@ -182,7 +182,7 @@ function Categories({
           <Button
             key={key}
             variant="ghost"
-            className="robot-category min-h-11 justify-start rounded-lg px-2 text-[0.8125rem] max-lg:gap-1 max-lg:px-1 max-lg:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
+            className="robot-category min-h-11 lg:min-h-10 justify-start rounded-lg px-2 text-[0.8125rem] max-lg:gap-1 max-lg:px-1 max-lg:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
             data-category={key}
             aria-expanded={active === key}
             aria-pressed={active === key}
@@ -291,7 +291,7 @@ export default function BlockControls({
         <Categories active={active} change={selectCategory} disabled={disabled || !snapshot} />
         <div className="flex min-w-0 flex-col">
           {snapshot && target && !disabled && snapshot.targets.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1 border-b p-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1 text-xs">
               Einfügen in
               {snapshot.targets.map((item) => (
                 <Button

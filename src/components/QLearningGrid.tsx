@@ -367,10 +367,10 @@ function BoardFigure({ round, inspection }: { round: Machine['round']; inspectio
   const layout = round.layout ?? grid;
   return (
     <figure
-      className="flex flex-1 flex-col justify-center gap-2 px-3 pb-4"
+      className="flex flex-1 flex-col justify-center gap-1.5 px-3 pb-2"
       aria-label={`${layout.length} Zeilen und ${layout[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
     >
-      <div className="grid place-items-center py-2 md:min-h-44 md:flex-1 md:[container-type:size]">
+      <div className="grid place-items-center py-1 md:min-h-40 md:flex-1 md:[container-type:size]">
         <div
           className={cn(
             'w-full max-w-80 md:w-[min(100%,100cqh)]',
@@ -450,7 +450,9 @@ export default function QLearningGrid({
           {showQValuesToggle && (
             <Label htmlFor="board-values" className="me-2 min-h-10 cursor-pointer text-xs">
               <Switch id="board-values" checked={shown} onCheckedChange={show} />
-              Q-Werte im Feld
+              <span>
+                Q-Werte<span className="@max-[19rem]/toolbar:sr-only"> im Feld</span>
+              </span>
             </Label>
           )}
         </WorkspaceHeading>
