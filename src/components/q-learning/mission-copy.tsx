@@ -1,7 +1,11 @@
 export const tasks = [
   [
     'Mein erster Versuch',
-    'Wenn ich den richtigen Weg noch nicht kenne, könnte ich zunächst verschiedene Richtungen ausprobieren. Lass mich bei jedem Start eine Richtung auslosen und genau einen Schritt gehen.',
+    <>
+      Wenn ich den richtigen Weg noch nicht kenne, könnte ich zunächst verschiedene Richtungen
+      ausprobieren. Lass mich bei jedem Start eine <strong>zufällige Richtung</strong> auslosen und
+      genau einen Schritt gehen.
+    </>,
   ],
   [
     'Wie suche ich alleine weiter?',
