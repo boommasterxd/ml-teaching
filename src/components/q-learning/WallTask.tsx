@@ -75,6 +75,7 @@ function WallTask({ state, next, done }: { state: State; next: () => void; done:
 }
 
 type WallProps = {
+  startSecondMission: () => void;
   drafts: Drafts;
   done: boolean;
   markDone: () => void;
@@ -119,7 +120,7 @@ export default function WallLesson(props: WallProps) {
       <div id="mission" tabIndex={-1} className="control-focus scroll-mt-24 empty:hidden">
         <WallTask state={state} next={next} done={done} />
       </div>
-      <WallStory phase={state.phase} next={next} restart={run.restart} />
+      <WallStory phase={state.phase} next={props.startSecondMission} restart={run.restart} />
       <WorkspaceStage>
         <WorkspaceBar view={view} qTableAvailable={false}>
           <RunButtons

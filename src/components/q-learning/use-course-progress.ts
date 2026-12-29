@@ -39,6 +39,10 @@ export function useCourseProgress() {
     setResult(feedback ?? 'Prüfe dein Programm und starte einen neuen Versuch.');
   }, []);
   const closeDialog = useCallback(() => setResult(null), []);
+  const startSecondMission = useCallback(() => {
+    setMission(1);
+    focusPicker();
+  }, [focusPicker]);
   const next = useCallback(() => {
     toggle(Math.min(mission + 1, missions.length - 1));
     picker.current?.focus();
@@ -57,5 +61,6 @@ export function useCourseProgress() {
     onGoal,
     closeDialog,
     next,
+    startSecondMission,
   };
 }

@@ -1,8 +1,8 @@
-:root:active-view-transition-type(mission-start) {
+:root:active-view-transition-type(mission-start, robot-return) {
   view-transition-name: none;
 }
 
-:root:active-view-transition-type(mission-start)::view-transition {
+:root:active-view-transition-type(mission-start, robot-return)::view-transition {
   pointer-events: none;
 }
 
@@ -28,4 +28,25 @@
 
 ::view-transition-new(mission-prompt) {
   animation: page-arrive 180ms 300ms both;
+}
+
+/* Lesson dialogs render in a portal and stay mounted during their exit. */
+:root:active-view-transition-type(robot-return) [role='dialog'][data-open] [data-dialog-robot],
+:root:active-view-transition-type(robot-return):not(:has([data-open] [data-dialog-robot]))
+  [data-mission-robot] {
+  view-transition-name: mission-robot;
+}
+
+:root:active-view-transition-type(robot-return):has([data-open] [data-dialog-robot])
+  [data-mission-robot],
+:root:active-view-transition-type(robot-return) [data-closed] [data-dialog-robot] {
+  visibility: hidden;
+}
+
+:root:active-view-transition-type(robot-return)::view-transition-new(mission-robot) {
+  display: block;
+  animation: none;
+}
+:root:active-view-transition-type(robot-return)::view-transition-old(mission-robot) {
+  display: none;
 }

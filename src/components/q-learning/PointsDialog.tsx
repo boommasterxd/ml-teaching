@@ -11,6 +11,7 @@ import { directionIcons } from './direction-icons';
 import { directions } from '@/lib/q-learning-command';
 import { motion } from 'motion/react';
 import { number } from '@/lib/q-learning-example';
+import { useRobotReturn } from './MissionIntro';
 import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
 export const qValueTitle = 'Was ist ein Q-Wert?';
@@ -26,6 +27,16 @@ const below = [6];
 const impact = { x: ['0%', '38%', '0%'] };
 const travel = { duration: 0.32, ease: 'easeOut' } as const;
 
+function ExampleRobot() {
+  return (
+    <span className="absolute inset-0 grid place-items-center rounded-[inherit] bg-primary text-primary-foreground">
+      <Bot data-dialog-robot="" aria-hidden="true" className="size-3/5" />
+    </span>
+  );
+}
+
+const exampleRobot = <ExampleRobot />;
+
 function ExampleBoard({ step }: { step: number }) {
   const reduce = useShouldReduceMotion();
   const id = useId();
@@ -37,9 +48,9 @@ function ExampleBoard({ step }: { step: number }) {
         layoutId={reduce ? undefined : id}
         animate={!reduce && blocked ? impact : undefined}
         transition={travel}
-        className="absolute inset-0 grid place-items-center rounded-[inherit] bg-primary text-primary-foreground"
+        className="absolute inset-0 rounded-[inherit]"
       >
-        <Bot aria-hidden="true" className="size-3/5" />
+        {exampleRobot}
       </motion.span>
     ),
     [blocked, id, reduce],
@@ -171,6 +182,7 @@ function lessonContent(step: number, topic: Topic) {
               layout={layout}
               row={start.row}
               column={start.column}
+              robot={exampleRobot}
               highlighted={lesson.highlighted}
             />
           </div>
@@ -205,7 +217,7 @@ export default function PointsDialog({
 }) {
   const [dismissed, setDismissed] = useState(false);
   const [step, setStep] = useState(0);
-  const close = useCallback(() => setDismissed(true), []);
+  const close = useRobotReturn(() => setDismissed(true));
   const returnFocus = useCallback(() => picker.current, [picker]);
   const count = topic === 'points' ? moves.length + 1 : examples[topic].length;
   const advance = useCallback(() => setStep((previous) => (previous + 1) % count), [count]);

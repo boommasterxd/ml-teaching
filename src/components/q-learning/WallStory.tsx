@@ -6,6 +6,7 @@ import Dialog from '@/components/Dialog';
 import ModalContent from '@/components/ModalContent';
 import type { State } from './program-run';
 import { useAfterRobotStep } from './use-after-robot-step';
+import { useRobotReturn } from './MissionIntro';
 
 const questions = {
   replayEnd: [
@@ -39,11 +40,13 @@ export default function WallStory({
   const finished = phase === 'replayEnd' || phase === 'replayGoal' || phase === 'replayInterrupted';
   useAfterRobotStep(finished, () => setStep(1));
   const advance = useCallback(() => setStep(2), []);
+  const close = useRobotReturn(restart);
+  const startNext = useRobotReturn(next);
   const [title, description] = step === 1 && finished ? questions[phase] : idea;
   return (
     <Dialog
       isOpen={finished && step > 0}
-      onClose={restart}
+      onClose={close}
       labelledBy="wall-story-title"
       describedBy="wall-story-description"
     >
@@ -54,6 +57,7 @@ export default function WallStory({
           aria-atomic="true"
         >
           <Bot
+            data-dialog-robot=""
             aria-hidden="true"
             className="mb-2 size-16 -rotate-6 text-primary"
             animateOnView="default"
@@ -64,7 +68,7 @@ export default function WallStory({
           </DialogDescription>
         </DialogBody>
         <DialogFooter layout="auto-fit">
-          <Button className="min-h-11" onClick={step === 1 ? advance : next}>
+          <Button className="min-h-11" onClick={step === 1 ? advance : startNext}>
             {step === 1 ? 'Weiter' : 'Mission 2 starten'}
           </Button>
         </DialogFooter>

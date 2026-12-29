@@ -12,7 +12,33 @@ import { Bot } from '@/components/icons/bot';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/Dialog';
 import ModalContent from '@/components/ModalContent';
+import { flushSync } from 'react-dom';
 import { useMotionPreference } from '@/components/ui/use-motion-preference';
+
+export function useRobotReturn(close: () => void) {
+  const { reduce } = useMotionPreference();
+  return useCallback(() => {
+    if (
+      reduce ||
+      !document.startViewTransition ||
+      !CSS.supports('selector(:active-view-transition-type(robot-return))')
+    ) {
+      close();
+      return;
+    }
+    // React does not capture the portal when only the dialog changes.
+    const transition = document.startViewTransition({
+      types: ['robot-return'],
+      update() {
+        flushSync(close);
+        document
+          .querySelector('[data-mission-robot]')
+          ?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      },
+    });
+    void transition.ready.catch(() => {});
+  }, [close, reduce]);
+}
 
 export function useMissionIntro(focusMission: () => void) {
   const [open, setOpen] = useState(true);
@@ -41,7 +67,7 @@ const introExit = { default: 'none', 'mission-start': 'page-fade' };
 export function MissionRobot({ replay, wink }: { replay?: string; wink?: boolean }) {
   return (
     <ViewTransition name="mission-robot" default="none" share={robotShare}>
-      <span className="block size-full text-primary">
+      <span data-mission-robot="" className="block size-full scroll-mt-24 text-primary">
         <Bot
           key={replay}
           aria-hidden="true"

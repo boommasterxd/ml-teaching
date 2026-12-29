@@ -397,6 +397,7 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
     onGoal,
     closeDialog,
     next,
+    startSecondMission,
   } = useCourseProgress();
   const course = courseIndex(mission);
 
@@ -424,6 +425,7 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
           </div>
           {mission === 0 && (
             <WallLesson
+              startSecondMission={startSecondMission}
               drafts={drafts}
               done={completed[0]}
               markDone={markDone}
