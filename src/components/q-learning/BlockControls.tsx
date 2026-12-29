@@ -10,6 +10,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Brain } from '@/components/icons/brain';
 import { Button } from '@/components/ui/button';
 import { Calculator } from '@/components/icons/calculator';
@@ -226,6 +227,24 @@ function useRemoveBlock(edit: Props['edit'], target?: Snapshot['targets'][number
   }, [edit, target]);
 }
 
+function CategoryToggle({ expanded, toggle }: { expanded: boolean; toggle: () => void }) {
+  const label = expanded ? 'Blockkategorien einklappen' : 'Blockkategorien ausklappen';
+  const PanelIcon = expanded ? PanelLeftClose : PanelLeftOpen;
+  return (
+    <Button
+      variant="ghost"
+      size="icon-lg"
+      className="size-10 max-sm:size-8"
+      aria-label={label}
+      aria-expanded={expanded}
+      title={label}
+      onClick={toggle}
+    >
+      <PanelIcon aria-hidden="true" className="max-lg:rotate-90" />
+    </Button>
+  );
+}
+
 type ControlProps = Props & {
   children: ReactNode;
   category?: Category;
@@ -242,6 +261,13 @@ export default function BlockControls({
   selectTarget,
 }: ControlProps) {
   const [destination, setDestination] = useState('root');
+  const [expanded, setExpanded] = useState(true);
+  const toggleCategories = useCallback(() => {
+    if (expanded) {
+      selectCategory();
+    }
+    setExpanded(!expanded);
+  }, [expanded, selectCategory]);
   const disabled = locked(phase);
   const target = snapshot?.targets.find((t) => t.key === destination) ?? snapshot?.targets[0];
   const actions = useActions(edit);
@@ -257,6 +283,7 @@ export default function BlockControls({
   return (
     <Card surface="workspace" className="min-h-0 flex-1 overflow-hidden">
       <WorkspaceToolbar>
+        <CategoryToggle expanded={expanded} toggle={toggleCategories} />
         {actions.map(({ key, label, Icon, activate }) => (
           <Button
             key={key}
@@ -287,9 +314,11 @@ export default function BlockControls({
           <Trash2 aria-hidden="true" />
         </Button>
       </WorkspaceToolbar>
-      <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
-        <Categories active={active} change={selectCategory} disabled={disabled || !snapshot} />
-        <div className="flex min-w-0 flex-col">
+      <div className="flex flex-1 flex-col lg:flex-row">
+        {expanded && (
+          <Categories active={active} change={selectCategory} disabled={disabled || !snapshot} />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
           {snapshot && target && !disabled && snapshot.targets.length > 1 && (
             <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1 text-xs">
               Einfügen in

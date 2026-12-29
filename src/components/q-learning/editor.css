@@ -5,6 +5,7 @@
 
 .robot-editor .blocklyMainBackground {
   fill: transparent !important;
+  stroke: none;
 }
 
 .robot-editor .blocklySvg {
