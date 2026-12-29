@@ -93,7 +93,7 @@ export default function WallLesson({
 
   return (
     <>
-      <div id="mission" tabIndex={-1} className="control-focus scroll-mt-24">
+      <div id="mission" tabIndex={-1} className="control-focus scroll-mt-24 empty:hidden">
         <WallTask state={state} next={next} />
       </div>
       <WorkspaceStage>
@@ -107,7 +107,7 @@ export default function WallLesson({
             next={next}
           />
         </WorkspaceBar>
-        <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
+        <RunFeedback {...program} {...state} mode={view.mode} />
         <WorkspaceGrid view={view} blockCount={program.snapshot?.count} showTable={false}>
           <WorkspaceProgram hidden={view.mode === 'board'}>
             <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">

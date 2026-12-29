@@ -12,9 +12,11 @@ import { Play } from '@/components/icons/play';
 import { RotateCcw } from '@/components/icons/rotate-ccw';
 import { RoundResult } from './RoundResult';
 import type { Seed } from './course-draft';
+import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Square } from '@/components/icons/square';
 import { StepForward } from '@/components/icons/step-forward';
+import type { ViewMode } from './WorkspaceStage';
 import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { displayValue } from '@/lib/q-learning-command';
 import { firstPolicyCourse } from '@/lib/q-learning-course';
@@ -208,10 +210,10 @@ export function RunButtons({
     <FieldSet
       aria-label="Laufsteuerung"
       disabled={!snapshot}
-      className="grid min-w-0 grid-cols-2 gap-2 disabled:invisible max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-10 [&_button]:px-2.5 sm:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
+      className="grid min-w-0 grid-cols-2 gap-1 disabled:invisible max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap sm:items-center md:max-lg:[&_button:has(>svg)]:px-2 [&_button]:aria-disabled:opacity-50"
     >
       <Button
-        className="sm:min-w-28"
+        className="sm:min-w-28 lg:min-w-30"
         disabled={busy || empty}
         focusableWhenDisabled
         onClick={toggle}
@@ -223,12 +225,12 @@ export function RunButtons({
         )}
         {running ? 'Pause' : startLabel}
       </Button>
-      <Button variant="outline" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
+      <Button variant="ghost" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
         <StepForward data-icon="inline-start" aria-hidden="true" />
         Einzelschritt
       </Button>
       <Button
-        variant="outline"
+        variant="ghost"
         disabled={!running && !resume && !busy}
         focusableWhenDisabled
         onClick={run.stop}
@@ -236,9 +238,13 @@ export function RunButtons({
         <Square data-icon="inline-start" aria-hidden="true" />
         Stopp
       </Button>
-      <Button variant="ghost" onClick={reset}>
+      <Separator
+        orientation="vertical"
+        className="mx-1 hidden data-[orientation=vertical]:h-6 sm:block"
+      />
+      <Button variant="ghost" onClick={reset} title="Neuer Versuch">
         <RotateCcw data-icon="inline-start" aria-hidden="true" />
-        Neuer Versuch
+        <span className="md:max-lg:sr-only">Neuer Versuch</span>
       </Button>
       <MoveLimitDialog
         open={phase === 'moveLimit'}
@@ -251,6 +257,10 @@ export function RunButtons({
   );
 }
 
+export function ProgramHint() {
+  return <p className="text-sm text-muted-foreground">Block antippen oder ins Programm ziehen.</p>;
+}
+
 export function RunFeedback({
   phase,
   round,
@@ -258,19 +268,22 @@ export function RunFeedback({
   learning,
   progress,
   mission,
-  compactResult = false,
+  mode,
 }: Pick<Program, 'phase' | 'round' | 'snapshot' | 'learning' | 'progress' | 'mission'> & {
-  compactResult?: boolean;
+  mode: ViewMode;
 }) {
   const running = phase === 'running';
   return (
     <div className="grid min-w-0 gap-2">
-      {snapshot ? (
-        <RunStatus mission={mission} snapshot={snapshot} phase={phase} />
-      ) : (
-        <div aria-hidden="true" className="h-5" />
-      )}
-      {compactResult && (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {snapshot ? (
+          <RunStatus mission={mission} snapshot={snapshot} phase={phase} />
+        ) : (
+          <div aria-hidden="true" className="h-5" />
+        )}
+        {mode !== 'board' && <ProgramHint />}
+      </div>
+      {mode === 'program' && round.steps > 0 && (
         <div className="grid justify-items-center lg:hidden">
           <RoundResult round={round} compact />
           {mission === undefined && !round.layout && phase === 'goal' && progress.completed && (
@@ -319,7 +332,7 @@ export function ProgramCanvas({
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
       <BlockControls {...program} phase={phase}>
-        <div className="robot-canvas relative min-h-[30rem] flex-1 overflow-hidden lg:min-h-[34rem]">
+        <div className="robot-canvas relative min-h-72 flex-1 overflow-hidden md:min-h-40">
           <div inert={locked(phase)} className="robot-editor absolute inset-0" ref={program.host} />
           {program.status === 'loading' && (
             <output className="absolute inset-0 flex items-center justify-center gap-2 text-sm">

@@ -30,7 +30,7 @@ export function RoundResult({ round, compact }: { round: Machine['round']; compa
     );
   }
   return (
-    <div className="grid gap-2 px-3 pt-4 text-center tabular-nums">
+    <div className="grid gap-1 px-3 pt-2 text-center tabular-nums">
       <dl className="grid grid-cols-3 divide-x divide-border/60 text-xs text-muted-foreground [&_dd]:mt-1 [&_dd]:text-base [&_dd]:font-semibold [&_dd]:text-foreground">
         <div>
           <dt>Position</dt>

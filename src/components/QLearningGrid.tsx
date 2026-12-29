@@ -367,24 +367,26 @@ function BoardFigure({ round, inspection }: { round: Machine['round']; inspectio
   const layout = round.layout ?? grid;
   return (
     <figure
-      className="flex flex-1 flex-col justify-center gap-2 px-3 pb-4"
+      className="flex flex-1 flex-col justify-center gap-1.5 px-3 pb-2"
       aria-label={`${layout.length} Zeilen und ${layout[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
     >
-      <div
-        className={cn(
-          'mx-auto my-auto w-full max-w-[20rem] py-4',
-          inspection && 'max-w-[24rem] px-8',
-        )}
-      >
-        <Board
-          layout={round.layout}
-          returning={round.returning}
-          row={round.row}
-          column={round.column}
-          outline={inspection ? 'border-foreground/50' : 'border-foreground/35'}
-          inspection={inspection}
-          highlighted={highlighted}
-        />
+      <div className="grid place-items-center py-1 md:min-h-40 md:flex-1 md:[container-type:size]">
+        <div
+          className={cn(
+            'w-full max-w-80 md:w-[min(100%,100cqh)]',
+            inspection && 'max-w-96 px-8 md:w-[min(100%,100cqh+4rem)]',
+          )}
+        >
+          <Board
+            layout={round.layout}
+            returning={round.returning}
+            row={round.row}
+            column={round.column}
+            outline={inspection ? 'border-foreground/50' : 'border-foreground/35'}
+            inspection={inspection}
+            highlighted={highlighted}
+          />
+        </div>
       </div>
       <Legend />
       {inspection && (
@@ -448,7 +450,9 @@ export default function QLearningGrid({
           {showQValuesToggle && (
             <Label htmlFor="board-values" className="me-2 min-h-10 cursor-pointer text-xs">
               <Switch id="board-values" checked={shown} onCheckedChange={show} />
-              Q-Werte im Feld
+              <span>
+                Q-Werte<span className="@max-[19rem]/toolbar:sr-only"> im Feld</span>
+              </span>
             </Label>
           )}
         </WorkspaceHeading>
