@@ -174,7 +174,7 @@ function Categories({
   return (
     <FieldSet
       aria-label="Blockkategorien"
-      className="grid min-w-0 grid-cols-2 content-start gap-1 border-b bg-background/80 p-2 sm:grid-cols-4 lg:grid-cols-1 lg:border-e lg:border-b-0"
+      className="flex min-w-0 flex-row flex-wrap content-start gap-1 border-b bg-background/80 p-2 lg:grid lg:grid-cols-1 lg:border-e lg:border-b-0"
     >
       {categoryKeys.map((key) => {
         const Icon = icons[key];
@@ -182,7 +182,7 @@ function Categories({
           <Button
             key={key}
             variant="ghost"
-            className="robot-category min-h-11 justify-start rounded-lg px-2 text-[0.8125rem] max-sm:gap-1 max-sm:px-1 max-sm:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
+            className="robot-category min-h-11 justify-start rounded-lg px-2 text-[0.8125rem] max-lg:gap-1 max-lg:px-1 max-lg:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
             data-category={key}
             aria-expanded={active === key}
             aria-pressed={active === key}

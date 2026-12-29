@@ -7,9 +7,17 @@ import { type Drafts, courseSeed } from './course-draft';
 import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
 import { Message, MessageAvatar, MessageContent } from '@/components/ui/message';
 import { MissionExtras, missions } from './MissionExtras';
-import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import PointsDialog, { qValueExplanation, qValueTitle } from './PointsDialog';
-import { ProgramCanvas, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
+import { ProgramCanvas, ProgramHint, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
 import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
 import { type Step, maxMoves } from '@/lib/q-learning-command';
 import { TaskProgress, useLessonProgress } from './TaskProgress';
@@ -197,7 +205,12 @@ function Lesson({ mission, drafts, complete, onGoal, next, done }: Props) {
         blockCount={program.snapshot?.count}
         complete={complete}
         busy={setBusy}
-        banner={banner}
+        banner={
+          <>
+            {banner}
+            <ProgramHint />
+          </>
+        }
       >
         <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
           <ProgramCanvas program={program} phase={phase} hidden={false} retryLoad={program.retry} />
@@ -221,7 +234,7 @@ function Lesson({ mission, drafts, complete, onGoal, next, done }: Props) {
           next={next}
         />
       </WorkspaceBar>
-      <RunFeedback {...program} {...state} compactResult={view.mode === 'program'} />
+      <RunFeedback {...program} {...state} mode={view.mode} />
       {banner}
       {valid && !done && state.round.steps >= maxMoves && phase !== 'goal' && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -339,10 +352,10 @@ function MissionPrompt({
         </MessageAvatar>
         <MessageContent>
           <Bubble>
-            <BubbleContent>
-              <div aria-live="polite" aria-atomic="true" className="grid gap-1">
+            <BubbleContent className="py-2">
+              <div aria-live="polite" aria-atomic="true" className="grid gap-0.5">
                 <h2 className="text-base font-semibold">{title}</h2>
-                <p className="text-base text-pretty">{task}</p>
+                <p className="text-sm text-pretty">{task}</p>
               </div>
               {course === 2 && (
                 <Collapsible variant="hint" label={qValueTitle}>
@@ -366,7 +379,7 @@ function MissionPrompt({
   );
 }
 
-export default function CourseWorkspace() {
+export default function CourseWorkspace({ children }: { children: ReactNode }) {
   const [mission, setMission] = useState(0);
   const [result, setResult] = useState<number | string | null>(null);
   const [drafts] = useState<Drafts>(() => new Map());
@@ -401,53 +414,58 @@ export default function CourseWorkspace() {
   return (
     <FlowPanel scope="mission" step={missions[mission][0] + strategy.step}>
       <div className="grid min-w-0 grid-cols-1 gap-3">
-        <div className="grid min-w-0 grid-cols-1 items-start gap-3 border-y py-3 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-center lg:gap-x-6">
-          <CoursePicker
-            missions={missions}
-            picker={picker}
-            selected={mission}
-            toggle={toggle}
-            completed={completed}
+        <div className="flex min-w-0 flex-col gap-2 md:min-h-[calc(100dvh-var(--header-height)-1.5rem)]">
+          <div className="grid min-w-0 grid-cols-1 items-center gap-2 border-b pb-2 md:grid-cols-[minmax(17rem,30%)_minmax(0,1fr)] md:gap-4">
+            <div className="grid min-w-0 gap-1">
+              {children}
+              <CoursePicker
+                missions={missions}
+                picker={picker}
+                selected={mission}
+                toggle={toggle}
+                completed={completed}
+              />
+            </div>
+            <MissionPrompt
+              key={mission}
+              course={course}
+              strategy={missions[mission][0] === 'compare' ? strategy : undefined}
+            />
+          </div>
+          {mission === 0 && <WallLesson complete={complete} next={next} onGoal={onGoal} />}
+          {course !== undefined && (
+            <Lesson
+              key={course}
+              mission={course}
+              drafts={drafts}
+              done={completed[mission]}
+              next={next}
+              complete={complete}
+              onGoal={onGoal}
+            />
+          )}
+          <ComparisonTask
+            active={missions[mission][0] === 'compare'}
+            progress={strategy}
+            next={next}
+            onComplete={complete}
           />
-          <MissionPrompt
-            key={mission}
-            course={course}
-            strategy={missions[mission][0] === 'compare' ? strategy : undefined}
+          <PointsDialog active={missions[mission][0] === 'points'} picker={picker} />
+          <PointsDialog active={missions[mission][0] === 'future'} picker={picker} topic="future" />
+          <PointsDialog
+            active={missions[mission][0] === 'discount'}
+            picker={picker}
+            topic="discount"
+          />
+          <MissionSuccessDialog
+            open={result !== null}
+            goalOnly={typeof result === 'string'}
+            insight={typeof result === 'number' ? missionInsights[result] : (result ?? '')}
+            final={result === missions.length - 1}
+            onClose={closeDialog}
+            onNext={next}
           />
         </div>
-        {mission === 0 && <WallLesson complete={complete} next={next} onGoal={onGoal} />}
-        {course !== undefined && (
-          <Lesson
-            key={course}
-            mission={course}
-            drafts={drafts}
-            done={completed[mission]}
-            next={next}
-            complete={complete}
-            onGoal={onGoal}
-          />
-        )}
-        <ComparisonTask
-          active={missions[mission][0] === 'compare'}
-          progress={strategy}
-          next={next}
-          onComplete={complete}
-        />
-        <PointsDialog active={missions[mission][0] === 'points'} picker={picker} />
-        <PointsDialog active={missions[mission][0] === 'future'} picker={picker} topic="future" />
-        <PointsDialog
-          active={missions[mission][0] === 'discount'}
-          picker={picker}
-          topic="discount"
-        />
-        <MissionSuccessDialog
-          open={result !== null}
-          goalOnly={typeof result === 'string'}
-          insight={typeof result === 'number' ? missionInsights[result] : (result ?? '')}
-          final={result === missions.length - 1}
-          onClose={closeDialog}
-          onNext={next}
-        />
         <MissionExtras mission={missions[mission][0]} />
       </div>
     </FlowPanel>

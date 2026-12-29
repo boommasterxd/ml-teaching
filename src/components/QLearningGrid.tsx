@@ -370,21 +370,23 @@ function BoardFigure({ round, inspection }: { round: Machine['round']; inspectio
       className="flex flex-1 flex-col justify-center gap-2 px-3 pb-4"
       aria-label={`${layout.length} Zeilen und ${layout[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
     >
-      <div
-        className={cn(
-          'mx-auto my-auto w-full max-w-[20rem] py-4',
-          inspection && 'max-w-[24rem] px-8',
-        )}
-      >
-        <Board
-          layout={round.layout}
-          returning={round.returning}
-          row={round.row}
-          column={round.column}
-          outline={inspection ? 'border-foreground/50' : 'border-foreground/35'}
-          inspection={inspection}
-          highlighted={highlighted}
-        />
+      <div className="grid place-items-center py-2 md:min-h-44 md:flex-1 md:[container-type:size]">
+        <div
+          className={cn(
+            'w-full max-w-80 md:w-[min(100%,100cqh)]',
+            inspection && 'max-w-96 px-8 md:w-[min(100%,100cqh+4rem)]',
+          )}
+        >
+          <Board
+            layout={round.layout}
+            returning={round.returning}
+            row={round.row}
+            column={round.column}
+            outline={inspection ? 'border-foreground/50' : 'border-foreground/35'}
+            inspection={inspection}
+            highlighted={highlighted}
+          />
+        </div>
       </div>
       <Legend />
       {inspection && (
