@@ -138,7 +138,7 @@ function Cell({
       {(tile === 'G' || tile === 'S') && (
         <Marker
           aria-hidden="true"
-          className={occupied ? 'absolute top-[5%] right-[5%] size-1/4' : 'size-1/2'}
+          className={occupied ? 'absolute top-[10%] right-[10%] size-1/4' : 'size-1/2'}
         />
       )}
       {children}
