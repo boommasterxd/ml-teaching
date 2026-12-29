@@ -53,9 +53,9 @@ export default function WorkspaceHeading({
 }
 
 export const comparisonInstructions = [
-  'Trainiere Roboter A und starte dann die Testfahrt. Welchen Schatz findet er, wenn er bei jedem Schritt die Richtung mit dem höchsten Q-Wert wählt?',
-  'Stelle mit dem Regler ein, wie oft Roboter B eine zufällige Richtung wählt. Trainiere ihn und teste, ob er den größeren Schatz findet.',
-  'Starte das Rennen. Beide Roboter wählen jetzt bei jedem Schritt die Richtung mit dem höchsten Q-Wert. Wer sammelt mehr Punkte?',
+  'Auf dieser Karte gibt es zwei Schätze. Trainiere Roboter A ohne Zufall und starte die Testfahrt. Findet er den größeren Schatz?',
+  'Kann Roboter B durch Ausprobieren mehr entdecken als A? Stelle ein, wie oft er beim Training eine Richtung auslost. Trainiere ihn und starte die Testfahrt.',
+  'Jetzt zählt nur, was die beiden gelernt haben. Starte das Rennen ohne Zufall und vergleiche, wer mehr Punkte sammelt.',
 ];
 
 export function CoursePicker({

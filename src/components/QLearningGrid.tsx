@@ -25,9 +25,11 @@ import { Label } from './ui/label';
 import LearningTable from './q-learning/LearningTable';
 import { RoundResult } from './q-learning/RoundResult';
 import { Switch } from './ui/switch';
+import { TreasureNotice } from './q-learning/TreasureNotice';
 import WorkspaceHeading from './q-learning/WorkspaceHeading';
 import { cn } from '@/lib/utils';
 import { directionIcons } from './q-learning/direction-icons';
+import { useBoardReveal } from './q-learning/use-board-reveal';
 
 const controls = [
   ['up', 'Oben', directionIcons.up],
@@ -86,7 +88,11 @@ function describe(layout: readonly string[]) {
     .join(' ');
 }
 
-const returnDescription = describe(returnGrid);
+function highlightStyle(tile: string) {
+  return tile === 'G'
+    ? 'border-warning bg-warning-soft text-warning shadow-lg shadow-warning/25 [&>svg]:size-2/3'
+    : 'border-primary ring-2 ring-primary/70';
+}
 
 function Cell({
   robot,
@@ -116,7 +122,7 @@ function Cell({
         compact ? 'rounded-md' : 'rounded-lg',
         outline ?? 'border-foreground/60',
         tile !== '#' && trail,
-        highlighted && 'border-primary ring-2 ring-primary/70',
+        highlighted && highlightStyle(tile),
         tile === '#' && 'bg-foreground text-background',
         occupied && !robot && 'border-primary bg-primary text-primary-foreground',
       )}
@@ -246,6 +252,7 @@ type GridProps = {
   clear?: () => void;
   locked: boolean;
   automatic: boolean;
+  treasureMoved?: boolean;
   onExpand?: () => void;
   tableMode?: 'inline' | 'external' | 'hidden';
   showQValuesToggle?: boolean;
@@ -361,19 +368,27 @@ function useGridField(
   };
 }
 
-function BoardFigure({ round, inspection }: { round: Machine['round']; inspection?: Inspection }) {
-  const impact = wallIndex(round);
-  const highlighted = useMemo(() => (impact === undefined ? undefined : [impact]), [impact]);
-  const layout = round.layout ?? grid;
+function BoardFigure({
+  round,
+  inspection,
+  treasureMoved,
+}: {
+  round: Machine['round'];
+  inspection?: Inspection;
+  treasureMoved: boolean;
+}) {
+  const layout = round.layout ?? (round.returning ? returnGrid : grid);
+  const target = treasureMoved ? layout.join('').indexOf('G') : wallIndex(round);
+  const highlighted = useMemo(() => (target === undefined ? undefined : [target]), [target]);
   return (
     <figure
       className="flex flex-1 flex-col justify-center gap-1.5 px-3 pb-2"
-      aria-label={`${layout.length} Zeilen und ${layout[0].length} Spalten. ${round.returning ? returnDescription : describe(layout)}`}
+      aria-label={`${layout.length} Zeilen und ${layout[0].length} Spalten. ${describe(layout)}`}
     >
       <div className="grid place-items-center py-1 md:min-h-40 md:flex-1 md:[container-type:size]">
         <div
           className={cn(
-            'w-full max-w-80 md:w-[min(100%,100cqh)]',
+            'relative w-full max-w-80 md:w-[min(100%,100cqh)]',
             inspection && 'max-w-96 px-8 md:w-[min(100%,100cqh+4rem)]',
           )}
         >
@@ -386,6 +401,7 @@ function BoardFigure({ round, inspection }: { round: Machine['round']; inspectio
             inspection={inspection}
             highlighted={highlighted}
           />
+          {treasureMoved && <TreasureNotice round={round} />}
         </div>
       </div>
       <Legend />
@@ -405,6 +421,7 @@ export default function QLearningGrid({
   clear,
   locked,
   automatic,
+  treasureMoved = false,
   onExpand,
   tableMode = 'inline',
   showQValuesToggle = true,
@@ -416,6 +433,7 @@ export default function QLearningGrid({
 }: GridProps) {
   const { round, learning } = machine;
   const flash = useValueFlash(learning, automatic);
+  const board = useBoardReveal(automatic || treasureMoved, round.steps > 0);
   const [shown, show] = useState(thoughts);
   const { index, choose } = useGridField(machine, selectedField, onSelectField);
   const inspect = useCallback(
@@ -445,7 +463,7 @@ export default function QLearningGrid({
   const hasSecondary = tableMode === 'inline' || Boolean(children) || Boolean(onChange);
   return (
     <>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div ref={board} className="flex min-w-0 flex-1 flex-col scroll-mt-24">
         <WorkspaceHeading onExpand={onExpand}>
           {showQValuesToggle && (
             <Label htmlFor="board-values" className="me-2 min-h-10 cursor-pointer text-xs">
@@ -459,7 +477,7 @@ export default function QLearningGrid({
         <div aria-live={automatic ? 'off' : 'polite'} aria-atomic="true">
           <RoundResult round={round} />
         </div>
-        <BoardFigure round={round} inspection={inspection} />
+        <BoardFigure round={round} inspection={inspection} treasureMoved={treasureMoved} />
       </div>
       {hasSecondary && (
         <div className="grid min-w-0 content-start gap-2">

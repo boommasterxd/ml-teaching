@@ -1,0 +1,52 @@
+:root:active-view-transition-type(mission-start, robot-return) {
+  view-transition-name: none;
+}
+
+:root:active-view-transition-type(mission-start, robot-return)::view-transition {
+  pointer-events: none;
+}
+
+/* Keep the robot above the departing dialog and its scrim. */
+::view-transition-group(mission-robot) {
+  z-index: 1;
+  animation-duration: 550ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1) !important;
+}
+
+::view-transition-new(mission-robot) {
+  display: none;
+}
+
+::view-transition-old(mission-robot) {
+  animation: none;
+}
+
+/* Reveal the task once the robot has cleared the speech bubble. */
+:root:active-view-transition-type(mission-start) [data-mission-prompt] {
+  view-transition-name: mission-prompt;
+}
+
+::view-transition-new(mission-prompt) {
+  animation: page-arrive 180ms 300ms both;
+}
+
+/* Lesson dialogs render in a portal and stay mounted during their exit. */
+:root:active-view-transition-type(robot-return) [role='dialog'][data-open] [data-dialog-robot],
+:root:active-view-transition-type(robot-return):not(:has([data-open] [data-dialog-robot]))
+  [data-mission-robot] {
+  view-transition-name: mission-robot;
+}
+
+:root:active-view-transition-type(robot-return):has([data-open] [data-dialog-robot])
+  [data-mission-robot],
+:root:active-view-transition-type(robot-return) [data-closed] [data-dialog-robot] {
+  visibility: hidden;
+}
+
+:root:active-view-transition-type(robot-return)::view-transition-new(mission-robot) {
+  display: block;
+  animation: none;
+}
+:root:active-view-transition-type(robot-return)::view-transition-old(mission-robot) {
+  display: none;
+}

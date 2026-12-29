@@ -1,5 +1,10 @@
-import { type Locator, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 import { learningPaths } from '../../src/lib/learning-paths';
+
+async function startMission(page: Page) {
+  await page.goto(learningPaths.qLearningPractice);
+  await page.getByRole('button', { name: 'Mission 1 starten' }).click();
+}
 
 async function expectRound(board: Locator, steps: number, points: number) {
   const values = board.locator('dl dd');
@@ -14,7 +19,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
       violations.push(message.text());
     }
   });
-  await page.goto(learningPaths.qLearningPractice);
+  await startMission(page);
   await expect(page.getByRole('button', { name: 'Spielfeld vergrößern' })).toBeVisible();
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   const start = editor.locator('.robot_start');
@@ -61,7 +66,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
 });
 
 test('connected moves resume at the next block and stop at the goal', async ({ page }) => {
-  await page.goto(learningPaths.qLearningPractice);
+  await startMission(page);
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -81,12 +86,17 @@ test('connected moves resume at the next block and stop at the goal', async ({ p
   await button('Einzelschritt').press('Enter');
   await expectRound(board, 2, -2);
   await button('Fortsetzen').click();
-  await expect(page.getByRole('dialog', { name: 'Mission geschafft!' })).toBeVisible();
-  await button('Hier bleiben').click();
-  await expect(page.getByText('Ziel erreicht', { exact: true })).toBeVisible();
+  await expect(page.getByText('Schatz gefunden! Mission 1 geschafft.')).toBeVisible();
   await expectRound(board, 5, 6);
   await expect(board).toContainText('Nach unten · +10 Punkte');
-  await button('Neuer Versuch').click();
+  await expect(page.getByText('Neues Ziel. Gleich geht’s wieder los.')).toBeVisible();
+  await expectRound(board, 0, 0);
+  const story = page.getByRole('dialog', {
+    name: 'Oh nein! Jetzt funktioniert mein Weg nicht mehr.',
+  });
+  await expect(story).toBeVisible({ timeout: 15000 });
+  await page.keyboard.press('Escape');
+  await expect(story).toBeHidden();
   await expectRound(board, 0, 0);
   await expect(editor.locator('.robot_start .robot_move')).toHaveCount(6);
 });
@@ -94,7 +104,7 @@ test('connected moves resume at the next block and stop at the goal', async ({ p
 test('a learner can assemble the update, keep it across attempts and change the learning rate', async ({
   page,
 }) => {
-  await page.goto(learningPaths.qLearningPractice);
+  await startMission(page);
   await page.getByRole('button', { name: /Mission auswählen/ }).click();
   await page.getByRole('menuitemradio', { name: /Punkte merken/ }).click();
   const intro = page.getByRole('dialog', { name: 'Wie gut war mein Zug?' });

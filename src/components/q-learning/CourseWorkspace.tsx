@@ -4,23 +4,21 @@ import './editor.css';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
 import { CoursePicker, comparisonInstructions } from './WorkspaceHeading';
 import { type Drafts, courseSeed } from './course-draft';
-import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
 import { Message, MessageAvatar, MessageContent } from '@/components/ui/message';
 import { MissionExtras, missions } from './MissionExtras';
+import MissionIntro, { MissionRobot } from './MissionIntro';
 import {
   type PointerEvent,
   type ReactNode,
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
-import PointsDialog, { qValueExplanation, qValueTitle } from './PointsDialog';
+import PointsDialog, { lessonTopics, qValueExplanation, qValueTitle } from './PointsDialog';
 import { ProgramCanvas, ProgramHint, RunButtons, RunFeedback, useEditor } from './ProgramPanel';
 import QLearningGrid, { useSelectedField, useValueFlash } from '@/components/QLearningGrid';
-import { type Step, maxMoves } from '@/lib/q-learning-command';
-import { TaskProgress, useLessonProgress } from './TaskProgress';
+import { TaskProgress, type useLessonProgress } from './TaskProgress';
 import WorkspaceStage, {
   BoardMiniPreview,
   WorkspaceBar,
@@ -40,16 +38,19 @@ import {
 } from '@/lib/q-learning-course';
 import { createRun, initialState, locked } from './program-run';
 import { hints, missionInsights, tasks } from './mission-copy';
-import { Bot } from '@/components/icons/bot';
 import { Button } from '@/components/ui/button';
 import { Collapsible } from '@/components/ui/collapsible';
 import ComparisonTask from './ComparisonTask';
 import CourseTraining from './CourseTraining';
 import { FieldSet } from '@/components/ui/field';
+import { FlowPanel } from '@/components/ui/flow-panel';
 import MissionSuccessDialog from './MissionSuccessDialog';
 import { QTableCard } from './LearningTable';
+import type { Step } from '@/lib/q-learning-command';
 import WallLesson from './WallTask';
 import { choiceIssue } from '@/lib/q-learning-choice';
+import { useAfterRobotStep } from './use-after-robot-step';
+import { useCourseProgress } from './use-course-progress';
 
 function courseIndex(mission: number) {
   if (missions[mission][0] === 'train') {
@@ -57,7 +58,6 @@ function courseIndex(mission: number) {
   }
   return mission >= 1 && mission <= trainingCourse ? mission - 1 : undefined;
 }
-function noop() {}
 
 type Props = {
   mission: number;
@@ -152,7 +152,7 @@ function MissionBanner({
 function useLessonState({ mission, drafts, complete, onGoal }: Omit<Props, 'next' | 'done'>) {
   const [seed] = useState(() => courseSeed(mission, drafts));
   const [state, update] = useState(initialState);
-  const [run] = useState(() => createRun(update, true));
+  const [run] = useState(() => createRun(update, 'course'));
   const program = useEditor(true, run, seed);
   const [busy, setBusy] = useState(false);
   const commands = program.snapshot?.commands;
@@ -171,13 +171,13 @@ function useLessonState({ mission, drafts, complete, onGoal }: Omit<Props, 'next
       });
     }
   }, [steps, valid, drafts, mission, program.edited, solved]);
-  useEffect(() => {
+  useAfterRobotStep(solved || (!final && state.phase === 'goal'), () => {
     if (solved) {
       complete();
-    } else if (!final && state.phase === 'goal') {
+    } else {
       onGoal(feedback);
     }
-  }, [final, solved, state.phase, complete, onGoal, feedback]);
+  });
   const phase = busy ? 'running' : state.phase;
   return { state, run, program, setBusy, commands, valid: Boolean(valid), final, feedback, phase };
 }
@@ -236,14 +236,6 @@ function Lesson({ mission, drafts, complete, onGoal, next, done }: Props) {
       </WorkspaceBar>
       <RunFeedback {...program} {...state} mode={view.mode} />
       {banner}
-      {valid && !done && state.round.steps >= maxMoves && phase !== 'goal' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>Die Mission bleibt offen.</span>
-          <Button variant="outline" onClick={next}>
-            Nächste Mission
-          </Button>
-        </div>
-      )}
       <WorkspaceGrid view={view} blockCount={program.snapshot?.count} showTable={showTable}>
         <WorkspaceProgram hidden={view.mode === 'board'}>
           <FieldSet aria-label="Blockeditor" className="min-w-0 flex-1 gap-2">
@@ -310,20 +302,22 @@ function MissionHint({ course }: { course: number | undefined }) {
 
 function missionText(course: number | undefined, comparisonStep?: number) {
   if (comparisonStep !== undefined) {
-    return ['Lass uns zwei Roboter vergleichen!', comparisonInstructions[comparisonStep - 1]];
+    return ['Hilft Zufall beim Training?', comparisonInstructions[comparisonStep - 1]];
   }
   return course === undefined
     ? [
-        'Hilfst du mir?',
-        'Die Mauer versperrt mir den Weg. Bau mir ein Programm, das mich zum Schatz bringt!',
+        'Wie komme ich um die Mauer?',
+        'Baue mit Blöcken einen festen Weg zum Schatz. Drücke „Start“, um ihn zu testen.',
       ]
     : tasks[course];
 }
 
 function MissionPrompt({
+  introducing,
   course,
   strategy,
 }: {
+  introducing: boolean;
   course: number | undefined;
   strategy?: ReturnType<typeof useLessonProgress>;
 }) {
@@ -343,14 +337,15 @@ function MissionPrompt({
     <div className="grid min-w-0 gap-2">
       {strategy && <TaskProgress lesson={strategy} />}
       <Message>
-        <MessageAvatar className="-rotate-6" onPointerEnter={lookAround}>
-          <Bot
-            key={`${strategy?.step ?? 0}-${gesture.replay}`}
-            aria-hidden="true"
-            animateOnView={gesture.wink ? 'wink' : 'default'}
-          />
+        <MessageAvatar className="-rotate-6 size-11 sm:size-14" onPointerEnter={lookAround}>
+          {!introducing && (
+            <MissionRobot replay={`${strategy?.step ?? 0}-${gesture.replay}`} wink={gesture.wink} />
+          )}
         </MessageAvatar>
-        <MessageContent>
+        <MessageContent
+          className={introducing ? 'invisible' : undefined}
+          data-mission-prompt={introducing ? undefined : ''}
+        >
           <Bubble>
             <BubbleContent className="py-2">
               <div aria-live="polite" aria-atomic="true" className="grid gap-0.5">
@@ -388,35 +383,22 @@ function MissionPrompt({
 }
 
 export default function CourseWorkspace({ children }: { children: ReactNode }) {
-  const [mission, setMission] = useState(0);
-  const [result, setResult] = useState<number | string | null>(null);
-  const [drafts] = useState<Drafts>(() => new Map());
-  const [completed, setCompleted] = useState(() => missions.map(() => false));
-  const picker = useRef<HTMLButtonElement>(null);
-  const focusPicker = useCallback(() => picker.current?.focus(), []);
-  const strategy = useLessonProgress(noop, focusPicker, true);
-  const change = usePanelChange('mission');
-  const toggle = useCallback(
-    (index: number) => {
-      setResult(null);
-      change(index < mission, () => setMission(index));
-    },
-    [change, mission],
-  );
-  const complete = useCallback(() => {
-    setCompleted((previous) =>
-      previous[mission] ? previous : previous.map((done, index) => done || index === mission),
-    );
-    setResult(mission);
-  }, [mission]);
-  const onGoal = useCallback((feedback?: string) => {
-    setResult(feedback ?? 'Prüfe dein Programm und starte einen neuen Versuch.');
-  }, []);
-  const closeDialog = useCallback(() => setResult(null), []);
-  const next = useCallback(() => {
-    toggle(Math.min(mission + 1, missions.length - 1));
-    picker.current?.focus();
-  }, [mission, toggle]);
+  const {
+    mission,
+    result,
+    drafts,
+    completed,
+    picker,
+    intro,
+    strategy,
+    toggle,
+    markDone,
+    complete,
+    onGoal,
+    closeDialog,
+    next,
+    startSecondMission,
+  } = useCourseProgress();
   const course = courseIndex(mission);
 
   return (
@@ -435,12 +417,22 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
               />
             </div>
             <MissionPrompt
+              introducing={intro.open}
               key={mission}
               course={course}
               strategy={missions[mission][0] === 'compare' ? strategy : undefined}
             />
           </div>
-          {mission === 0 && <WallLesson complete={complete} next={next} onGoal={onGoal} />}
+          {mission === 0 && (
+            <WallLesson
+              startSecondMission={startSecondMission}
+              drafts={drafts}
+              done={completed[0]}
+              markDone={markDone}
+              complete={complete}
+              next={next}
+            />
+          )}
           {course !== undefined && (
             <Lesson
               key={course}
@@ -458,13 +450,15 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
             next={next}
             onComplete={complete}
           />
-          <PointsDialog active={missions[mission][0] === 'points'} picker={picker} />
-          <PointsDialog active={missions[mission][0] === 'future'} picker={picker} topic="future" />
-          <PointsDialog
-            active={missions[mission][0] === 'discount'}
-            picker={picker}
-            topic="discount"
-          />
+          {intro.open && <MissionIntro onStart={intro.start} />}
+          {lessonTopics.map((topic) => (
+            <PointsDialog
+              key={topic}
+              picker={picker}
+              topic={topic}
+              active={missions[mission][0] === topic && (topic !== 'choice' || !completed[0])}
+            />
+          ))}
           <MissionSuccessDialog
             open={result !== null}
             goalOnly={typeof result === 'string'}

@@ -46,6 +46,7 @@ function frame(sequence: Instruction[], remaining = 1): Frame {
 export class Program {
   confirmed: string | null = null;
   private stack: Frame[];
+  readonly commands: Instruction[];
   private count = 0;
   private moves = 0;
   private looping: boolean;
@@ -58,6 +59,7 @@ export class Program {
     const body = first?.type === 'until' ? (first.body ?? []) : commands;
     this.branchingChoice = guided && body[0]?.type === 'set';
     this.autoLearn = !guided && !savesValues(commands);
+    this.commands = commands;
     this.stack = [frame(commands)];
     this.looping = commands.some((item) => item.type === 'until' || item.type === 'times');
   }
@@ -106,10 +108,8 @@ export class Program {
     }
     this.count++;
     this.next(learning.condition);
-    if (!this.stack.length) {
-      return round.outcome === 'goal' ? 'goal' : 'end';
-    }
     const boundary =
+      !this.stack.length ||
       isMove(this.current) ||
       (!this.branchingChoice && this.current.type === 'if') ||
       ['choose', 'random', 'greedy', 'until', 'times'].includes(this.current.type);
@@ -117,10 +117,16 @@ export class Program {
       return 'goal';
     }
     if (this.moves >= maxMoves && boundary) {
-      // The runner suspends here until the learner requests another segment.
+      // A finite program can end exactly at the limit. Resume from the same field.
+      if (!this.stack.length) {
+        this.stack.push(frame(this.commands));
+      }
       this.moves = 0;
       this.count = 0;
       return 'moveLimit';
+    }
+    if (!this.stack.length) {
+      return 'end';
     }
     if (this.count >= maxCommands) {
       return 'commandLimit';

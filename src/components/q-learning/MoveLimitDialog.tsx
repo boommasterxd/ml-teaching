@@ -37,7 +37,9 @@ export default function MoveLimitDialog({
             Nach jeweils {maxMoves} Schritten hält der Roboter an, wenn er den Schatz noch nicht
             gefunden hat.{' '}
             {random && 'Wenn er jede Richtung auslost, kann die Suche sehr lange dauern. '}
-            Du kannst die Mission überspringen und später wiederkommen.
+            Mit „Weiterlaufen“ geht es vom aktuellen Feld aus weiter. Ist das Programm zu Ende,
+            beginnt es dort von vorn. Du kannst die Mission auch überspringen und später
+            wiederkommen.
           </DialogDescription>
         </DialogBody>
         <DialogFooter layout="auto-fit">

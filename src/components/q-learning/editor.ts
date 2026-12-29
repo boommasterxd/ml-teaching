@@ -290,7 +290,7 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Se
       maxBlocks + 1 + workspace.getAllBlocks(false).filter((block) => block.isShadow()).length;
     return {
       ...(example ? { commands: null, issue: undefined } : compile(start)),
-      steps: typeof learning === 'object' ? saveSteps(root) : undefined,
+      steps: example ? undefined : saveSteps(root),
       draft: example ? inspectExample(root) : undefined,
       fields,
       count: maxBlocks - workspace.remainingCapacity(),

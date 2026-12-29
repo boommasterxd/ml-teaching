@@ -21,6 +21,7 @@ import { createRetryableLoader } from '@/lib/create-retryable-loader';
 import { displayValue } from '@/lib/q-learning-command';
 import { firstPolicyCourse } from '@/lib/q-learning-course';
 import { programIssue } from './program';
+import { useAfterRobotStep } from './use-after-robot-step';
 
 const prepareEditor = createRetryableLoader(() => import('./editor'));
 
@@ -92,7 +93,7 @@ export function useEditor(shouldLoad: boolean, run?: Run, learning: Seed = false
     host,
     edited,
     learningProgram: !!learning,
-    mission: typeof learning === 'object' ? learning.mission : undefined,
+    mission: typeof learning === 'object' && learning.mission >= 0 ? learning.mission : undefined,
     editor,
     status,
     snapshot,
@@ -179,6 +180,7 @@ function emptyMission(mission: Program['mission'], snapshot: Program['snapshot']
 }
 
 export function RunButtons({
+  round,
   run,
   phase,
   snapshot,
@@ -186,10 +188,16 @@ export function RunButtons({
   onStart,
   onStep,
   next,
-}: Pick<Program, 'run' | 'phase' | 'snapshot' | 'mission' | 'onStart' | 'onStep' | 'next'>) {
+}: Pick<
+  Program,
+  'round' | 'run' | 'phase' | 'snapshot' | 'mission' | 'onStart' | 'onStep' | 'next'
+>) {
   const running = phase === 'running';
   const resume = phase === 'paused' || phase === 'stepped' || phase === 'moveLimit';
-  const busy = phase === 'stepping';
+  const [presented, setPresented] = useState<Program['round']>();
+  const atLimit = phase === 'moveLimit';
+  useAfterRobotStep(atLimit, () => setPresented(round));
+  const busy = (locked(phase) && !running && !resume) || (atLimit && presented !== round);
   const empty = emptyMission(mission, snapshot);
   const canStep = phase === 'ready' || resume;
   const startLabel = resume ? 'Fortsetzen' : 'Start';
@@ -247,7 +255,7 @@ export function RunButtons({
         <span className="md:max-lg:sr-only">Neuer Versuch</span>
       </Button>
       <MoveLimitDialog
-        open={phase === 'moveLimit'}
+        open={atLimit && presented === round}
         onClose={run.pause}
         next={next}
         random={mission !== undefined && mission >= 1 && mission < firstPolicyCourse}
@@ -296,7 +304,7 @@ export function RunFeedback({
           )}
         </div>
       )}
-      {learning.message && (
+      {learning.message && (mission !== undefined || !learning.update) && (
         <p
           className="rounded-lg bg-muted px-3 py-2 text-sm font-medium tabular-nums"
           aria-live={running ? 'off' : 'polite'}

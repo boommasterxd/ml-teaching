@@ -12,6 +12,7 @@ import { Progress } from '@/components/ui/progress';
 import { Slider } from '@/components/ui/slider';
 import type { TrainingState } from './training-run';
 import { directions } from '@/lib/q-learning-command';
+import { useBoardReveal } from './use-board-reveal';
 import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 
 function TrainingFeedback({ training }: { training: TrainingState }) {
@@ -277,6 +278,7 @@ function Race({
   }, [complete, onComplete]);
   const change = useCallback(() => select(2), [select]);
   const drive = useDrive(Math.max(a.path.length, b.path.length) - 1, finish);
+  const board = useBoardReveal(drive.moving);
   return (
     <section className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-3" aria-label="Rennen">
       <FieldSet aria-label="Dein Tipp" className="flex flex-row flex-wrap items-center gap-2">
@@ -316,7 +318,7 @@ function Race({
         {drive.finished && 'Mission geschafft! ' + winner(a, b)}
         {drive.moving && 'Rennen läuft'}
       </output>
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4">
+      <div ref={board} className="scroll-mt-24 grid min-w-0 grid-cols-2 gap-2 sm:gap-4">
         <Racer robot={a} name="A" step={drive.step} />
         <Racer robot={b} name="B" step={drive.step} />
       </div>
