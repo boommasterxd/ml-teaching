@@ -12,6 +12,7 @@ import { Play } from '@/components/icons/play';
 import { RotateCcw } from '@/components/icons/rotate-ccw';
 import { RoundResult } from './RoundResult';
 import type { Seed } from './course-draft';
+import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Square } from '@/components/icons/square';
 import { StepForward } from '@/components/icons/step-forward';
@@ -209,10 +210,10 @@ export function RunButtons({
     <FieldSet
       aria-label="Laufsteuerung"
       disabled={!snapshot}
-      className="grid min-w-0 grid-cols-2 gap-2 disabled:invisible max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap [&_button]:min-h-10 [&_button]:px-2.5 lg:[&_button]:px-3 [&_button]:aria-disabled:opacity-50"
+      className="grid min-w-0 grid-cols-2 gap-1 disabled:invisible max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap sm:items-center md:max-lg:[&_button:has(>svg)]:px-2 [&_button]:aria-disabled:opacity-50"
     >
       <Button
-        className="lg:min-w-28"
+        className="sm:min-w-30"
         disabled={busy || empty}
         focusableWhenDisabled
         onClick={toggle}
@@ -224,12 +225,12 @@ export function RunButtons({
         )}
         {running ? 'Pause' : startLabel}
       </Button>
-      <Button variant="outline" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
+      <Button variant="ghost" disabled={!canStep || empty} focusableWhenDisabled onClick={step}>
         <StepForward data-icon="inline-start" aria-hidden="true" />
         Einzelschritt
       </Button>
       <Button
-        variant="outline"
+        variant="ghost"
         disabled={!running && !resume && !busy}
         focusableWhenDisabled
         onClick={run.stop}
@@ -237,9 +238,13 @@ export function RunButtons({
         <Square data-icon="inline-start" aria-hidden="true" />
         Stopp
       </Button>
-      <Button variant="ghost" onClick={reset}>
+      <Separator
+        orientation="vertical"
+        className="mx-1 hidden data-[orientation=vertical]:h-6 sm:block"
+      />
+      <Button variant="ghost" onClick={reset} title="Neuer Versuch">
         <RotateCcw data-icon="inline-start" aria-hidden="true" />
-        Neuer Versuch
+        <span className="md:max-lg:sr-only">Neuer Versuch</span>
       </Button>
       <MoveLimitDialog
         open={phase === 'moveLimit'}
