@@ -32,6 +32,9 @@ function standard(type: string, category: Category, setup?: Setup) {
       this.previousConnection?.setCheck('robot_move');
       this.nextConnection?.setCheck('robot_move');
       enforceStatementChecks(this);
+      if (this.outputConnection) {
+        this.setInputsInline(true);
+      }
       setup?.(this);
     },
   };

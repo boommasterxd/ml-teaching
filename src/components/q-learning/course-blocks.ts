@@ -1,6 +1,5 @@
 import * as Blockly from 'blockly/core';
-import type { Seed } from './course-draft';
-import { learningProgram } from './example-blocks';
+import { type Seed, learningProgram } from './course-draft';
 
 export function firstBlock(seed: Seed): Blockly.serialization.blocks.State | undefined {
   if (typeof seed === 'boolean') {

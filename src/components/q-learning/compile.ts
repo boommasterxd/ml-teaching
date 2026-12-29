@@ -88,13 +88,7 @@ function readBinary(item: Block, type: 'logic' | 'math' | 'combine' | 'compare')
 }
 
 export function readValue(block: Block, name: string): Expression {
-  const item = block.getInputTargetBlock(name);
-  if (!item) {
-    throw Error('Füge einen passenden Wert in die freie Stelle ein.');
-  }
-  if (!item.isEnabled()) {
-    throw Error('Aktiviere den eingesetzten Wert.');
-  }
+  const item = requiredValue(block, name);
   const type = item.type.slice(6);
   switch (type) {
     case 'dice':
@@ -109,6 +103,9 @@ export function readValue(block: Block, name: string): Expression {
       return { kind: 'number', value: Number(field(item, 'NUM')) };
     case 'goal':
       return { kind: 'goal' };
+    case 'rate':
+    case 'discount':
+      return { kind: 'number', value: Number(field(item, 'PERCENT')) / 100 };
     case 'chance':
       return { kind: 'chance', percent: Number(field(item, 'PERCENT')) };
     case 'variable':
@@ -173,6 +170,7 @@ function instruction(block: Block): Instruction {
       };
     case 'set':
       return { type, blockId, name: variable(block), expression: readValue(block, 'VALUE') };
+    case 'save':
     case 'read':
       return { type, blockId, expression: readValue(block, 'VALUE') };
     case 'random':
@@ -229,4 +227,15 @@ export function firstSlot(block: Blockly.Block): Blockly.Connection | null {
     }
   }
   return null;
+}
+
+function requiredValue(block: Block, name: string) {
+  const item = block.getInputTargetBlock(name);
+  if (!item) {
+    throw Error('Füge einen passenden Wert in die freie Stelle ein.');
+  }
+  if (!item.isEnabled()) {
+    throw Error('Aktiviere den eingesetzten Wert.');
+  }
+  return item;
 }

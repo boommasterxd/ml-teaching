@@ -20,16 +20,8 @@ export const directionKeys = Object.keys(directions).filter(isDirection);
 
 export const operations = {
   rounds: 'Trainiere 100 Runden',
-  take: 'Nimm die Punkte des Zugs',
   choose: 'Wähle Richtung',
   act: 'Gehe in diese Richtung',
-  best: 'Nimm den besten Folgewert',
-  discount: 'Zukunft: Behalte',
-  reward: 'Addiere die Punkte',
-  subtract: 'Ziehe den alten Q-Wert ab',
-  rate: 'Lernrate: Nimm',
-  add: 'Addiere den alten Q-Wert',
-  save: 'Speichere den Q-Wert',
 };
 
 type Operation = keyof typeof operations;
@@ -38,7 +30,7 @@ export type Command = { blockId: string } & (
   | { type: 'move'; direction: Direction }
   | { type: Operation; percent?: number }
   | { type: 'random' | 'greedy' }
-  | { type: 'if' | 'until' | 'read'; expression: Expression }
+  | { type: 'if' | 'until' | 'read' | 'save'; expression: Expression }
   | { type: 'set'; expression: Expression; name: string }
   | { type: 'times'; count: number }
 );
@@ -89,6 +81,7 @@ export function validCommand(command: Command) {
       return validName(command.name) && !!command.expression;
     case 'if':
     case 'until':
+    case 'save':
     case 'read':
       return !!command.expression;
     default:
@@ -164,44 +157,6 @@ export function adjustValue(
   return Number.isFinite(value) ? { round, learning: save(learning, last, value, target) } : null;
 }
 
-function calculate(request: StepRequest, last: Transition): Learning | null {
-  const { learning, round, type } = request;
-  if (type === 'take') {
-    return { ...learning, calculation: round.reward, message: 'Punkte des Zugs: ' + round.reward };
-  }
-  if (type === 'best') {
-    return {
-      ...learning,
-      calculation: last.best,
-      message: `Bester Folgewert: ${displayValue(last.best)}`,
-    };
-  }
-  const value = learning.calculation;
-  if (value === undefined) {
-    return null;
-  }
-  if (type === 'save') {
-    return save(learning, last, value);
-  }
-  const factor = 'percent' in request ? (request.percent ?? 0) : 0;
-  const operands = {
-    discount: ['×', factor / 100],
-    reward: ['+', round.reward],
-    subtract: ['−', last.old],
-    rate: ['×', factor / 100],
-    add: ['+', last.old],
-  } as const;
-  if (!hasOwnKey(operands, type)) {
-    return null;
-  }
-  const [operator, operand] = operands[type];
-  const result =
-    operator === '×' ? value * operand : value + (operator === '+' ? operand : -operand);
-  const right = operand < 0 ? `(${displayValue(operand)})` : displayValue(operand);
-  const message = `${displayValue(value)} ${operator} ${right} = ${displayValue(result)}`;
-  return Number.isFinite(result) ? { ...learning, calculation: result, message } : null;
-}
-
 function evaluateBlock(request: Extract<StepRequest, { expression: Expression }>): Machine | null {
   const { round, learning, type, expression } = request;
   const value = evaluate(expression, request);
@@ -220,6 +175,11 @@ function evaluateBlock(request: Extract<StepRequest, { expression: Expression }>
         message: value ? 'Bedingung erfüllt' : 'Bedingung nicht erfüllt',
       },
     };
+  }
+  if (type === 'save') {
+    return learning.last && typeof value === 'number' && Number.isFinite(value)
+      ? { round, learning: save(learning, learning.last, value) }
+      : null;
   }
   if (type === 'set') {
     if (typeof value !== 'number') {
@@ -271,8 +231,7 @@ function apply(request: StepRequest): Machine | null {
   if (type === 'act') {
     return learning.chosen ? walk(request, learning.chosen) : null;
   }
-  const next = learning.last && calculate(request, learning.last);
-  return next ? { round, learning: next } : null;
+  return null;
 }
 
 export function executeStep(request: StepRequest): StepResult | null {

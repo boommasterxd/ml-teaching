@@ -27,11 +27,57 @@ function unchain(block: BlockState | undefined) {
   return steps;
 }
 
+function math(OP: string, left: BlockState, right: BlockState): BlockState {
+  return {
+    type: 'robot_math',
+    fields: { OP },
+    inputs: { A: { block: left }, B: { block: right } },
+  };
+}
+
+function updateValue(mission: number): BlockState {
+  const reward = { type: 'robot_sense', fields: { KEY: 'reward' } };
+  if (mission === 2) {
+    return reward;
+  }
+  const future = { type: 'robot_future' };
+  const weighted = mission === 3 ? future : math('MULTIPLY', { type: 'robot_discount' }, future);
+  const target = math('ADD', reward, weighted);
+  if (mission <= 4) {
+    return target;
+  }
+  const old = { type: 'robot_old' };
+  const change = math('MULTIPLY', { type: 'robot_rate' }, math('MINUS', target, old));
+  return math('ADD', old, change);
+}
+
+function standardBody(mission: number): BlockState[] {
+  return recipes[mission].map((type) =>
+    type === 'save'
+      ? { type: 'robot_save', inputs: { VALUE: { block: updateValue(mission) } } }
+      : { type: 'robot_' + type },
+  );
+}
+
+export function learningProgram() {
+  return goalLoop(standardBody(firstPolicyCourse + 1));
+}
+
+function goalLoop(body: BlockState[]): BlockState {
+  return {
+    type: 'robot_until',
+    inputs: {
+      BOOL: { block: { type: 'robot_goal' } },
+      DO: { block: chain(body) },
+    },
+  };
+}
+
 function priorBody(mission: number, drafts: Drafts) {
   const previous = drafts.get(mission - 1);
   const steps = previous?.solution ?? (previous?.valid ? previous.steps : undefined);
   if (!steps) {
-    return recipes[mission - 1].map((type) => ({ type: 'robot_' + type }));
+    return standardBody(mission - 1);
   }
   if (mission === 1) {
     return steps;
@@ -57,17 +103,6 @@ export function courseSeed(mission: number, drafts: Drafts) {
   if (mission === firstPolicyCourse && expanded) {
     body.unshift({ type: 'robot_act' });
   }
-  const steps: BlockState[] =
-    mission === 1
-      ? body
-      : [
-          {
-            type: 'robot_until',
-            inputs: {
-              BOOL: { block: { type: 'robot_goal' } },
-              DO: { block: chain(body) },
-            },
-          },
-        ];
+  const steps = mission === 1 ? body : [goalLoop(body)];
   return { mission, steps };
 }

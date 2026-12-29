@@ -70,12 +70,35 @@ it('learns from the goal without adding a future reward', () => {
 });
 
 function runFormula(state: Machine, rate = 50) {
-  for (const type of ['best', 'discount', 'reward', 'subtract', 'rate', 'add', 'save'] as const) {
-    const discount = type === 'discount' ? 90 : undefined;
-    const percent = type === 'rate' ? rate : discount;
-    state = executeStep({ ...state, type, percent, runId: 1, blockId: type })!;
-  }
-  return state;
+  const old = { kind: 'source', key: 'old' } as const;
+  const target = {
+    kind: 'binary',
+    op: 'plus',
+    left: { kind: 'source', key: 'reward' },
+    right: {
+      kind: 'binary',
+      op: 'multiply',
+      left: { kind: 'number', value: 0.9 },
+      right: { kind: 'source', key: 'future' },
+    },
+  } as const;
+  return executeStep({
+    ...state,
+    type: 'save',
+    runId: 1,
+    blockId: 'save',
+    expression: {
+      kind: 'binary',
+      op: 'plus',
+      left: old,
+      right: {
+        kind: 'binary',
+        op: 'multiply',
+        left: { kind: 'number', value: rate / 100 },
+        right: { kind: 'binary', op: 'minus', left: target, right: old },
+      },
+    },
+  })!;
 }
 
 it('uses the learned best direction without exploration and rejects invalid probabilities', () => {

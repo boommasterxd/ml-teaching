@@ -113,9 +113,12 @@ cell because the policy is fixed.
 Learners can choose directions
 directly, combine a condition with random and greedy choices, or use one
 epsilon-greedy selector. Ties among the best actions are sampled uniformly. Moving captures the old state,
-action, reward and next maximum (zero at the goal). Separate arithmetic blocks
-compute `Q + alpha * (reward + gamma * maxNext - Q)` in an accumulator. Only
-the save block writes the result for the original field and action. The goal
+action, reward and next maximum (zero at the goal). The save block takes a numeric
+expression and writes its value for the original field and action. Learners
+nest arithmetic blocks to build `Q + alpha * (reward + gamma * maxNext - Q)`.
+The learning rate and discount blocks supply numeric factors. The course
+checks the expression tree, allowing swapped operands for addition and
+multiplication while preserving subtraction order. The goal
 allows the final calculation but no further moves. The table is shared in
 memory across attempts until explicitly cleared or unmounted.
 No training data leaves the browser.

@@ -106,27 +106,40 @@ test('a learner can assemble the update, keep it across attempts and change the 
   const editor = page.getByRole('group', { name: 'Blockeditor' });
   await editor.scrollIntoViewIfNeeded();
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
-  const addBlock = async (name: string) => {
+  const addBlock = async (name: string, pointer = false) => {
     const option = editor.getByRole('option', { name, exact: true });
     // Blockly scrolls its SVG flyout on focus, independently of page scrolling.
     await option.focus();
-    await option.click({ position: { x: 18, y: 12 } });
+    if (pointer) {
+      await option.click({ position: { x: 18, y: 12 } });
+    } else {
+      await option.press('Enter');
+    }
   };
   await click('Letzten Block entfernen');
   await click('Bewegung');
-  await addBlock('Gehe nach oben');
+  await addBlock('Gehe nach oben', true);
   await click('Lernen');
-  await addBlock('Nimm den besten Folgewert');
-  await addBlock('Zukunft: Behalte 90 %');
+  await addBlock('Schreibe Q-Wert ?', true);
   await click('Rechnen');
-  await addBlock('Addiere die Punkte');
-  await addBlock('Ziehe den alten Q-Wert ab');
+  await addBlock('? + ?');
   await click('Lernen');
-  await addBlock('Lernrate: Nimm 50 %');
+  await addBlock('Alter Q-Wert');
   await click('Rechnen');
-  await addBlock('Addiere den alten Q-Wert');
+  await addBlock('? × ?');
   await click('Lernen');
-  await addBlock('Speichere den Q-Wert');
+  await addBlock('Lernrate 50 %');
+  await click('Rechnen');
+  await addBlock('? - ?');
+  await addBlock('? + ?');
+  await click('Wahrnehmung');
+  await addBlock('Punkte des Zugs');
+  await click('Rechnen');
+  await addBlock('? × ?');
+  await click('Lernen');
+  await addBlock('Zukunft 90 %');
+  await addBlock('Bester Folgewert');
+  await addBlock('Alter Q-Wert');
   await click('Start');
   await expect(page.getByText('Q-Wert: 0 → -0,5')).toBeVisible({ timeout: 10000 });
   await click('Neuer Versuch');

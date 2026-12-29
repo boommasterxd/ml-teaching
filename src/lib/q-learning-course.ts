@@ -7,16 +7,15 @@ import {
 } from './q-learning-command';
 
 import { choiceIssue } from './q-learning-choice';
+import { matchesUpdate } from './q-learning-update';
 
-const updates = ['best', 'discount', 'reward'] as const;
-const blend = ['subtract', 'rate', 'add'] as const;
-const body = ['act', ...updates, ...blend, 'save'] as const;
+const body = ['act', 'save'] as const;
 export const recipes = [
   ['random', 'act'],
   ['random', 'act'],
-  ['random', 'act', 'take', 'save'],
-  ['random', 'act', 'best', 'reward', 'save'],
-  ['random', 'act', ...updates, 'save'],
+  ['random', ...body],
+  ['random', ...body],
+  ['random', ...body],
   ['random', ...body],
   ['greedy', ...body],
   ['choose', ...body],
@@ -54,19 +53,12 @@ export function choiceLength(commands: readonly Step[]) {
   return index;
 }
 
-export function coursePattern(mission: number, steps: readonly Step[]) {
-  // Multiplying by 100% is equivalent to using the full value directly.
-  return mission === 3 && steps.some((step) => step.type === 'discount')
-    ? recipes[4]
-    : recipes[mission];
-}
-
 export function accepts(mission: number, commands: readonly Step[]) {
   const steps = courseBody(mission, commands);
   if (!steps) {
     return false;
   }
-  const pattern = coursePattern(mission, steps);
+  const pattern = recipes[mission];
   if (mission < firstPolicyCourse && steps[0]?.type === 'set') {
     const length = choiceLength(steps);
     if (choiceIssue(steps.slice(0, length))) {
@@ -88,17 +80,12 @@ function matchesRecipe(
       if (!validCommand(command) || pattern[index] !== command.type) {
         return false;
       }
-      if ('percent' in command && command.percent !== undefined) {
-        if ((mission === 3 || mission === 4) && command.type === 'discount') {
-          return command.percent === (mission === 3 ? 100 : percentages.discount);
-        }
-        if (mission === 5 && command.type === 'rate') {
-          return command.percent === percentages.rate;
-        }
-        if (mission === 7 && command.type === 'choose') {
-          return command.percent === percentages.choose;
-        }
-        return command.percent > 0 && (command.type === 'discount' || command.percent < 100);
+      if (command.type === 'save') {
+        return matchesUpdate(mission, command.expression);
+      }
+      if (command.type === 'choose') {
+        const chance = command.percent ?? 0;
+        return mission === 7 ? chance === percentages.choose : chance > 0 && chance < 100;
       }
       return true;
     })

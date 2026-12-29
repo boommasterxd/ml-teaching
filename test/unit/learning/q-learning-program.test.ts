@@ -49,9 +49,16 @@ it('resumes nested branches and repeats until a sensed value meets the condition
       ],
     },
     { type: 'move', direction: 'down', blockId: 'finish' },
-    { type: 'best', blockId: 'best' },
-    { type: 'reward', blockId: 'reward' },
-    { type: 'save', blockId: 'save' },
+    {
+      type: 'save',
+      blockId: 'save',
+      expression: {
+        kind: 'binary',
+        op: 'plus',
+        left: { kind: 'source', key: 'future' },
+        right: { kind: 'source', key: 'reward' },
+      },
+    },
     { type: 'move', direction: 'left', blockId: 'ignored' },
   ]);
   expect(result.end).toBe('goal');

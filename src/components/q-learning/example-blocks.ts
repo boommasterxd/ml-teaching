@@ -96,32 +96,15 @@ export function wrapTarget(writer: Blockly.Block, state: Blockly.serialization.b
   const operation = Blockly.serialization.blocks.append(state, workspace, { recordUndo: true });
   value.disconnect();
   value.connect(operation.outputConnection!);
-  operation.getInput('LEFT')!.connection!.connect(left);
+  operation.getInput(state.type === 'robot_math' ? 'A' : 'LEFT')!.connection!.connect(left);
   return operation.id;
-}
-
-// Keep the full reference calculation in view without overriding manual zoom on edits.
-export function arrangeExample(workspace: Blockly.WorkspaceSvg, width: number) {
-  if (!width) {
-    return;
-  }
-  Blockly.Events.disable();
-  try {
-    for (const block of workspace.getAllBlocks(false)) {
-      if (block.type === 'robot_combine') {
-        block.setInputsInline(width >= 550);
-      }
-    }
-  } finally {
-    Blockly.Events.enable();
-  }
 }
 
 export function previewTraining(
   source: Blockly.WorkspaceSvg,
   host: HTMLElement,
   create: (host: HTMLElement, example: boolean, close: () => void) => Blockly.WorkspaceSvg,
-  observe: (host: HTMLElement, workspace: Blockly.WorkspaceSvg, example: boolean) => ResizeObserver,
+  observe: (host: HTMLElement, workspace: Blockly.WorkspaceSvg) => ResizeObserver,
 ) {
   const writer = source.getBlockById(preparedMove.id)!.getNextBlock()!;
   const target = Blockly.serialization.blocks.save(writer, { saveIds: false })!;
@@ -135,27 +118,9 @@ export function previewTraining(
   );
   preview.setIsReadOnly(true);
   preview.scroll(0, 0);
-  const resize = observe(host, preview, true);
+  const resize = observe(host, preview);
   return () => {
     resize.disconnect();
     preview.dispose();
-  };
-}
-
-export function learningProgram() {
-  const steps = ['choose', 'act', 'best', 'discount', 'reward', 'subtract', 'rate', 'add', 'save'];
-  const body = steps.reduceRight<Blockly.serialization.blocks.State | undefined>(
-    (next, operation) => ({
-      type: 'robot_' + operation,
-      ...(next && { next: { block: next } }),
-    }),
-    undefined,
-  )!;
-  return {
-    type: 'robot_until',
-    inputs: {
-      BOOL: { block: { type: 'robot_goal' } },
-      DO: { block: body },
-    },
   };
 }
