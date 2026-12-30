@@ -31,7 +31,31 @@ export function blockState(piece: Piece): Blockly.serialization.blocks.State {
   };
 }
 
-export function editableField(block: Blockly.Block, name: string) {
+export const horizontalDrawerSpace = 110;
+
+/** Leave room for the drawer on first open, preserving manual pans. */
+export function prepareCompactDrawer(editor: Blockly.WorkspaceSvg, host: HTMLElement) {
+  const initialScroll = -horizontalDrawerSpace * editor.scale;
+  editor.scroll(0, initialScroll);
+  return () => {
+    if (Math.abs(editor.scrollY - initialScroll) < 1) {
+      editor.scroll(editor.scrollX, 0);
+    }
+    host.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  };
+}
+
+export function revealBlock(editor: Blockly.WorkspaceSvg, id: string, focusField?: string) {
+  const block = editor.getBlockById(id);
+  if (block) {
+    editor.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren(), 12);
+    if (focusField) {
+      editableField(block, focusField)?.showEditor();
+    }
+  }
+}
+
+function editableField(block: Blockly.Block, name: string) {
   if (name === 'MIN' || name === 'MAX') {
     return block.getInputTargetBlock(name === 'MIN' ? 'FROM' : 'TO')?.getField(name);
   }

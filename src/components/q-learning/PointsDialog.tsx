@@ -30,7 +30,7 @@ const travel = { duration: 0.32, ease: 'easeOut' } as const;
 function ExampleRobot() {
   return (
     <span className="absolute inset-0 grid place-items-center rounded-[inherit] bg-primary text-primary-foreground">
-      <Bot data-dialog-robot="" aria-hidden="true" className="size-3/5" />
+      <Bot data-dialog-robot="" aria-hidden="true" className="board-robot size-3/5" />
     </span>
   );
 }

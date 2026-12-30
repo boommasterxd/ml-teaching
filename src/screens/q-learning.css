@@ -1,0 +1,42 @@
+@reference 'tailwindcss';
+
+/* Extend the text gradient below the descender without moving the next line. */
+.robot-intro .hero-accent {
+  padding-block-end: 0.12em;
+  margin-block-end: -0.12em;
+}
+
+@variant max-md {
+  .robot-intro .hero-optics {
+    max-width: 32svh;
+  }
+}
+
+@media (orientation: landscape) and (height < 36rem) {
+  .robot-intro {
+    .hero-composition {
+      grid-template-areas: 'copy art' 'copy playback';
+      grid-template-columns: 1.4fr 1fr;
+      min-height: 0;
+      padding-block: 0.5rem;
+    }
+
+    .hero-title {
+      font-size: clamp(2rem, 11svh, 3.5rem);
+    }
+
+    .hero-optics {
+      max-width: 48svh;
+    }
+
+    .hero-description {
+      font-size: 1rem;
+      line-height: 1.35;
+      margin-top: 0.5rem;
+    }
+
+    .hero-actions {
+      margin-top: 0.75rem;
+    }
+  }
+}

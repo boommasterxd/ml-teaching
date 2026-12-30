@@ -117,6 +117,7 @@ export default function FieldChoice({
               ? 'bottom-0 left-0 size-4 rounded-full bg-foreground text-xs text-background'
               : 'text-2xl',
             selected && shown && 'text-base',
+            tile === 'S' && 'top-0 bottom-auto',
           )}
         >
           <BestDirection direction={best} />

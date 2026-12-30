@@ -1,3 +1,4 @@
+import './q-learning.css';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heading, Text } from '@/components/ui/typography';
 import AnimatedLink from '@/components/AnimatedLink';
@@ -15,9 +16,22 @@ const practiceIcon = {
   position: 'end',
 } as const;
 
+function PracticeLink() {
+  return (
+    <AnimatedLink
+      href={learningPaths.qLearningPractice}
+      size="lg"
+      className="mobile-action"
+      navigationIcon={practiceIcon}
+    >
+      Zur Q-Learning-Simulation
+    </AnimatedLink>
+  );
+}
+
 function RobotIntro() {
   return (
-    <section className="hero-section" aria-labelledby="reward-learning-title">
+    <section className="hero-section robot-intro" aria-labelledby="reward-learning-title">
       <RobotHeroScene sources={robotPosterImages}>
         <div className="hero-copy">
           <Heading as="h1" variant="hero" id="reward-learning-title">
@@ -26,6 +40,9 @@ function RobotIntro() {
           <Text variant="lead" className="hero-description">
             Hilf dem Roboter, den Schatz zu finden. Was merkt er sich für den nächsten Versuch?
           </Text>
+          <div className="hero-actions">
+            <PracticeLink />
+          </div>
         </div>
       </RobotHeroScene>
     </section>
@@ -241,14 +258,7 @@ function QLearningPractice() {
             Baue den Q-Learning-Algorithmus mit Blöcken. Trainiere den Roboter zum Schluss auf
             deiner eigenen Karte.
           </Text>
-          <AnimatedLink
-            href={learningPaths.qLearningPractice}
-            size="lg"
-            className="mobile-action"
-            navigationIcon={practiceIcon}
-          >
-            Zur Q-Learning-Simulation
-          </AnimatedLink>
+          <PracticeLink />
         </div>
       </ScrollReveal>
     </section>
@@ -262,8 +272,8 @@ export default function QLearningPage() {
       <RobotDecision />
       <ReinforcementLearningIntro />
       <QLearningMethod />
-      <RobotTerms />
       <QLearningPractice />
+      <RobotTerms />
       <Collapsible
         className="landing-container"
         variant="heading"
