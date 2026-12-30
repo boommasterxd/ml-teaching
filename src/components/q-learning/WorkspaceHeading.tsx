@@ -125,7 +125,7 @@ export function CoursePicker({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="flex items-center gap-3">
+      <div className="robot-course-progress flex items-center gap-3">
         <div className="flex flex-1 gap-1" aria-hidden="true">
           {missions.map(([key], index) => (
             <span

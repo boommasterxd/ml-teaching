@@ -168,7 +168,7 @@ function RunStatus({ snapshot, phase, mission }: Pick<Program, 'snapshot' | 'pha
     );
   }
   return (
-    <output className="flex items-center gap-2 text-sm font-medium">
+    <output data-phase={phase} className="flex items-center gap-2 text-sm font-medium">
       <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
       {mission !== undefined && phase === 'end' ? 'Programm beendet' : phases[phase]}
     </output>
@@ -217,6 +217,7 @@ export function RunButtons({
   return (
     <FieldSet
       aria-label="Laufsteuerung"
+      data-run-controls=""
       disabled={!snapshot}
       className="grid min-w-0 grid-cols-2 gap-1 disabled:invisible max-sm:[&_button]:text-[0.8125rem] sm:flex sm:flex-row sm:flex-wrap sm:items-center md:max-lg:[&_button:has(>svg)]:px-2 [&_button]:aria-disabled:opacity-50"
     >
@@ -244,7 +245,7 @@ export function RunButtons({
         onClick={run.stop}
       >
         <Square data-icon="inline-start" aria-hidden="true" />
-        Stopp
+        <span className="robot-stop-label">Stopp</span>
       </Button>
       <Separator
         orientation="vertical"
@@ -252,7 +253,7 @@ export function RunButtons({
       />
       <Button variant="ghost" onClick={reset} title="Neuer Versuch">
         <RotateCcw data-icon="inline-start" aria-hidden="true" />
-        <span className="md:max-lg:sr-only">Neuer Versuch</span>
+        <span className="robot-reset-label md:max-lg:sr-only">Neuer Versuch</span>
       </Button>
       <MoveLimitDialog
         open={atLimit && presented === round}
@@ -266,7 +267,11 @@ export function RunButtons({
 }
 
 export function ProgramHint() {
-  return <p className="text-sm text-muted-foreground">Block antippen oder ins Programm ziehen.</p>;
+  return (
+    <p className="robot-program-hint text-sm text-muted-foreground">
+      Block antippen oder ins Programm ziehen.
+    </p>
+  );
 }
 
 export function RunFeedback({

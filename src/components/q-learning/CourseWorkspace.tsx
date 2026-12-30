@@ -305,10 +305,7 @@ function missionText(course: number | undefined, comparisonStep?: number) {
     return ['Hilft Zufall beim Training?', comparisonInstructions[comparisonStep - 1]];
   }
   return course === undefined
-    ? [
-        'Wie komme ich um die Mauer?',
-        'Baue mit Blöcken einen festen Weg zum Schatz. Drücke „Start“, um ihn zu testen.',
-      ]
+    ? ['Um die Mauer', 'Baue mit „Bewegung“ den Weg zum Schatz. Teste ihn mit „Start“.']
     : tasks[course];
 }
 
@@ -402,7 +399,10 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
 
   return (
     <FlowPanel scope="mission" step={missions[mission][0] + strategy.step}>
-      <div className="grid min-w-0 grid-cols-1 gap-3">
+      <div
+        className="grid min-w-0 grid-cols-1 gap-3"
+        data-first-mission={mission === 0 || undefined}
+      >
         <div className="flex min-w-0 flex-col gap-2 md:min-h-[calc(100dvh-var(--header-height)-1.5rem)]">
           <div className="grid min-w-0 grid-cols-1 items-center gap-2 border-b pb-2 md:grid-cols-[minmax(17rem,30%)_minmax(0,1fr)] md:gap-4">
             <div className="grid min-w-0 gap-1">

@@ -1,3 +1,72 @@
+@reference 'tailwindcss';
+
+@media (height < 35.5rem) {
+  [data-first-mission] #programm {
+    scroll-margin-top: clamp(0rem, 100svh - 19rem, 6rem);
+  }
+}
+
+@media (width < 48rem), (height < 35.5rem) {
+  [data-first-mission] {
+    @media (height < 40rem) {
+      .robot-course-progress,
+      [data-phase='ready'] {
+        @apply sr-only;
+      }
+
+      [data-slot='bubble-content'] {
+        padding-block: 0.25rem;
+      }
+    }
+
+    [data-mission-prompt] h2 {
+      @apply sr-only;
+    }
+
+    [data-slot='bubble-content']:not(:has([aria-expanded='true'])) {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-inline: 0.625rem;
+    }
+
+    [data-slot='bubble-content'] p {
+      text-wrap: initial;
+    }
+
+    [data-slot='message'] {
+      gap: 0.75rem;
+    }
+
+    .robot-program-hint,
+    [data-all-categories='false'] .robot-category:not([data-category='movement']) {
+      display: none;
+    }
+
+    .robot-more {
+      display: inline-flex;
+      margin-inline-start: auto;
+    }
+
+    [data-all-categories] {
+      padding-block: 0.125rem;
+    }
+
+    [data-run-controls] {
+      grid-template-columns: 1fr auto 2.5rem 2.5rem;
+    }
+
+    [data-run-controls] button {
+      padding-inline: 0.25rem;
+    }
+
+    .robot-stop-label,
+    .robot-reset-label {
+      @apply sr-only;
+    }
+  }
+}
+
 .robot-editor svg[display='none'],
 .blocklyComputeCanvas {
   display: none;

@@ -3,6 +3,7 @@ import { type Editor, type State, locked } from './program-run';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import {
   type FocusEvent,
+  Fragment,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -163,6 +164,13 @@ function Categories({
   change: (value?: Category) => void;
   disabled: boolean;
 }) {
+  const [showAll, setShowAll] = useState(false);
+  const toggleAll = useCallback(() => {
+    if (showAll && active !== 'movement') {
+      change();
+    }
+    setShowAll(!showAll);
+  }, [active, change, showAll]);
   const select = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { category } = event.currentTarget.dataset;
@@ -175,24 +183,37 @@ function Categories({
   return (
     <FieldSet
       aria-label="Blockkategorien"
+      data-all-categories={showAll}
       className="flex min-w-0 flex-row flex-wrap content-start gap-1 border-b bg-background/80 p-2 lg:grid lg:grid-cols-1 lg:border-e lg:border-b-0"
     >
       {categoryKeys.map((key) => {
         const Icon = icons[key];
         return (
-          <Button
-            key={key}
-            variant="ghost"
-            className="robot-category min-h-11 lg:min-h-10 justify-start rounded-lg px-2 text-[0.8125rem] max-lg:gap-1 max-lg:px-1 max-lg:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
-            data-category={key}
-            aria-expanded={active === key}
-            aria-pressed={active === key}
-            disabled={disabled}
-            onClick={select}
-          >
-            <Icon data-icon="inline-start" aria-hidden="true" />
-            {categories[key].label}
-          </Button>
+          <Fragment key={key}>
+            <Button
+              variant="ghost"
+              className="robot-category min-h-11 lg:min-h-10 justify-start rounded-lg px-2 text-[0.8125rem] max-lg:gap-1 max-lg:px-1 max-lg:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
+              data-category={key}
+              aria-expanded={active === key}
+              aria-pressed={active === key}
+              disabled={disabled}
+              onClick={select}
+            >
+              <Icon data-icon="inline-start" aria-hidden="true" />
+              {categories[key].label}
+            </Button>
+            {key === 'movement' && (
+              <Button
+                className="robot-more hidden min-h-11"
+                variant="ghost"
+                aria-expanded={showAll}
+                onClick={toggleAll}
+                disabled={disabled}
+              >
+                {showAll ? 'Weniger' : 'Weitere Blöcke'}
+              </Button>
+            )}
+          </Fragment>
         );
       })}
     </FieldSet>

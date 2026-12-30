@@ -14,7 +14,16 @@ export function useCourseProgress() {
   const [completed, setCompleted] = useState(() => missions.map(() => false));
   const picker = useRef<HTMLButtonElement>(null);
   const focusPicker = useCallback(() => picker.current?.focus(), []);
-  const intro = useMissionIntro(focusPicker);
+  const focusFirstMission = useCallback(() => {
+    const editor = document.getElementById('programm');
+    if (editor && window.matchMedia('(height < 35.5rem)').matches) {
+      editor.focus({ preventScroll: true });
+      editor.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } else {
+      focusPicker();
+    }
+  }, [focusPicker]);
+  const intro = useMissionIntro(focusFirstMission);
   const strategy = useLessonProgress(noop, focusPicker, true);
   const change = usePanelChange('mission');
   const toggle = useCallback(

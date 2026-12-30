@@ -1,7 +1,13 @@
 import * as Blockly from 'blockly/core';
 import * as german from 'blockly/msg/de';
 import { type Category, type Piece, examplePalette, movementPalette, palette } from './catalog';
-import { blockState, editableField, showBlocks } from './block-drawer';
+import {
+  blockState,
+  horizontalDrawerSpace,
+  prepareCompactDrawer,
+  revealBlock,
+  showBlocks,
+} from './block-drawer';
 import { compile, firstSlot } from './compile';
 import { firstBlock, saveSteps } from './course-blocks';
 import {
@@ -34,6 +40,11 @@ Blockly.setLocale({
   MATH_RANDOM_INT_TITLE: 'Zufallszahl zwischen %1 und %2',
   VARIABLES_SET: 'Setze %1 auf %2',
 });
+
+function isFirstMission(example: boolean, learning: Seed) {
+  return !example && (!learning || (typeof learning === 'object' && learning.mission === -1));
+}
+
 function createWorkspace(
   host: HTMLElement,
   example: boolean,
@@ -41,7 +52,7 @@ function createWorkspace(
   learning: Seed = false,
 ) {
   const formula = learning === true || (typeof learning === 'object' && learning.mission >= 3);
-  const horizontalLayout = host.clientWidth < 450;
+  const horizontalLayout = host.clientWidth < (isFirstMission(example, learning) ? 640 : 450);
   const Drawer: new (options: Blockly.Options) => Blockly.IFlyout = horizontalLayout
     ? Blockly.HorizontalFlyout
     : Blockly.VerticalFlyout;
@@ -99,7 +110,7 @@ function createStart(workspace: Blockly.WorkspaceSvg, example: boolean, learning
     {
       type: startType,
       x: workspace.horizontalLayout || example ? 18 : 374,
-      y: workspace.horizontalLayout ? 130 : 20,
+      y: 20 + (workspace.horizontalLayout ? horizontalDrawerSpace : 0),
       movable: false,
       deletable: false,
       ...(first && { next: { block: first } }),
@@ -407,17 +418,12 @@ export function mountEditor(
     drawer.hide();
     editor.scroll(0, 0);
     const blocks = program(editor, example, learning);
+    const prepareDrawer =
+      editor.horizontalLayout && isFirstMission(example, learning)
+        ? prepareCompactDrawer(editor, host)
+        : undefined;
 
     let target = 'root';
-    function reveal(id: string, focusField?: string) {
-      const block = editor.getBlockById(id);
-      if (block) {
-        editor.scrollBoundsIntoView(block.getBoundingRectangleWithoutChildren(), 12);
-        if (focusField) {
-          editableField(block, focusField)?.showEditor();
-        }
-      }
-    }
     const { snapshot } = blocks;
     const sync = watchChanges(editor, snapshot, changed);
     observer = observeSize(host, editor);
@@ -438,6 +444,7 @@ export function mountEditor(
         if (!category) {
           return drawer.hide();
         }
+        prepareDrawer?.();
         const listeners = new AbortController();
         const available = basic ? movementPalette : palette;
         const choices = example ? examplePalette : available;
@@ -460,7 +467,7 @@ export function mountEditor(
         if (id) {
           void Blockly.renderManagement.finishQueuedRenders().then(() => {
             if (host.isConnected && workspace) {
-              reveal(id, focusField);
+              revealBlock(editor, id, focusField);
             }
           });
         }
@@ -469,7 +476,7 @@ export function mountEditor(
       highlight(id: string | null) {
         editor.highlightBlock(id);
         if (id) {
-          reveal(id);
+          revealBlock(editor, id);
         }
       },
     };
