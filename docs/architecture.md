@@ -53,9 +53,9 @@ feedback in InstructGPT. It links to the simulation and back to the learning hub
 Its hero shares the homepage's WebGL renderer, startup deadlines, pointer
 interaction and pause controls. Only the robot scene loads the robot geometry.
 Both the worker and the main-thread fallback use the same shader loader.
-`/lernen/q-learning/ausprobieren` renders the static Q-learning workspace with
-an expandable guide, program, playfield and Q-learning table, plus links to the
-introduction and learning hub. The playfield and program share local round state.
+`/lernen/q-learning/ausprobieren` renders a static introduction with a preview of
+the first board and a link to the Q-learning explanation. Starting Mission 1
+mounts the workspace on the same route and focuses the mission picker. The playfield and program share local round state.
 The client loads Blockly core and German messages as the editor approaches
 the viewport or receives focus or pointer intent. Blockly 13
 provides common styles through a detached shadow root and renderer styles

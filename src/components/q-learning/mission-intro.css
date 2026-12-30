@@ -6,7 +6,7 @@
   pointer-events: none;
 }
 
-/* Keep the robot above the departing dialog and its scrim. */
+/* Keep the robot above the departing introduction or lesson dialog. */
 ::view-transition-group(mission-robot) {
   z-index: 1;
   animation-duration: 550ms;
