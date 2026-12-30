@@ -5,7 +5,6 @@ import { type Learning, type Machine, cellIndex, isDirection } from '@/lib/q-lea
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   comparisonGrid,
-  comparisonReward,
   grid,
   initialRound,
   move,
@@ -14,10 +13,9 @@ import {
   wallIndex,
   wallStart,
 } from '@/lib/q-learning-grid';
-import { Bot } from '@/components/icons/bot';
+import BoardCell from './q-learning/BoardCell';
 import { BrickWall } from '@/components/icons/brick-wall';
 import { Button } from './ui/button';
-import { CircleDot } from '@/components/icons/circle-dot';
 import { Collapsible } from '@/components/ui/collapsible';
 import { FieldSet } from './ui/field';
 import { Gem } from '@/components/icons/gem';
@@ -88,70 +86,6 @@ function describe(layout: readonly string[]) {
     .join(' ');
 }
 
-function highlightStyle(tile: string) {
-  return tile === 'G'
-    ? 'border-warning bg-warning-soft text-warning shadow-lg shadow-warning/25 [&>svg]:size-2/3'
-    : 'border-primary ring-2 ring-primary/70';
-}
-
-function Cell({
-  robot,
-  tile,
-  occupied,
-  compact,
-  outline,
-  trail,
-  highlighted,
-  children,
-}: {
-  children?: ReactNode;
-  robot?: ReactNode;
-  tile: string;
-  occupied: boolean;
-  compact?: boolean;
-  outline?: 'border-foreground/50' | 'border-foreground/35';
-  trail?: string;
-  highlighted?: boolean;
-}) {
-  const points = comparisonReward(tile);
-  const Marker = tile === 'S' ? CircleDot : Gem;
-  return (
-    <div
-      className={cn(
-        'relative grid aspect-square place-items-center border bg-background',
-        compact ? 'rounded-md' : 'rounded-lg',
-        outline ?? 'border-foreground/60',
-        tile !== '#' && trail,
-        highlighted && highlightStyle(tile),
-        tile === '#' && 'bg-foreground text-background',
-        occupied && !robot && 'border-primary bg-primary text-primary-foreground',
-      )}
-    >
-      {tile === '#' && <BrickWall aria-hidden="true" className="size-4/5" />}
-      {occupied &&
-        (robot ?? <Bot aria-hidden="true" className={points ? 'size-1/2 self-end' : 'size-3/5'} />)}
-      {points && (
-        <span
-          className={cn(
-            'font-bold tabular-nums',
-            compact ? 'text-xs sm:text-sm' : undefined,
-            occupied && 'absolute top-0.5 text-[10px] leading-none',
-          )}
-        >
-          +{points}
-        </span>
-      )}
-      {(tile === 'G' || tile === 'S') && (
-        <Marker
-          aria-hidden="true"
-          className={occupied ? 'absolute top-[10%] right-[10%] size-1/4' : 'size-1/2'}
-        />
-      )}
-      {children}
-    </div>
-  );
-}
-
 export function Board({
   robot,
   row,
@@ -189,7 +123,7 @@ export function Board({
       aria-hidden={inspection || paint ? undefined : true}
     >
       {(comparison ? comparisonCells : routeCells).map((cell) => (
-        <Cell
+        <BoardCell
           robot={robot}
           key={cell.id}
           tile={cell.tile}
@@ -226,7 +160,7 @@ export function Board({
               occupied={row === cell.row && column === cell.column}
             />
           )}
-        </Cell>
+        </BoardCell>
       ))}
     </div>
   );

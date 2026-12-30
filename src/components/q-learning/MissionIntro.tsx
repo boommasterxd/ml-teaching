@@ -89,7 +89,7 @@ export function MissionRobot({
 }
 
 const previewRobot = (
-  <div className="size-3/4 -rotate-6">
+  <div className="board-robot -rotate-6">
     <MissionRobot />
   </div>
 );
