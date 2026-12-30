@@ -313,11 +313,9 @@ function missionText(course: number | undefined, comparisonStep?: number) {
 }
 
 function MissionPrompt({
-  introducing,
   course,
   strategy,
 }: {
-  introducing: boolean;
   course: number | undefined;
   strategy?: ReturnType<typeof useLessonProgress>;
 }) {
@@ -338,14 +336,12 @@ function MissionPrompt({
       {strategy && <TaskProgress lesson={strategy} />}
       <Message>
         <MessageAvatar className="-rotate-6 size-11 sm:size-14" onPointerEnter={lookAround}>
-          {!introducing && (
-            <MissionRobot replay={`${strategy?.step ?? 0}-${gesture.replay}`} wink={gesture.wink} />
-          )}
+          <MissionRobot
+            replay={`${strategy?.step ?? 0}-${gesture.replay}`}
+            animateOnView={gesture.wink ? 'wink' : 'default'}
+          />
         </MessageAvatar>
-        <MessageContent
-          className={introducing ? 'invisible' : undefined}
-          data-mission-prompt={introducing ? undefined : ''}
-        >
+        <MessageContent data-mission-prompt="">
           <Bubble>
             <BubbleContent className="py-2">
               <div aria-live="polite" aria-atomic="true" className="grid gap-0.5">
@@ -399,6 +395,9 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
     next,
     startSecondMission,
   } = useCourseProgress();
+  if (intro.open) {
+    return <MissionIntro onStart={intro.start} />;
+  }
   const course = courseIndex(mission);
 
   return (
@@ -417,7 +416,6 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
               />
             </div>
             <MissionPrompt
-              introducing={intro.open}
               key={mission}
               course={course}
               strategy={missions[mission][0] === 'compare' ? strategy : undefined}
@@ -450,7 +448,6 @@ export default function CourseWorkspace({ children }: { children: ReactNode }) {
             next={next}
             onComplete={complete}
           />
-          {intro.open && <MissionIntro onStart={intro.start} />}
           {lessonTopics.map((topic) => (
             <PointsDialog
               key={topic}
