@@ -83,25 +83,33 @@
 }
 
 /* Keep Blockly's full drag target around the thin visible handle. */
-.robot-editor .blocklyMainWorkspaceScrollbar .blocklyScrollbarHandle {
-  fill: var(--foreground);
-  fill-opacity: 0.18;
+.robot-editor .blocklyScrollbarHandle {
+  fill: var(--control);
   stroke: transparent;
   stroke-width: 22px;
   rx: 1.5px;
   ry: 1.5px;
 }
 
+.robot-editor .blocklyFlyoutScrollbar .blocklyScrollbarHandle:is(:hover, :active) {
+  fill: var(--foreground);
+}
+
+.robot-editor .blocklyMainWorkspaceScrollbar .blocklyScrollbarHandle {
+  fill: var(--foreground);
+  fill-opacity: 0.18;
+}
+
 .robot-editor .blocklyMainWorkspaceScrollbar .blocklyScrollbarHandle:is(:hover, :active) {
   fill-opacity: 0.5;
 }
 
-.robot-editor .blocklyMainWorkspaceScrollbar.blocklyScrollbarHorizontal .blocklyScrollbarHandle {
+.robot-editor .blocklyScrollbarHorizontal .blocklyScrollbarHandle {
   height: 3px;
   y: calc(50% - 1.5px);
 }
 
-.robot-editor .blocklyMainWorkspaceScrollbar.blocklyScrollbarVertical .blocklyScrollbarHandle {
+.robot-editor .blocklyScrollbarVertical .blocklyScrollbarHandle {
   width: 3px;
   x: calc(50% - 1.5px);
 }

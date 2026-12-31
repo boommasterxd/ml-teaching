@@ -282,8 +282,8 @@ function MissionHint({ course }: { course: number | undefined }) {
   if (course === undefined) {
     return (
       <p className="pb-1">
-        Rechts steht eine Mauer. Welche Richtung ist frei? Verbinde die passenden Schritte unter
-        „Wenn du startest“.
+        Rechts steht eine Mauer. Welche Richtung ist frei? Wähle die passenden Schritte aus
+        „Bewegung“ und verbinde sie unter „Wenn du startest“.
       </p>
     );
   }
@@ -305,7 +305,7 @@ function missionText(course: number | undefined, comparisonStep?: number) {
     return ['Hilft Zufall beim Training?', comparisonInstructions[comparisonStep - 1]];
   }
   return course === undefined
-    ? ['Um die Mauer', 'Baue mit „Bewegung“ den Weg zum Schatz. Teste ihn mit „Start“.']
+    ? ['Um die Mauer', 'Baue den Weg zum Schatz. Teste ihn mit „Start“.']
     : tasks[course];
 }
 
