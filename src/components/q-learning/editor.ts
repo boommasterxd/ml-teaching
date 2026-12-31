@@ -3,10 +3,13 @@ import * as german from 'blockly/msg/de';
 import { type Category, type Piece, examplePalette, movementPalette, palette } from './catalog';
 import {
   blockState,
-  horizontalDrawerSpace,
-  prepareCompactDrawer,
+  drawerLayout,
+  drawerPlugin,
+  programOrigin,
   revealBlock,
   showBlocks,
+  sideDrawerMinWidth,
+  sideDrawerSpace,
 } from './block-drawer';
 import { compile, firstSlot } from './compile';
 import { firstBlock, saveSteps } from './course-blocks';
@@ -52,23 +55,18 @@ function createWorkspace(
   learning: Seed = false,
 ) {
   const formula = learning === true || (typeof learning === 'object' && learning.mission >= 3);
-  const horizontalLayout = host.clientWidth < (isFirstMission(example, learning) ? 640 : 450);
-  const Drawer: new (options: Blockly.Options) => Blockly.IFlyout = horizontalLayout
-    ? Blockly.HorizontalFlyout
-    : Blockly.VerticalFlyout;
-  class BlockDrawer extends Drawer {
-    override setVisible(visible: boolean) {
-      if (!visible && this.isVisible()) {
-        close();
-      }
-      super.setVisible(visible);
-    }
-  }
+  const horizontalLayout = host.clientWidth < sideDrawerMinWidth;
+  const programScale = horizontalLayout
+    ? (host.clientWidth - 32) / 305
+    : (host.clientWidth - 16) / (sideDrawerSpace + 200);
   return Blockly.inject(host, {
     renderer,
     toolbox: { kind: 'flyoutToolbox', contents: [] },
     horizontalLayout,
-    plugins: { flyoutsVerticalToolbox: BlockDrawer, flyoutsHorizontalToolbox: BlockDrawer },
+    plugins: {
+      flyoutsVerticalToolbox: drawerPlugin(Blockly.VerticalFlyout, close),
+      flyoutsHorizontalToolbox: drawerPlugin(Blockly.HorizontalFlyout, close),
+    },
     media,
     css: false,
     sounds: false,
@@ -82,7 +80,7 @@ function createWorkspace(
       startScale:
         example || formula
           ? Math.min(0.84, Math.max(0.5, (host.clientWidth - 24) / 505))
-          : Math.min(0.84, Math.max(0.6, (host.clientWidth - 32) / 305)),
+          : Math.min(0.84, Math.max(0.6, programScale)),
       minScale: 0.5,
       maxScale: 1.25,
       scaleSpeed: 1.15,
@@ -109,8 +107,7 @@ function createStart(workspace: Blockly.WorkspaceSvg, example: boolean, learning
   return Blockly.serialization.blocks.append(
     {
       type: startType,
-      x: workspace.horizontalLayout || example ? 18 : 374,
-      y: 20 + (workspace.horizontalLayout ? horizontalDrawerSpace : 0),
+      ...programOrigin(workspace.horizontalLayout, example),
       movable: false,
       deletable: false,
       ...(first && { next: { block: first } }),
@@ -318,7 +315,6 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Se
       workspace.hideChaff();
     }
     if (action === 'home') {
-      workspace.scroll(0, 0);
       return start.id;
     }
     if (action === 'in' || action === 'out') {
@@ -377,10 +373,11 @@ function watchChanges(
   });
   return sync;
 }
-function observeSize(host: HTMLElement, workspace: Blockly.WorkspaceSvg) {
+function observeSize(host: HTMLElement, workspace: Blockly.WorkspaceSvg, resize?: () => void) {
   const observer = new ResizeObserver(() => {
     if (host.clientWidth) {
       Blockly.svgResize(workspace);
+      resize?.();
     }
   });
   observer.observe(host);
@@ -398,7 +395,9 @@ export function mountEditor(
   let workspace: Blockly.WorkspaceSvg | undefined;
   let options: AbortController | undefined;
   let observer: ResizeObserver | undefined;
+  let restore: (() => void) | undefined;
   function dispose() {
+    restore = undefined;
     observer?.disconnect();
     options?.abort();
     workspace?.dispose();
@@ -409,24 +408,20 @@ export function mountEditor(
   try {
     const onClose = () => {
       options?.abort();
+      queueMicrotask(() => restore?.());
       close();
     };
     const editor = createWorkspace(host, example, onClose, learning);
     workspace = editor;
-    const drawer = editor.getFlyout()!;
-    drawer.autoClose = true;
-    drawer.hide();
     editor.scroll(0, 0);
     const blocks = program(editor, example, learning);
-    const prepareDrawer =
-      editor.horizontalLayout && isFirstMission(example, learning)
-        ? prepareCompactDrawer(editor, host)
-        : undefined;
+    const drawer = drawerLayout(editor, host, example ? undefined : blocks.startId);
+    restore = () => drawer.restore();
 
     let target = 'root';
     const { snapshot } = blocks;
     const sync = watchChanges(editor, snapshot, changed);
-    observer = observeSize(host, editor);
+    observer = observeSize(host, editor, () => drawer.resize());
 
     return {
       get startId() {
@@ -442,19 +437,20 @@ export function mountEditor(
       showCategory(category?: Category, basic = false) {
         options?.abort();
         if (!category) {
-          return drawer.hide();
+          return drawer.current.hide();
         }
-        prepareDrawer?.();
+        drawer.reopen = () => this.showCategory(category, basic);
         const listeners = new AbortController();
         const available = basic ? movementPalette : palette;
         const choices = example ? examplePalette : available;
         showBlocks(
-          drawer,
+          drawer.current,
           category,
           (piece, field) => this.edit({ piece, target }, field),
           listeners.signal,
           choices,
         );
+        drawer.prepare(isFirstMission(example, learning));
         options = listeners;
       },
       lock(locked: boolean) {
@@ -463,6 +459,9 @@ export function mountEditor(
       },
       edit(action: Edit, focusField?: string) {
         const id = blocks.edit(action);
+        if (action === 'home') {
+          drawer.home();
+        }
         sync();
         if (id) {
           void Blockly.renderManagement.finishQueuedRenders().then(() => {
@@ -471,6 +470,7 @@ export function mountEditor(
             }
           });
         }
+        return !!id;
       },
       dispose,
       highlight(id: string | null) {

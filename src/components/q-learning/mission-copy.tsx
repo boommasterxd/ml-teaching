@@ -3,8 +3,8 @@ export const tasks = [
     'Mein erster Versuch',
     <>
       Wenn ich den richtigen Weg noch nicht kenne, könnte ich zunächst verschiedene Richtungen
-      ausprobieren. Lass mich bei jedem Start eine <strong>zufällige Richtung</strong> auslosen und
-      genau einen Schritt gehen.
+      ausprobieren. Lass mich zum Ausprobieren eine <strong>zufällige Richtung</strong> losen und
+      einen Schritt in diese Richtung gehen.
     </>,
   ],
   [

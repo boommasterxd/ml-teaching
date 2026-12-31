@@ -7,9 +7,10 @@ async function startMission(page: Page) {
 }
 
 async function expectRound(board: Locator, steps: number, points: number) {
-  const values = board.locator('dl dd');
-  await expect(values.nth(1)).toHaveText(String(steps));
-  await expect(values.nth(2)).toHaveText(String(points).replace('-', '−'));
+  await expect(board.locator('dl dd')).toHaveText([
+    String(steps),
+    String(points).replace('-', '−'),
+  ]);
 }
 
 test('Blockly runs one local worker step under the production policy', async ({ page }) => {
@@ -47,7 +48,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
   expect(new URL((await worker).url()).origin).toBe(new URL(page.url()).origin);
   const board = page.locator('#spielfeld');
   await expect(board.getByText(/Freies Feld/)).toBeVisible();
-  await expect(board.getByText('Z1 · S2')).toBeVisible();
+  await expect(board).toMatchAriaSnapshot('- text: "Position: Zeile 1, Spalte 2."');
   await expectRound(board, 1, -1);
   await expect(page.locator('.robot_move.blocklyHighlighted')).toBeVisible();
 
@@ -61,7 +62,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
   await editor.getByRole('option', { name: 'Gehe nach rechts' }).press('Enter');
   await step.press('Enter');
   await expect(board.getByText(/Freies Feld/)).toBeVisible();
-  await expect(board.getByText('Z1 · S3')).toBeVisible();
+  await expect(board).toMatchAriaSnapshot('- text: "Position: Zeile 1, Spalte 3."');
   expect(violations).toEqual([]);
 });
 

@@ -80,15 +80,20 @@ The reward board remains visible during the shared preview cycle.
 The hero's fragment link focuses the combined experiments section and uses smooth
 browser scrolling on activation. Reduced motion uses the native fragment jump.
 The opportunities, limitations and entry questions follow the previews.
-The Q-learning workspace starts with a compact mission bar, shared run controls and a view switcher (`Programm`, `Nebeneinander` from `lg` upward, and `Spielfeld`). The Blockly editor and playfield use the flat `workspace` surface of the shared Card and the same toolbar. In split view the panels align at both edges and the playfield toolbar opens the full board. The position, step count and total score appear above the grid, with the last move and reward below the totals. The board preview opens the playfield from programming mode. The program preview returns to the editor. Starting a run switches from `Programm` to `Spielfeld` automatically unless `Nebeneinander` was chosen explicitly; single-stepping switches to `Nebeneinander` on desktop so block highlighting and robot movement stay visible together. The playfield and Q-table use separate cards. In the guided course, Missions 1 and 2 hide the Q-table and board Q-value overlay completely; from Mission 3 onward and in the additional exercises, the Q-table card appears on demand when running or via its toggle and lets learners switch between the selected field and all fields. The optional direction overlay follows the same field selection as the table.
+The Q-learning workspace starts with a compact mission bar, shared run controls and a view switcher (`Programm`, `Nebeneinander` from `lg` upward, and `Spielfeld`). The Blockly editor and playfield use the flat `workspace` surface of the shared Card and the same toolbar. In split view the panels align at both edges and the playfield toolbar opens the full board. The step count and total score appear in equal columns above the grid, with the last move and reward below the totals. The board preview opens the playfield from programming mode. The program preview returns to the editor. Starting a run switches from `Programm` to `Spielfeld` automatically unless `Nebeneinander` was chosen explicitly; single-stepping switches to `Nebeneinander` on desktop so block highlighting and robot movement stay visible together. The playfield and Q-table use separate cards. In the guided course, Missions 1 and 2 hide the Q-table and board Q-value overlay completely; from Mission 3 onward and in the additional exercises, the Q-table card appears on demand when running or via its toggle and lets learners switch between the selected field and all fields. The optional direction overlay follows the same field selection as the table.
 The playfield uses a five-column grid of square cells. Static symbols mark
 the robot, start, walls and goal. Shared buttons move the robot or reset the round.
 
 Blockly owns block connections, field editing and dragging on the dotted canvas.
-The first task starts with four movement blocks. Below `lg`, direct buttons
-insert them through the editor because a horizontal flyout cannot show all four
-directions at once. Learners can reveal all seven categories at any time.
-Categories open a native flyout beside the start block or above it on narrow canvases. An upward move is attached to the fixed start block initially.
+The first task starts with an upward move attached to the fixed start block.
+At `lg` and above, category labels start expanded in `Programm` and collapsed
+in `Nebeneinander`. The toolbar toggle remembers each view's choice while
+the editor stays mounted. Collapsed labels appear on hover and focus.
+Smaller screens keep the
+labeled category row and can hide it with the same toggle.
+Categories open a native flyout on the left, or above the program on canvases
+narrower than 420 CSS pixels. The category stays open for repeated insertions.
+Selecting the active category again closes it and returns the space to the program.
 Clicking, tapping or
 pressing Enter on a block fills the first compatible open input in expression order or appends
 to the selected main, loop or branch sequence. Each direction adds a new move.
@@ -100,7 +105,7 @@ Single steps show the confirmed block and calculation. During loop playback
 the display groups arithmetic by move to avoid rapid scrolling. Only status
 transitions are announced automatically. Playback and pause lock editing and
 manual movement. The main action switches between start, pause and resume.
-The board shows position, last direction and reward, step count and total.
+The board and compact feedback expose the robot’s row and column to screen readers without displaying coordinate abbreviations.
 Below `lg`, compact results follow the controls. A field selector and
 the full table cover all non-wall cells, including unvisited zero rows.
 Each programmed move updates the previous field with a learning rate and discount of 0.5
