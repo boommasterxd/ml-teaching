@@ -339,13 +339,13 @@ function MissionPrompt({
           />
         </MessageAvatar>
         <MessageContent data-mission-prompt="">
-          <Bubble>
+          <Bubble className="after:[clip-path:polygon(0_0,2px_0,100%_calc(100%-2px),100%_100%,0_100%)]">
             <BubbleContent className="py-2">
               <div aria-live="polite" aria-atomic="true" className="grid gap-0.5">
                 <h2 className="text-base font-semibold">{title}</h2>
                 <p className="text-sm text-pretty">{task}</p>
               </div>
-              <div className="flex flex-col gap-x-4 sm:flex-row sm:has-[[aria-expanded=true]]:flex-col">
+              <div className="control-focus-inset flex flex-col gap-x-4 sm:flex-row sm:has-[[aria-expanded=true]]:flex-col">
                 {course === 2 && (
                   <Collapsible className="sm:min-w-44" variant="hint" label={qValueTitle}>
                     <p>{qValueExplanation}</p>
