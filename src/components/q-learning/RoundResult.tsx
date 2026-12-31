@@ -14,13 +14,18 @@ export function RoundResult({ round, compact }: { round: Machine['round']; compa
   const lastMove = direction ? `Nach ${directions[direction]}` : 'Keine Richtung';
   const score = `${reward > 0 ? '+' : ''}${String(reward).replace('-', '−')} ${Math.abs(reward) === 1 ? 'Punkt' : 'Punkte'}`;
 
-  const position = `Z${row + 1} · S${column + 1}`;
+  const position = (
+    <span className="sr-only">
+      Position: Zeile {row + 1}, Spalte {column + 1}.
+    </span>
+  );
   const total = String(points).replace('-', '−');
   if (compact) {
     return (
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-center tabular-nums">
         <Text variant="small">
-          {position} · {lastMove} · {score}
+          {position}
+          {lastMove} · {score}
         </Text>
         <Text variant="small">
           {steps} {steps === 1 ? 'Schritt' : 'Schritte'} · Gesamt: {total}{' '}
@@ -31,16 +36,8 @@ export function RoundResult({ round, compact }: { round: Machine['round']; compa
   }
   return (
     <div className="grid gap-1 px-3 pt-2 text-center tabular-nums">
-      <dl className="grid grid-cols-3 divide-x divide-border/60 text-xs text-muted-foreground [&_dd]:mt-1 [&_dd]:text-base [&_dd]:font-semibold [&_dd]:text-foreground">
-        <div>
-          <dt>Position</dt>
-          <dd>
-            <span aria-hidden="true">{position}</span>
-            <span className="sr-only">
-              Zeile {row + 1}, Spalte {column + 1}
-            </span>
-          </dd>
-        </div>
+      {position}
+      <dl className="grid grid-cols-2 divide-x divide-border/60 text-xs text-muted-foreground [&_dd]:mt-1 [&_dd]:text-base [&_dd]:font-semibold [&_dd]:text-foreground">
         <div>
           <dt>Schritte</dt>
           <dd>{steps}</dd>

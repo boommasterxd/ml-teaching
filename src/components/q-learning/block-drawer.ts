@@ -37,10 +37,17 @@ export const sideDrawerSpace = 380;
 export const sideDrawerMinWidth = 420;
 
 export function drawerPlugin(
-  Drawer: new (options: Blockly.Options) => Blockly.IFlyout,
+  Drawer: new (options: Blockly.Options) => Blockly.IFlyout & Blockly.IAutoHideable,
   close: () => void,
 ) {
   return class extends Drawer {
+    // Keep Blockly's overlay geometry while allowing repeated drags from the same category.
+    override autoHide(onlyClosePopups: boolean) {
+      if (!this.targetWorkspace?.isDragging()) {
+        super.autoHide(onlyClosePopups);
+      }
+    }
+
     override setVisible(visible: boolean) {
       if (!visible && this.isVisible() && this.targetWorkspace?.getFlyout() === this) {
         close();
@@ -241,16 +248,12 @@ export function showBlocks(
   for (const [index, block] of blocks.entries()) {
     const root = block.getSvgRoot();
     const insert = (field?: string) => {
-      if (addPiece(pieces[index], field)) {
-        const host = drawer.targetWorkspace!.getInjectionDiv();
-        const focused = canvas.contains(document.activeElement);
-        drawer.hide();
-        if (focused && !field) {
-          host
-            .closest('[data-slot="card"]')
-            ?.querySelector<HTMLButtonElement>(`[data-category="${category}"]`)
-            ?.focus({ preventScroll: true });
-        }
+      const piece = pieces[index];
+      if (addPiece(piece, field) && piece.type === 'set') {
+        const [next] = variablePieces(drawer.targetWorkspace!, [piece]);
+        pieces[index] = next;
+        block.getField('VAR')?.loadState({ name: next.value, type: '' });
+        label();
       }
     };
     const option = root.querySelector<SVGElement>('[role="option"]');

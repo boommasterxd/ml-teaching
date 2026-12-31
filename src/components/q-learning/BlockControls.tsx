@@ -161,6 +161,13 @@ function Settings(props: Props) {
   );
 }
 
+// Moving focus out of Blockly before the click closes the flyout and reverses the toggle.
+function deferCategoryFocus(event: MouseEvent<HTMLButtonElement>) {
+  if (event.button === 0) {
+    event.preventDefault();
+  }
+}
+
 function CategoryButton({
   category,
   compact,
@@ -192,6 +199,7 @@ function CategoryButton({
         aria-expanded={selected}
         aria-pressed={selected}
         disabled={disabled}
+        onMouseDown={selected ? deferCategoryFocus : undefined}
         onClick={select}
       >
         <Icon aria-hidden="true" />
@@ -233,6 +241,9 @@ function Categories({
     (event: MouseEvent<HTMLButtonElement>) => {
       const { category } = event.currentTarget.dataset;
       if (isCategory(category)) {
+        if (active === category) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
         change(active === category ? undefined : category);
       }
     },

@@ -7,9 +7,10 @@ async function startMission(page: Page) {
 }
 
 async function expectRound(board: Locator, steps: number, points: number) {
-  const values = board.locator('dl dd');
-  await expect(values.nth(1)).toHaveText(String(steps));
-  await expect(values.nth(2)).toHaveText(String(points).replace('-', '−'));
+  await expect(board.locator('dl dd')).toHaveText([
+    String(steps),
+    String(points).replace('-', '−'),
+  ]);
 }
 
 test('Blockly runs one local worker step under the production policy', async ({ page }) => {
@@ -47,7 +48,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
   expect(new URL((await worker).url()).origin).toBe(new URL(page.url()).origin);
   const board = page.locator('#spielfeld');
   await expect(board.getByText(/Freies Feld/)).toBeVisible();
-  await expect(board.getByText('Z1 · S2')).toBeVisible();
+  await expect(board).toMatchAriaSnapshot('- text: "Position: Zeile 1, Spalte 2."');
   await expectRound(board, 1, -1);
   await expect(page.locator('.robot_move.blocklyHighlighted')).toBeVisible();
 
@@ -61,7 +62,7 @@ test('Blockly runs one local worker step under the production policy', async ({ 
   await editor.getByRole('option', { name: 'Gehe nach rechts' }).press('Enter');
   await step.press('Enter');
   await expect(board.getByText(/Freies Feld/)).toBeVisible();
-  await expect(board.getByText('Z1 · S3')).toBeVisible();
+  await expect(board).toMatchAriaSnapshot('- text: "Position: Zeile 1, Spalte 3."');
   expect(violations).toEqual([]);
 });
 
@@ -75,10 +76,8 @@ test('connected moves resume at the next block and stop at the goal', async ({ p
   await editor
     .getByRole('option', { name: 'Gehe nach rechts' })
     .click({ position: { x: 18, y: 12 } });
-  const addMove = async (direction: string) => {
-    await button('Bewegung').press('Enter');
-    await editor.getByRole('option', { name: 'Gehe nach ' + direction }).press('Enter');
-  };
+  const addMove = (direction: string) =>
+    editor.getByRole('option', { name: 'Gehe nach ' + direction }).press('Enter');
   await addMove('rechts');
   await addMove('rechts');
   await addMove('unten');
@@ -143,7 +142,6 @@ test('a learner can assemble the update, keep it across attempts and change the 
   await addBlock('Lernrate 50 %');
   await click('Rechnen');
   await addBlock('? - ?');
-  await click('Rechnen');
   await addBlock('? + ?');
   await click('Wahrnehmung');
   await addBlock('Punkte des Zugs');
@@ -151,9 +149,7 @@ test('a learner can assemble the update, keep it across attempts and change the 
   await addBlock('? × ?');
   await click('Lernen');
   await addBlock('Zukunft 90 %');
-  await click('Lernen');
   await addBlock('Bester Folgewert');
-  await click('Lernen');
   await addBlock('Alter Q-Wert');
   await click('Start');
   await expect(page.getByText('Q-Wert: 0 → -0,5')).toBeVisible({ timeout: 10000 });
