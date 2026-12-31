@@ -5,8 +5,6 @@ import {
   blockState,
   drawerLayout,
   drawerPlugin,
-  positionProgram,
-  prepareFirstDrawer,
   programOrigin,
   revealBlock,
   showBlocks,
@@ -317,7 +315,6 @@ function program(workspace: Blockly.WorkspaceSvg, example: boolean, learning: Se
       workspace.hideChaff();
     }
     if (action === 'home') {
-      positionProgram(workspace, example ? undefined : start.id);
       return start.id;
     }
     if (action === 'in' || action === 'out') {
@@ -398,7 +395,9 @@ export function mountEditor(
   let workspace: Blockly.WorkspaceSvg | undefined;
   let options: AbortController | undefined;
   let observer: ResizeObserver | undefined;
+  let restore: (() => void) | undefined;
   function dispose() {
+    restore = undefined;
     observer?.disconnect();
     options?.abort();
     workspace?.dispose();
@@ -409,6 +408,7 @@ export function mountEditor(
   try {
     const onClose = () => {
       options?.abort();
+      queueMicrotask(() => restore?.());
       close();
     };
     const editor = createWorkspace(host, example, onClose, learning);
@@ -416,9 +416,7 @@ export function mountEditor(
     editor.scroll(0, 0);
     const blocks = program(editor, example, learning);
     const drawer = drawerLayout(editor, host, example ? undefined : blocks.startId);
-    const prepareDrawer = isFirstMission(example, learning)
-      ? prepareFirstDrawer(editor, host, blocks.startId)
-      : undefined;
+    restore = () => drawer.restore();
 
     let target = 'root';
     const { snapshot } = blocks;
@@ -441,7 +439,6 @@ export function mountEditor(
         if (!category) {
           return drawer.current.hide();
         }
-        prepareDrawer?.();
         drawer.reopen = () => this.showCategory(category, basic);
         const listeners = new AbortController();
         const available = basic ? movementPalette : palette;
@@ -453,6 +450,7 @@ export function mountEditor(
           listeners.signal,
           choices,
         );
+        drawer.prepare(isFirstMission(example, learning));
         options = listeners;
       },
       lock(locked: boolean) {
@@ -461,6 +459,9 @@ export function mountEditor(
       },
       edit(action: Edit, focusField?: string) {
         const id = blocks.edit(action);
+        if (action === 'home') {
+          drawer.home();
+        }
         sync();
         if (id) {
           void Blockly.renderManagement.finishQueuedRenders().then(() => {
@@ -469,6 +470,7 @@ export function mountEditor(
             }
           });
         }
+        return !!id;
       },
       dispose,
       highlight(id: string | null) {

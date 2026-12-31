@@ -75,8 +75,10 @@ test('connected moves resume at the next block and stop at the goal', async ({ p
   await editor
     .getByRole('option', { name: 'Gehe nach rechts' })
     .click({ position: { x: 18, y: 12 } });
-  const addMove = (direction: string) =>
-    editor.getByRole('option', { name: 'Gehe nach ' + direction }).press('Enter');
+  const addMove = async (direction: string) => {
+    await button('Bewegung').press('Enter');
+    await editor.getByRole('option', { name: 'Gehe nach ' + direction }).press('Enter');
+  };
   await addMove('rechts');
   await addMove('rechts');
   await addMove('unten');
@@ -141,6 +143,7 @@ test('a learner can assemble the update, keep it across attempts and change the 
   await addBlock('Lernrate 50 %');
   await click('Rechnen');
   await addBlock('? - ?');
+  await click('Rechnen');
   await addBlock('? + ?');
   await click('Wahrnehmung');
   await addBlock('Punkte des Zugs');
@@ -148,7 +151,9 @@ test('a learner can assemble the update, keep it across attempts and change the 
   await addBlock('? × ?');
   await click('Lernen');
   await addBlock('Zukunft 90 %');
+  await click('Lernen');
   await addBlock('Bester Folgewert');
+  await click('Lernen');
   await addBlock('Alter Q-Wert');
   await click('Start');
   await expect(page.getByText('Q-Wert: 0 → -0,5')).toBeVisible({ timeout: 10000 });

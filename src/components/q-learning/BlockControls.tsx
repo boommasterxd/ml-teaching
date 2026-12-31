@@ -8,10 +8,14 @@ import {
   type MouseEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { isLargeViewport, subscribeToLargeViewport } from '@/lib/media-queries';
 import { Brain } from '@/components/icons/brain';
 import { Button } from '@/components/ui/button';
 import { Calculator } from '@/components/icons/calculator';
@@ -30,9 +34,11 @@ import { SlidersHorizontal } from '@/components/icons/sliders-horizontal';
 import { Trash2 } from '@/components/icons/trash2';
 import { Undo2 } from '@/components/icons/undo-2';
 import { Variable } from '@/components/icons/variable';
+import { WorkspaceModeContext } from './WorkspaceStage';
 import { WorkspaceToolbar } from './WorkspaceHeading';
 import { ZoomIn } from '@/components/icons/zoom-in';
 import { ZoomOut } from '@/components/icons/zoom-out';
+import { cn } from '@/lib/utils';
 import { maxBlocks } from '@/lib/q-learning-command';
 
 type Snapshot = ReturnType<Editor['snapshot']>;
@@ -155,14 +161,66 @@ function Settings(props: Props) {
   );
 }
 
+function CategoryButton({
+  category,
+  compact,
+  selected,
+  disabled,
+  select,
+}: {
+  category: Category;
+  compact: boolean;
+  selected: boolean;
+  disabled: boolean;
+  select: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const Icon = icons[category];
+  const { label } = categories[category];
+  const button = useMemo(
+    () => (
+      <Button
+        variant="ghost"
+        className={cn(
+          'robot-category min-h-11 rounded-lg aria-pressed:bg-muted aria-pressed:font-bold',
+          compact
+            ? 'size-11 p-0 [&_svg]:size-5'
+            : 'justify-start px-2 text-[0.8125rem] max-lg:gap-1 max-lg:px-1 max-lg:text-xs lg:min-h-10',
+        )}
+        data-category={category}
+        aria-label={label}
+        aria-expanded={selected}
+        aria-pressed={selected}
+        disabled={disabled}
+        onClick={select}
+      >
+        <Icon aria-hidden="true" />
+        {!compact && label}
+      </Button>
+    ),
+    [Icon, category, compact, disabled, label, select, selected],
+  );
+  if (!compact) {
+    return button;
+  }
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger render={button} />
+      <TooltipContent collisionPadding={8}>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function Categories({
   active,
   change,
   disabled,
+  compact,
 }: {
   active?: Category;
   change: (value?: Category) => void;
   disabled: boolean;
+  compact: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
   const toggleAll = useCallback(() => {
@@ -186,22 +244,16 @@ function Categories({
       data-all-categories={showAll}
       className="flex min-w-0 flex-row flex-wrap content-start gap-1 border-b bg-background/80 p-2 lg:grid lg:grid-cols-1 lg:border-e lg:border-b-0"
     >
-      {categoryKeys.map((key) => {
-        const Icon = icons[key];
-        return (
+      <TooltipProvider delay={350}>
+        {categoryKeys.map((key) => (
           <Fragment key={key}>
-            <Button
-              variant="ghost"
-              className="robot-category min-h-11 lg:min-h-10 justify-start rounded-lg px-2 text-[0.8125rem] max-lg:gap-1 max-lg:px-1 max-lg:text-xs aria-pressed:bg-muted aria-pressed:font-bold"
-              data-category={key}
-              aria-expanded={active === key}
-              aria-pressed={active === key}
+            <CategoryButton
+              category={key}
+              compact={compact}
+              selected={active === key}
               disabled={disabled}
-              onClick={select}
-            >
-              <Icon data-icon="inline-start" aria-hidden="true" />
-              {categories[key].label}
-            </Button>
+              select={select}
+            />
             {key === 'movement' && (
               <Button
                 className="robot-more hidden min-h-11"
@@ -214,8 +266,8 @@ function Categories({
               </Button>
             )}
           </Fragment>
-        );
-      })}
+        ))}
+      </TooltipProvider>
     </FieldSet>
   );
 }
@@ -272,6 +324,25 @@ type ControlProps = Props & {
   selectCategory: (key?: Category) => void;
   selectTarget: (target: string) => void;
 };
+function useCategories(selectCategory: ControlProps['selectCategory']) {
+  const desktop = useSyncExternalStore(subscribeToLargeViewport, isLargeViewport, () => false);
+  const mode = useContext(WorkspaceModeContext) === 'program' ? 'program' : 'split';
+  const [labels, setLabels] = useState({ program: true, split: false });
+  const [visible, setVisible] = useState(true);
+  const expanded = desktop ? labels[mode] : visible;
+  const toggleCategories = useCallback(() => {
+    if (desktop) {
+      setLabels((current) => ({ ...current, [mode]: !current[mode] }));
+      return;
+    }
+    if (visible) {
+      selectCategory();
+    }
+    setVisible(!visible);
+  }, [desktop, mode, selectCategory, visible]);
+  return { desktop, expanded, toggleCategories };
+}
+
 export default function BlockControls({
   snapshot,
   edit,
@@ -282,13 +353,7 @@ export default function BlockControls({
   selectTarget,
 }: ControlProps) {
   const [destination, setDestination] = useState('root');
-  const [expanded, setExpanded] = useState(true);
-  const toggleCategories = useCallback(() => {
-    if (expanded) {
-      selectCategory();
-    }
-    setExpanded(!expanded);
-  }, [expanded, selectCategory]);
+  const { desktop, expanded, toggleCategories } = useCategories(selectCategory);
   const disabled = locked(phase);
   const target = snapshot?.targets.find((t) => t.key === destination) ?? snapshot?.targets[0];
   const actions = useActions(edit);
@@ -336,8 +401,13 @@ export default function BlockControls({
         </Button>
       </WorkspaceToolbar>
       <div className="flex flex-1 flex-col lg:flex-row">
-        {expanded && (
-          <Categories active={active} change={selectCategory} disabled={disabled || !snapshot} />
+        {(desktop || expanded) && (
+          <Categories
+            compact={!expanded}
+            active={active}
+            change={selectCategory}
+            disabled={disabled || !snapshot}
+          />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           {snapshot && target && !disabled && snapshot.targets.length > 1 && (

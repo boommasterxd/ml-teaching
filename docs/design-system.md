@@ -85,10 +85,16 @@ The playfield uses a five-column grid of square cells. Static symbols mark
 the robot, start, walls and goal. Shared buttons move the robot or reset the round.
 
 Blockly owns block connections, field editing and dragging on the dotted canvas.
-The first task starts with four movement blocks. Below `lg`, direct buttons
-insert them through the editor because a horizontal flyout cannot show all four
-directions at once. Learners can reveal all seven categories at any time.
-Categories open a native flyout beside the start block or above it on narrow canvases. An upward move is attached to the fixed start block initially.
+The first task starts with an upward move attached to the fixed start block.
+At `lg` and above, category labels start expanded in `Programm` and collapsed
+in `Nebeneinander`. The toolbar toggle remembers each view's choice while
+the editor stays mounted. Collapsed labels appear on hover and focus.
+Smaller screens keep the
+labeled category row and can hide it with the same toggle.
+Categories open a native flyout on the left, or above the program on canvases
+narrower than 420 CSS pixels. Successful insertion closes the flyout and
+returns the occupied space to the program. Keyboard insertion returns focus
+to the category button.
 Clicking, tapping or
 pressing Enter on a block fills the first compatible open input in expression order or appends
 to the selected main, loop or branch sequence. Each direction adds a new move.

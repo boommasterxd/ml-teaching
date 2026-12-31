@@ -31,7 +31,7 @@ export function blockState(piece: Piece): Blockly.serialization.blocks.State {
   };
 }
 
-export const horizontalDrawerSpace = 110;
+const horizontalDrawerSpace = 110;
 // Blockly units for the widest math block, the touch scrollbar and a gutter.
 export const sideDrawerSpace = 380;
 export const sideDrawerMinWidth = 420;
@@ -71,14 +71,51 @@ export function programOrigin(horizontal: boolean, example = false) {
   };
 }
 
-export function positionProgram(editor: Blockly.WorkspaceSvg, startId?: string) {
+function positionProgram(editor: Blockly.WorkspaceSvg, startId?: string) {
   if (!startId) {
     editor.scroll(0, 0);
     return;
   }
   const { x, y } = editor.getBlockById(startId)!.getRelativeToSurfaceXY();
-  const origin = programOrigin(editor.horizontalLayout);
-  editor.scroll((origin.x - x) * editor.scale, (origin.y - y) * editor.scale);
+  editor.scroll((18 - x) * editor.scale, (20 - y) * editor.scale);
+}
+
+// Offset only the axis occupied by the flyout. Keep the current row in long programs.
+function drawerOffset(editor: Blockly.WorkspaceSvg) {
+  let offset = 0;
+  let pending = false;
+  function move(next: number) {
+    const delta = next - offset;
+    offset = next;
+    if (editor.horizontalLayout) {
+      editor.scroll(editor.scrollX, editor.scrollY + delta);
+    } else {
+      editor.scroll(editor.scrollX + delta, editor.scrollY);
+    }
+  }
+  editor.addChangeListener((event) => {
+    if (pending && event instanceof Blockly.Events.BlockDrag && !event.isStart) {
+      pending = false;
+      move(0);
+    }
+  });
+  return {
+    reset() {
+      offset = 0;
+      pending = false;
+    },
+    open(drawer: Blockly.IFlyout) {
+      const size = editor.horizontalLayout ? drawer.getHeight() : drawer.getWidth();
+      move(size);
+    },
+    close() {
+      if (editor.isDragging()) {
+        pending = true;
+      } else {
+        move(0);
+      }
+    },
+  };
 }
 
 function drawerOptions(drawer: Blockly.IFlyout) {
@@ -91,7 +128,27 @@ export function drawerLayout(editor: Blockly.WorkspaceSvg, host: HTMLElement, st
   let drawer = editor.getFlyout()!;
   drawer.autoClose = true;
   drawer.hide();
+  const offset = drawerOffset(editor);
+  function home() {
+    offset.reset();
+    positionProgram(editor, startId);
+  }
+  home();
   return {
+    home,
+    restore() {
+      if (startId && !drawer.isVisible()) {
+        offset.close();
+      }
+    },
+    prepare(firstMission: boolean) {
+      if (editor.horizontalLayout && firstMission) {
+        host.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }
+      if (startId) {
+        offset.open(drawer);
+      }
+    },
     get current() {
       return drawer;
     },
@@ -106,41 +163,12 @@ export function drawerLayout(editor: Blockly.WorkspaceSvg, host: HTMLElement, st
         (option) => option === document.activeElement,
       );
       drawer = replaceDrawer(editor, horizontal);
-      positionProgram(editor, startId);
+      home();
       if (visible) {
         this.reopen?.();
         drawerOptions(drawer)[focused]?.focus({ preventScroll: true });
       }
     },
-  };
-}
-
-/** Leave room for the drawer on first open, preserving manual pans. */
-export function prepareFirstDrawer(
-  editor: Blockly.WorkspaceSvg,
-  host: HTMLElement,
-  startId: string,
-) {
-  if (!editor.horizontalLayout) {
-    // Restore the gutter after Blockly pans the newly rendered stack on touch screens.
-    const svg = editor.getParentSvg();
-    void Blockly.renderManagement.finishQueuedRenders().then(() => {
-      if (host.contains(svg)) {
-        positionProgram(editor, startId);
-      }
-    });
-    return undefined;
-  }
-  const initialScroll = -horizontalDrawerSpace * editor.scale;
-  editor.scroll(0, initialScroll);
-  return () => {
-    if (!editor.horizontalLayout) {
-      return;
-    }
-    if (Math.abs(editor.scrollY - initialScroll) < 1) {
-      editor.scroll(editor.scrollX, 0);
-    }
-    host.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   };
 }
 
@@ -191,7 +219,7 @@ function clickedField(block: Blockly.BlockSvg, event: PointerEvent) {
 export function showBlocks(
   drawer: Blockly.IFlyout,
   category: Category,
-  addPiece: (piece: Piece, field?: string) => void,
+  addPiece: (piece: Piece, field?: string) => boolean,
   signal: AbortSignal,
   available: Piece[],
 ) {
@@ -213,17 +241,16 @@ export function showBlocks(
   for (const [index, block] of blocks.entries()) {
     const root = block.getSvgRoot();
     const insert = (field?: string) => {
-      const piece = pieces[index];
-      addPiece(piece, field);
-      if (field) {
+      if (addPiece(pieces[index], field)) {
+        const host = drawer.targetWorkspace!.getInjectionDiv();
+        const focused = canvas.contains(document.activeElement);
         drawer.hide();
-        return;
-      }
-      if (piece.type === 'set') {
-        const [next] = variablePieces(drawer.targetWorkspace!, [piece]);
-        pieces[index] = next;
-        block.getField('VAR')?.loadState({ name: next.value, type: '' });
-        label();
+        if (focused && !field) {
+          host
+            .closest('[data-slot="card"]')
+            ?.querySelector<HTMLButtonElement>(`[data-category="${category}"]`)
+            ?.focus({ preventScroll: true });
+        }
       }
     };
     const option = root.querySelector<SVGElement>('[role="option"]');

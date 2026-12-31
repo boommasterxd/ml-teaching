@@ -4,6 +4,7 @@ import { FlowPanel, usePanelChange } from '@/components/ui/flow-panel';
 import {
   type MouseEvent,
   type ReactNode,
+  createContext,
   useCallback,
   useId,
   useMemo,
@@ -27,6 +28,8 @@ import { cn } from '@/lib/utils';
 import { wallIndex } from '@/lib/q-learning-grid';
 
 export type ViewMode = 'program' | 'split' | 'board';
+
+export const WorkspaceModeContext = createContext<ViewMode>('program');
 
 const viewOrder = { program: 0, split: 1, board: 2 };
 
@@ -363,7 +366,7 @@ export function WorkspaceGrid({
       <div
         className={cn(
           'grid min-w-0 flex-1 grid-cols-1 items-start gap-4 md:items-stretch',
-          mode === 'split' && 'md:grid-cols-[minmax(0,1fr)_clamp(17rem,34vw,26rem)]',
+          mode === 'split' && 'md:grid-cols-[minmax(0,1fr)_clamp(17rem,28vw,21rem)]',
           mode === 'board' && 'sm:grid-cols-[minmax(0,1fr)_12.5rem]',
           mode === 'board' && showTable && 'lg:grid-cols-[repeat(2,minmax(0,1fr))_12.5rem]',
           mode === 'board' &&
@@ -371,7 +374,7 @@ export function WorkspaceGrid({
             'lg:ps-[13.5rem] [&_#spielfeld]:mx-auto [&_#spielfeld]:w-full [&_#spielfeld]:max-w-xl',
         )}
       >
-        {children}
+        <WorkspaceModeContext value={mode}>{children}</WorkspaceModeContext>
         {mode === 'board' && (
           <ProgramMiniPreview onExpand={view.openProgram} blockCount={blockCount} />
         )}
