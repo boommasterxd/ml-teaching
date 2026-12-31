@@ -32,12 +32,111 @@ export function blockState(piece: Piece): Blockly.serialization.blocks.State {
 }
 
 export const horizontalDrawerSpace = 110;
+// Blockly units for the widest math block, the touch scrollbar and a gutter.
+export const sideDrawerSpace = 380;
+export const sideDrawerMinWidth = 420;
+
+export function drawerPlugin(
+  Drawer: new (options: Blockly.Options) => Blockly.IFlyout,
+  close: () => void,
+) {
+  return class extends Drawer {
+    override setVisible(visible: boolean) {
+      if (!visible && this.isVisible() && this.targetWorkspace?.getFlyout() === this) {
+        close();
+      }
+      super.setVisible(visible);
+    }
+  };
+}
+
+/** Replace only the flyout, keeping the program, variables and undo history. */
+function replaceDrawer(editor: Blockly.WorkspaceSvg, horizontal: boolean) {
+  const previous = editor.getFlyout()!;
+  const { TOP, LEFT } = Blockly.utils.toolbox.Position;
+  editor.horizontalLayout = editor.options.horizontalLayout = horizontal;
+  editor.toolboxPosition = editor.options.toolboxPosition = horizontal ? TOP : LEFT;
+  editor.getParentSvg().before(editor.addFlyout('svg'));
+  previous.dispose();
+  const drawer = editor.getFlyout()!;
+  drawer.init(editor);
+  drawer.autoClose = true;
+  return drawer;
+}
+
+export function programOrigin(horizontal: boolean, example = false) {
+  return {
+    x: 18 + (horizontal || example ? 0 : sideDrawerSpace),
+    y: 20 + (horizontal ? horizontalDrawerSpace : 0),
+  };
+}
+
+export function positionProgram(editor: Blockly.WorkspaceSvg, startId?: string) {
+  if (!startId) {
+    editor.scroll(0, 0);
+    return;
+  }
+  const { x, y } = editor.getBlockById(startId)!.getRelativeToSurfaceXY();
+  const origin = programOrigin(editor.horizontalLayout);
+  editor.scroll((origin.x - x) * editor.scale, (origin.y - y) * editor.scale);
+}
+
+function drawerOptions(drawer: Blockly.IFlyout) {
+  return Array.from(
+    drawer.getWorkspace().getCanvas().querySelectorAll<SVGElement>('[role="option"]'),
+  );
+}
+
+export function drawerLayout(editor: Blockly.WorkspaceSvg, host: HTMLElement, startId?: string) {
+  let drawer = editor.getFlyout()!;
+  drawer.autoClose = true;
+  drawer.hide();
+  return {
+    get current() {
+      return drawer;
+    },
+    reopen: undefined as (() => void) | undefined,
+    resize() {
+      const horizontal = host.clientWidth < sideDrawerMinWidth;
+      if (!startId || horizontal === editor.horizontalLayout) {
+        return;
+      }
+      const visible = drawer.isVisible();
+      const focused = drawerOptions(drawer).findIndex(
+        (option) => option === document.activeElement,
+      );
+      drawer = replaceDrawer(editor, horizontal);
+      positionProgram(editor, startId);
+      if (visible) {
+        this.reopen?.();
+        drawerOptions(drawer)[focused]?.focus({ preventScroll: true });
+      }
+    },
+  };
+}
 
 /** Leave room for the drawer on first open, preserving manual pans. */
-export function prepareCompactDrawer(editor: Blockly.WorkspaceSvg, host: HTMLElement) {
+export function prepareFirstDrawer(
+  editor: Blockly.WorkspaceSvg,
+  host: HTMLElement,
+  startId: string,
+) {
+  if (!editor.horizontalLayout) {
+    // Restore the gutter after Blockly pans the newly rendered stack on touch screens.
+    const svg = editor.getParentSvg();
+    void Blockly.renderManagement.finishQueuedRenders().then(() => {
+      if (host.contains(svg)) {
+        positionProgram(editor, startId);
+      }
+    });
+    return undefined;
+  }
   const initialScroll = -horizontalDrawerSpace * editor.scale;
   editor.scroll(0, initialScroll);
   return () => {
+    if (!editor.horizontalLayout) {
+      return;
+    }
     if (Math.abs(editor.scrollY - initialScroll) < 1) {
       editor.scroll(editor.scrollX, 0);
     }
